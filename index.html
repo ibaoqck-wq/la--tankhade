@@ -5,14 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>لا تنخدع | حصانة رقمية لمجتمع واعٍ — صيتاثون 2027</title>
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Tajawal:wght@400;500;700&display=swap"
-    rel="stylesheet"
-  />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'" />
+  <meta name="referrer" content="no-referrer" />
+  <link rel="stylesheet" href="assets/fonts/fonts.css" />
   <link rel="stylesheet" href="styles.css" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
   <div class="top-utility-bar">
@@ -56,7 +52,7 @@
         <h1>لا تنخدع — احمِ نفسك وأسرتك من المواقع الزائفة والعروض الوهمية</h1>
         <div class="slogan">«فكّر قبل أن تضغط.. وتحقق قبل أن تثق»</div>
         <p class="lead">
-          منصة تفاعلية لفحص أي رابط أو رسالة يضعها الزائر لحظياً وتحديد نسبة الخطر والأمان، وتلوين المؤشرات المشبوهة داخل النص، وتوجيه الروابط إلى خدمة «تحقق» عبر الواتساب، مع تحدٍ عملي على شاشة الجوال وقياس للأثر القبلي والبعدي والتثبيت ببيانات مجهولة الهوية.
+          منصة تفاعلية لفحص الروابط والرسائل لحظياً، وتلوين المؤشرات المشبوهة داخل النص، ومشاركة نطاق الرابط مع خدمة «تحقق» عبر واتساب، مع تحدٍ عملي على شاشة الجوال وقياس للأثر القبلي والبعدي والتثبيت ببيانات مجهولة الهوية.
         </p>
 
         <div class="hero-actions">
@@ -85,42 +81,40 @@
     <section id="link-check">
       <div class="container">
         <div class="section-header">
-          <h2 class="section-title">فاحص الروابط التفاعلي وتحديد نسبة الأمان والخطر</h2>
+          <h2 class="section-title">فاحص الروابط التفاعلي ومؤشرات الاشتباه</h2>
           <p class="section-desc">
-            الصق أو اكتب أي رابط من عندك ليقوم المحرك بتحليل بنيته والنطاق والمعاملات والكلمات فيه وحساب نسبة الأمان والخطر فعلياً، مع إمكانية توجيهه إلى محادثة الواتساب لخدمة «تحقق» (+966 11 813 6644).
+            اكتب أو الصق رابط ويب لفحص بنيته وعرض مؤشرات الاشتباه. يمكنك بعد الفحص مشاركة نطاق الرابط مع خدمة «تحقق» عبر واتساب (+966 11 813 6644).
           </p>
         </div>
 
         <div class="link-grid">
           <div class="card">
-            <label for="urlInput">أدخل أو الصق أي رابط لفحصه</label>
+            <label for="urlInput">أدخل أو الصق رابط ويب لفحصه</label>
             <input
               id="urlInput"
               type="text"
-              placeholder="مثال: https://portal-example.com/verify?session=123"
+              placeholder="مثال: https://example.org/info"
               autocomplete="off"
+              autocapitalize="off"
+              inputmode="url"
               spellcheck="false"
             />
 
             <div class="controls-row">
               <button id="checkLinkBtn" class="btn btn-primary" type="button">
-                ⚡ تحليل نسبة الأمان والخطر الآن
+                ⚡ تحليل مؤشرات الاشتباه
               </button>
               <button id="sendToWaBtn" class="btn btn-outline" type="button">
-                💬 إرسال الرابط إلى واتساب (+966118136644)
+                💬 مشاركة النطاق عبر واتساب
               </button>
-              <label class="inline-check">
-                <input id="autoOpenWaOnPaste" type="checkbox" />
-                فتح واتساب تلقائياً عند اللصق
-              </label>
             </div>
 
             <div id="linkResult" class="result-box" aria-live="polite">
-              <strong>بانتظار رابط:</strong> اكتب أو الصق أي رابط لتظهر نسبة الأمان والخطر والتحليل التفصيلي لبنية الرابط.
+              <strong>بانتظار رابط:</strong> اكتب أو الصق رابطاً لتظهر مؤشرات الاشتباه والتفاصيل.
             </div>
 
             <div class="notice-bar">
-              ⚠️ لا تكتب أي بيانات سرية أو رموز تحقق. يتم تحليل الرابط نصياً وبنيوياً داخل المتصفح دون فتح الرابط المشبوه تلقائياً أو حفظه في قاعدة البيانات. النتيجة إرشادية ولا تغني عن التحقق الرسمي.
+              ⚠️ يجري الفحص داخل المتصفح، دون فتح الرابط أو حفظه. عند اختيار المشاركة، يتلقى واتساب عنوان الموقع فقط، دون المسار أو معاملات الاستعلام أو المقطع بعد علامة #. تحقّق من الجهة الرسمية قبل فتح الرابط.
             </div>
           </div>
 
@@ -131,14 +125,14 @@
             </p>
             <div class="hotline-number">+966 11 813 6644</div>
             <div class="controls-row">
-              <a id="directWaLink" href="https://wa.me/966118136644" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="flex:1;">
+              <a id="directWaLink" href="https://wa.me/966118136644" target="_blank" rel="noopener noreferrer" class="btn btn-primary direct-chat-button">
                 💬 فتح محادثة الواتساب
               </a>
               <button id="copyHotlineBtn" class="btn btn-outline" type="button">📋 نسخ الرقم</button>
             </div>
-            <ul class="meta-list" style="margin-top:0.85rem;">
+            <ul class="meta-list section-spacing-top">
               <li><span>البروتوكول</span><strong id="metaProto">—</strong></li>
-              <li><span>النطاق المضيف</span><strong id="metaHost">—</strong></li>
+              <li><span>النطاق المضيف</span><strong id="metaHost" dir="ltr">—</strong></li>
               <li><span>عدد المعاملات</span><strong id="metaParams">—</strong></li>
             </ul>
             <p id="copyStatus" class="status-note"></p>
@@ -150,7 +144,7 @@
     <section id="analyzer">
       <div class="container two-col">
         <div class="card">
-          <div class="section-header" style="margin-bottom:1rem;">
+          <div class="section-header compact-section-header">
             <h2 class="section-title">محلل النصوص والرسائل التفاعلي (مع تلوين المؤشرات)</h2>
             <p class="section-desc">
               أدخل أي رسالة تجريبية غير حساسة (بدون كلمات مرور أو أرقام بطاقات أو رموز تحقق) ليتم إبراز الكلمات والعبارات المشبوهة داخل النص وتوضيح سبب الاشتباه وتوجيهك للتحقق الرسمي.
@@ -161,6 +155,9 @@
           <textarea
             id="messageInput"
             rows="4"
+            maxlength="8000"
+            autocomplete="off"
+            spellcheck="false"
             placeholder="مثال: إشعار شحن وتوصيل عاجل، تحديث بيانات الحساب، عرض أو وظيفة وهمية، جائزة، أو طلب رمز التحقق..."
           ></textarea>
 
@@ -176,20 +173,21 @@
             </button>
           </div>
 
+          <p id="messageSpeakStatus" class="status-note" aria-live="polite" hidden></p>
           <div id="msgResult" class="result-box" aria-live="polite">
-            <strong>جاهز:</strong> اكتب أي رسالة ليتم حساب نسبة الاشتباه، وتلوين المؤشرات داخل النص، وعرض خطوات التحقق الرسمية.
+            <strong>جاهز:</strong> اكتب أي رسالة لتظهر درجة الاشتباه والمؤشرات داخل النص وخطوات التحقق الرسمية.
           </div>
         </div>
 
         <div class="card" id="challenge">
-          <div class="section-header" style="margin-bottom:1rem;">
+          <div class="section-header compact-section-header">
             <h2 class="section-title">تحدي «اكتشف الخدعة» على شاشة الجوال</h2>
             <p class="section-desc">
               اختر نوع السيناريوهات واختبر قدرتك على كشف الخداع في رسائل محلية وعروض زائفة، مع شرح فوري بعد كل إجابة وتسجيل النتيجة المجهولة.
             </p>
           </div>
 
-          <div class="controls-row" style="margin-bottom:0.85rem;">
+          <div class="controls-row">
             <select id="difficultySelect" aria-label="اختر نوع السيناريوهات">
               <option value="mixed">تحدي متنوع (5 سيناريوهات)</option>
               <option value="scam-focus">أنماط الاحتيال والعروض الزائفة والسرقات</option>
@@ -220,7 +218,7 @@
               <button id="btnSafe" class="btn btn-primary" type="button">✅ رسالة آمنة</button>
             </div>
 
-            <div id="gameFeedback" class="result-box" style="margin-top:0.85rem;" aria-live="polite">
+            <div id="gameFeedback" class="result-box section-spacing-top" aria-live="polite">
               حدد هل الرسالة احتيالية أم آمنة.
             </div>
           </div>
@@ -266,7 +264,7 @@
             <p class="muted-text">
               تُبرز المنصة الوطنية الموحدة وتقارير الهيئة الوطنية للأمن السيبراني (NCA) أهمية التحقق المسبق من الروابط قبل فتحها، والتمييز بين النطاقات الرسمية الموثوقة والصفحات المزيفة التي تحاكي المتاجر والخدمات.
             </p>
-            <div class="controls-row" style="margin-bottom:0;">
+            <div class="controls-row controls-flush">
               <a href="https://my.gov.sa/ar/services/24146" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
                 خدمة فحص الروابط ↗
               </a>
@@ -284,7 +282,7 @@
         <div class="section-header">
           <h2 class="section-title">لوحة قياس الأثر (قبلي، بعدي، وتثبيت بعد 3–4 أسابيع)</h2>
           <p class="section-desc">
-            تُحفظ الدرجات الرقمية فقط بشكل مجهول الهوية دون أي معلومات شخصية، مع متابعة ثبات المعلومة بعد 3–4 أسابيع.
+            يُسجّل التقييم الدرجات الرقمية ووضع كبار السن فقط. تُحفظ النتائج في المتصفح على GitHub Pages، وفي قاعدة البيانات عند تشغيل خادم التقييم.
           </p>
         </div>
 
@@ -307,8 +305,8 @@
           </div>
         </div>
 
-        <div class="card" style="margin-bottom:1.25rem;">
-          <h3 style="margin-bottom:0.75rem;">تسجيل نتيجة تقييم مجهولة (قبلي / بعدي / تثبيت 3–4 أسابيع)</h3>
+        <div class="card assessment-card">
+          <h3 class="assessment-heading">تسجيل نتيجة تقييم مجهولة (قبلي / بعدي / تثبيت 3–4 أسابيع)</h3>
           <form id="assessmentForm" class="form-grid-4">
             <div>
               <label for="preScoreInput">الاختبار القبلي (0–100)</label>
@@ -323,7 +321,7 @@
               <input id="retentionScoreInput" type="number" min="0" max="100" value="78" required />
             </div>
             <div>
-              <button type="submit" class="btn btn-primary" style="width:100%;">💾 حفظ النتيجة المجهولة</button>
+              <button type="submit" class="btn btn-primary assessment-submit">💾 حفظ النتيجة المجهولة</button>
             </div>
           </form>
           <p id="saveStatus" class="status-note"></p>
@@ -346,7 +344,7 @@
 
         <div class="two-col">
           <div class="card">
-            <h3 style="margin-bottom:0.85rem;">بطاقة المبادرة</h3>
+            <h3 class="initiative-card-heading">بطاقة المبادرة</h3>
             <ul class="meta-list">
               <li><span>المبادرة</span><strong>لا تنخدع — حصانة رقمية لمجتمع واعٍ</strong></li>
               <li><span>المسابقة</span><strong>صيتاثون 2027</strong></li>
@@ -360,9 +358,9 @@
           </div>
 
           <div class="card">
-            <h3 style="margin-bottom:0.85rem;">الخصوصية، الشركاء، والاستدامة</h3>
-            <ul class="reasons-list" style="font-size:0.95rem; line-height:1.85;">
-              <li><strong>الخصوصية والوقاية:</strong> عدم طلب كلمات المرور أو رموز التحقق أو فتح الروابط تلقائياً، وعدم حفظ الرسائل أو الروابط أو البيانات الشخصية.</li>
+            <h3 class="initiative-card-heading">الخصوصية، الشركاء، والاستدامة</h3>
+            <ul class="reasons-list privacy-list">
+              <li><strong>الخصوصية والوقاية:</strong> يُحلَّل نص الرسائل والروابط داخل المتصفح. عند اختيار قراءة رسالة مدخلة، يستخدم الموقع صوتاً عربياً محلياً إذا كان متاحاً. لا تُطلب كلمات المرور أو رموز التحقق.</li>
               <li><strong>التحقق الرسمي:</strong> توجيه المستخدمين للتحقق من الجهات الرسمية أو البنك أو خدمة «تحقق» عبر الواتساب (+966 11 813 6644).</li>
               <li><strong>الشركاء والاستدامة:</strong> التعاون مع الجهات والأندية الطلابية والتقنية ذات العلاقة، وتحديث أنماط الاحتيال والعروض الزائفة دورياً، وتأهيل سفراء توعية للأسر وكبار السن.</li>
             </ul>
@@ -382,6 +380,8 @@
     </div>
   </footer>
 
-  <script src="app.js"></script>
+  <script src="assets/vendor/chart.umd-4.6.2.min.js" integrity="sha384-wFIO1nJgUOP2XDesMi2Xqyej8+jLnzOfBrJbdvz7Pp+UI88xOiL08fKFupi2KqR0" defer></script>
+  <script src="link-scanner.js" defer></script>
+  <script src="app.js" defer></script>
 </body>
 </html>

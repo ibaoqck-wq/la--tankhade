@@ -447,21 +447,6 @@ select {
   margin-bottom: 0.85rem;
 }
 
-.inline-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  margin: 0;
-  font-size: calc(0.9rem + var(--senior-boost) * 0.6);
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.inline-check input {
-  width: auto;
-  margin: 0;
-}
-
 .official-box {
   background: linear-gradient(160deg, #e9f3ee, #ffffff);
   border: 1px solid #b5cfc3;
@@ -513,18 +498,77 @@ mark.flag-hit {
   border-bottom: 2px solid #dc2626;
 }
 
+.risk-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+
 .meter-bar {
+  appearance: none;
+  display: block;
   height: 10px;
   width: 100%;
+  border: 0;
   background: #dce5e0;
   border-radius: 999px;
   overflow: hidden;
   margin: 0.6rem 0;
+  --meter-color: #15803d;
 }
 
-.meter-fill {
-  height: 100%;
-  transition: width 0.35s ease;
+.meter-bar::-webkit-progress-bar {
+  background: #dce5e0;
+}
+
+.meter-bar::-webkit-progress-value {
+  background: var(--meter-color);
+}
+
+.meter-bar::-moz-progress-bar {
+  background: var(--meter-color);
+}
+
+.meter-bar.risk-med {
+  --meter-color: #b45309;
+}
+
+.meter-bar.risk-high {
+  --meter-color: #b91c1c;
+}
+
+.meter-bar.risk-low,
+.meter-bar.risk-med,
+.meter-bar.risk-high {
+  border: 0;
+  background: #dce5e0;
+}
+
+.link-host {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.result-note {
+  margin-top: 0.65rem;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.result-controls {
+  margin-top: 0.75rem;
+}
+
+.feedback-success {
+  color: #15803d;
+}
+
+.feedback-error {
+  color: #b91c1c;
 }
 
 .badge-risk {
@@ -676,6 +720,43 @@ footer a {
   color: var(--primary-dark);
   font-weight: 800;
   text-decoration: none;
+}
+
+.direct-chat-button {
+  flex: 1;
+}
+
+.compact-section-header {
+  margin-bottom: 1rem;
+}
+
+.section-spacing-top {
+  margin-top: 0.85rem;
+}
+
+.controls-flush {
+  margin-bottom: 0;
+}
+
+.assessment-card {
+  margin-bottom: 1.25rem;
+}
+
+.assessment-heading {
+  margin-bottom: 0.75rem;
+}
+
+.assessment-submit {
+  width: 100%;
+}
+
+.initiative-card-heading {
+  margin-bottom: 0.85rem;
+}
+
+.privacy-list {
+  font-size: 0.95rem;
+  line-height: 1.85;
 }
 
 @media (max-width: 960px) {
