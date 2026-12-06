@@ -187,9 +187,45 @@ def prepare_phishvn(archive, grouping, emit, split):
     }
 
 
+def prepare_phreshphish(filename, grouping, emit):
+    samples = {}
+    stats = Counter()
+    with open(filename, encoding="ascii") as source:
+        for line in source:
+            raw, label, date = json.loads(line)
+            stats["sourceRows"] += 1
+            parsed = fields(raw)
+            if not parsed:
+                stats["invalidAddressRows"] += 1
+                continue
+            key = parsed[1]
+            if key not in samples:
+                samples[key] = (label, date, parsed)
+                continue
+            stats["canonicalRepeatRows"] += 1
+            if samples[key] and samples[key][0] != label:
+                samples[key] = None
+    stats["conflictingCanonicalAddresses"] = sum(sample is None for sample in samples.values())
+    groups = set()
+    dated = {"phish": [], "benign": []}
+    for sample in samples.values():
+        if sample is None:
+            continue
+        label, date, (url, _, host) = sample
+        group = digest_group("phreshphish-test-q4-v1", grouping(host)).hex()
+        groups.add(group)
+        stats["phishing" if label == "phish" else "benign"] += 1
+        dated[label].append(date)
+        emit([url, label == "phish", group, date[:7]])
+    return {
+        **stats, "groups": len(groups),
+        "collectionDateRange": {label: [min(dates), max(dates)] for label, dates in dated.items() if dates}
+    }
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("source", choices=["uci", "phishvn"])
+    parser.add_argument("source", choices=["uci", "phishvn", "phreshphish"])
     parser.add_argument("archive")
     args = parser.parse_args()
     if sys.stdout.isatty():
@@ -198,10 +234,13 @@ def main():
     def emit(value):
         print(json.dumps(value, ensure_ascii=True, separators=(",", ":")))
 
-    with ZipFile(args.archive) as archive:
-        grouping = make_grouping()
-        stats = (prepare_uci(archive, grouping, emit) if args.source == "uci"
-                 else prepare_phishvn(archive, grouping, emit, "test"))
+    grouping = make_grouping()
+    if args.source == "phreshphish":
+        stats = prepare_phreshphish(args.archive, grouping, emit)
+    else:
+        with ZipFile(args.archive) as archive:
+            stats = (prepare_uci(archive, grouping, emit) if args.source == "uci"
+                     else prepare_phishvn(archive, grouping, emit, "test"))
     emit({"preparation": stats})
 
 

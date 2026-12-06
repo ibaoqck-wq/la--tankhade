@@ -24,6 +24,15 @@ const datasets = {
     release: '2026-11-16',
     perObservationDates: true,
     partition: 'official temporal test, gold and silver only, published duplicates and earlier sites excluded'
+  },
+  phreshphish: {
+    name: 'PhreshPhish v1.0.1, published labelled HTML–URL dataset (URL fields only)',
+    doi: 'https://arxiv.org/abs/2507.10854',
+    archive: 'https://huggingface.co/datasets/phreshphish/phreshphish/tree/eca603e0ecd4f698f8d4d226c088659e72681239/data',
+    archiveSha256: '3b155861d52ab6ec9d8209aa4b60ffb4436bc9a1f07f5b6db037e294fe70f3c0',
+    release: '2026-02-07',
+    perObservationDates: true,
+    partition: 'every fourth official test shard, dates on or after 2025-10-01; canonical duplicates excluded'
   }
 };
 
@@ -32,7 +41,7 @@ async function main() {
     source: { type: 'string' }, archive: { type: 'string' }, baseline: { type: 'string' }, candidate: { type: 'string' }
   } });
   if (!Object.hasOwn(datasets, values.source) || !values.archive || !values.baseline || !values.candidate) {
-    throw new Error('Usage: node scripts/evaluate-links-public.cjs --source=uci|phishvn --archive=<local.zip> --baseline=<sha> --candidate=<sha>');
+    throw new Error('Usage: node scripts/evaluate-links-public.cjs --source=uci|phishvn|phreshphish --archive=<local.zip-or-jsonl> --baseline=<sha> --candidate=<sha>');
   }
   const dataset = datasets[values.source];
   const fingerprint = createHash('sha256').update(fs.readFileSync(values.archive)).digest('hex');
