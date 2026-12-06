@@ -1,0 +1,88 @@
+[hidden] {
+  display: none !important;
+}
+
+.skip-to-content {
+  position: fixed;
+  z-index: 100;
+  inset-block-start: 0.5rem;
+  inset-inline-start: 0.5rem;
+  transform: translateY(-180%);
+}
+
+.skip-to-content:focus {
+  transform: none;
+}
+
+:focus-visible {
+  outline: 3px solid #005a9c;
+  outline-offset: 3px;
+}
+
+main > section,
+main [id] {
+  scroll-margin-block-start: 6.5rem;
+}
+
+.platform-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding-block: 0.65rem 0.85rem;
+}
+
+.platform-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.hero {
+  border-block-end: 1px solid var(--border);
+}
+
+.hero .pill {
+  margin-block-end: 0.85rem;
+}
+
+.hero-actions .btn,
+.controls-row > .btn,
+.btn {
+  min-height: 44px;
+}
+
+nav a {
+  min-height: 24px;
+}
+
+.policy-section a,
+.response-section a,
+.community-section a:not(.btn) {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+@media (max-width: 600px) {
+  header {
+    position: static;
+  }
+
+  header .nav-wrap {
+    padding-inline: 1.25rem;
+  }
+
+  main > section,
+  main [id] {
+    scroll-margin-block-start: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

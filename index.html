@@ -5,21 +5,42 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>لا تنخدع | حصانة رقمية لمجتمع واعٍ — صيتاثون 2027</title>
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Tajawal:wght@400;500;700&display=swap"
-    rel="stylesheet"
-  />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; manifest-src 'self'; worker-src 'self'; media-src 'self'" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#10382e" />
+  <meta name="description" content="منصة عربية لفحص مؤشرات الاحتيال محلياً والتدرّب على الوقاية الرقمية ودعم كبار السن والأسرة." />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="ar_SA" />
+  <meta property="og:title" content="لا تنخدع — حصانة رقمية" />
+  <meta property="og:description" content="افحص مؤشرات الاحتيال وتدرّب على قرارات تحميك وتحمي أسرتك." />
+  <meta property="og:url" content="https://ibaoqck-wq.github.io/la--tankhade/" />
+  <meta property="og:image" content="https://ibaoqck-wq.github.io/la--tankhade/assets/community/share.png" />
+  <meta property="og:image:alt" content="لا تنخدع — حصانة رقمية لمجتمع واعٍ" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="canonical" href="https://ibaoqck-wq.github.io/la--tankhade/" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="assets/pwa/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="assets/pwa/icon-192.png" />
+  <link rel="preload" href="assets/fonts/cairo-arabic-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/cairo-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="assets/fonts/fonts.css" />
   <link rel="stylesheet" href="styles.css" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="platform.css" />
+  <link rel="stylesheet" href="experience.css" />
+  <link rel="stylesheet" href="accessibility.css" />
+  <link rel="stylesheet" href="training.css" />
+  <link rel="stylesheet" href="impact.css" />
+  <link rel="stylesheet" href="community.css" />
 </head>
 <body>
+  <a class="btn btn-primary skip-to-content" href="#top">انتقل إلى المحتوى</a>
   <div class="top-utility-bar">
     <div class="container utility-inner">
       <span class="utility-copy">حصانة رقمية لمجتمع واعٍ — توعية ضد الاحتيال والعروض الزائفة والسرقات الإلكترونية</span>
       <a href="https://wa.me/966118136644" target="_blank" rel="noopener noreferrer">
-        خدمة «تحقق» عبر واتساب: <strong>+966 11 813 6644</strong>
+        خدمة «تحقق» عبر واتساب: <strong dir="ltr">+966 11 813 6644</strong>
       </a>
     </div>
   </div>
@@ -34,12 +55,15 @@
         </div>
       </a>
 
-      <nav>
-        <a href="#link-check">فاحص الروابط</a>
+      <button id="site-menu-toggle" class="btn btn-outline menu-toggle" type="button" aria-controls="site-navigation" aria-expanded="false">
+        <span aria-hidden="true">☰</span> الأقسام
+      </button>
+      <nav id="site-navigation" aria-label="أقسام الموقع">
+        <a href="#link-check">افحص رابطاً</a>
         <a href="#analyzer">محلل النصوص</a>
         <a href="#challenge">اكتشف الخدعة</a>
         <a href="#studies">الدراسات والمخاطر</a>
-        <a href="#dashboard">قياس الأثر</a>
+        <a href="#impact-study">قياس الأثر</a>
         <a href="#initiative-card">بطاقة المبادرة</a>
       </nav>
 
@@ -49,99 +73,183 @@
     </div>
   </header>
 
-  <main id="top">
-    <section class="hero">
-      <div class="container hero-single">
-        <div class="pill">🛡️ حصانة رقمية لمجتمع واعٍ — وقاية من الاحتيال والسرقات الإلكترونية</div>
-        <h1>لا تنخدع — احمِ نفسك وأسرتك من المواقع الزائفة والعروض الوهمية</h1>
-        <div class="slogan">«فكّر قبل أن تضغط.. وتحقق قبل أن تثق»</div>
-        <p class="lead">
-          منصة تفاعلية لفحص أي رابط أو رسالة يضعها الزائر لحظياً وتحديد نسبة الخطر والأمان، وتلوين المؤشرات المشبوهة داخل النص، وتوجيه الروابط إلى خدمة «تحقق» عبر الواتساب، مع تحدٍ عملي على شاشة الجوال وقياس للأثر القبلي والبعدي والتثبيت ببيانات مجهولة الهوية.
-        </p>
-
-        <div class="hero-actions">
-          <a href="#link-check" class="btn btn-primary">🔍 افحص رابطاً الآن</a>
-          <a href="#challenge" class="btn btn-outline">🎮 تحدي «اكتشف الخدعة»</a>
-          <a href="#studies" class="btn btn-outline">⚠️ أخطار الاحتيال والسرقة</a>
-        </div>
-
-        <div class="kpi-strip">
-          <div class="kpi-box">
-            <div class="kpi-num" id="heroBeneficiaries">100+</div>
-            <div class="kpi-label">مستفيد مباشر مستهدف</div>
-          </div>
-          <div class="kpi-box">
-            <div class="kpi-num">3</div>
-            <div class="kpi-label">ورش توعوية مجتمعية</div>
-          </div>
-          <div class="kpi-box">
-            <div class="kpi-num" id="heroGain">+25%</div>
-            <div class="kpi-label">تحسن نسبي مستهدف</div>
+  <main id="top" tabindex="-1">
+    <section class="hero experience-hero" aria-labelledby="welcome-title">
+      <div class="container experience-landing">
+        <div class="welcome-copy">
+          <h1 id="welcome-title">افحص الرابط<br class="welcome-break" /> قبل أن تفتحه</h1>
+          <p class="welcome-lead">تحقّق من الروابط والرسائل المشبوهة، وتدرّب على قرارات تحميك وتحمي أسرتك.</p>
+          <div class="welcome-links">
+            <a class="btn welcome-secondary" href="#accessibility-tools"><span aria-hidden="true">◉</span> واجهة مبسّطة</a>
+            <button id="start-tour" class="btn welcome-secondary" type="button" hidden>جولة سريعة</button>
           </div>
         </div>
-      </div>
-    </section>
 
-    <section id="link-check">
-      <div class="container">
-        <div class="section-header">
-          <h2 class="section-title">فاحص الروابط التفاعلي وتحديد نسبة الأمان والخطر</h2>
-          <p class="section-desc">
-            الصق أو اكتب أي رابط من عندك ليقوم المحرك بتحليل بنيته والنطاق والمعاملات والكلمات فيه وحساب نسبة الأمان والخطر فعلياً، مع إمكانية توجيهه إلى محادثة الواتساب لخدمة «تحقق» (+966 11 813 6644).
-          </p>
-        </div>
-
-        <div class="link-grid">
-          <div class="card">
-            <label for="urlInput">أدخل أو الصق أي رابط لفحصه</label>
-            <input
-              id="urlInput"
-              type="text"
-              placeholder="مثال: https://portal-example.com/verify?session=123"
-              autocomplete="off"
-              spellcheck="false"
-            />
-
-            <div class="controls-row">
-              <button id="checkLinkBtn" class="btn btn-primary" type="button">
-                ⚡ تحليل نسبة الأمان والخطر الآن
-              </button>
-              <button id="sendToWaBtn" class="btn btn-outline" type="button">
-                💬 إرسال الرابط إلى واتساب (+966118136644)
-              </button>
-              <label class="inline-check">
-                <input id="autoOpenWaOnPaste" type="checkbox" />
-                فتح واتساب تلقائياً عند اللصق
-              </label>
-            </div>
-
-            <div id="linkResult" class="result-box" aria-live="polite">
-              <strong>بانتظار رابط:</strong> اكتب أو الصق أي رابط لتظهر نسبة الأمان والخطر والتحليل التفصيلي لبنية الرابط.
-            </div>
-
-            <div class="notice-bar">
-              ⚠️ لا تكتب أي بيانات سرية أو رموز تحقق. يتم تحليل الرابط نصياً وبنيوياً داخل المتصفح دون فتح الرابط المشبوه تلقائياً أو حفظه في قاعدة البيانات. النتيجة إرشادية ولا تغني عن التحقق الرسمي.
-            </div>
+        <section id="link-check" class="scan-workspace" aria-labelledby="scan-title" tabindex="-1">
+          <div class="scan-intro">
+            <h2 id="scan-title">فاحص الروابط</h2>
+            <p id="scan-privacy">يفحص الموقع مؤشرات الاشتباه على جهازك دون فتح الرابط أو حفظه.</p>
+          </div>
+          <label for="urlInput">الرابط الذي تريد فحصه</label>
+          <div class="scan-input-line">
+            <input id="urlInput" type="text" dir="ltr" inputmode="url"
+              placeholder="https://example.org/info" autocomplete="off" autocapitalize="off"
+              spellcheck="false" aria-describedby="scan-privacy" />
+            <button id="clearLinkBtn" class="btn scan-clear" type="button" disabled hidden>امسح</button>
+          </div>
+          <div class="scan-actions">
+            <button id="checkLinkBtn" class="btn btn-primary" type="button">افحص الرابط</button>
+            <button id="primaryPasteBtn" class="btn btn-outline" type="button">الصق وافحص</button>
+          </div>
+          <p id="primaryPasteStatus" class="scan-status" role="status"></p>
+          <div id="linkResult" class="result-box scan-result" aria-live="polite">
+            <strong>النتيجة</strong> تظهر هنا بعد الفحص.
           </div>
 
+          <details class="scan-disclosure">
+            <summary>بيانات النطاق وخيارات التحقق</summary>
           <div class="official-box">
-            <h3>الربط بخدمة «تحقق» عبر الواتساب</h3>
+            <h3>قارن النتيجة عبر خدمة «تحقق»</h3>
             <p class="muted-text">
               عند الشك برابط أو عرض أو رسالة، تجنّب الضغط أو مشاركة البيانات وتواصل مع القنوات الرسمية أو خدمة «تحقق» على الرقم:
             </p>
             <div class="hotline-number">+966 11 813 6644</div>
             <div class="controls-row">
-              <a id="directWaLink" href="https://wa.me/966118136644" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="flex:1;">
+              <a id="directWaLink" href="https://wa.me/966118136644" target="_blank" rel="noopener noreferrer" class="btn btn-primary direct-chat-button">
                 💬 فتح محادثة الواتساب
               </a>
               <button id="copyHotlineBtn" class="btn btn-outline" type="button">📋 نسخ الرقم</button>
             </div>
-            <ul class="meta-list" style="margin-top:0.85rem;">
+            <ul class="meta-list section-spacing-top">
               <li><span>البروتوكول</span><strong id="metaProto">—</strong></li>
-              <li><span>النطاق المضيف</span><strong id="metaHost">—</strong></li>
+              <li><span>النطاق المضيف</span><strong id="metaHost" dir="ltr">—</strong></li>
               <li><span>عدد المعاملات</span><strong id="metaParams">—</strong></li>
             </ul>
+            <button id="sendToWaBtn" class="btn btn-outline btn-sm" type="button">شارك النطاق الذي فحصته</button>
             <p id="copyStatus" class="status-note"></p>
+          </div>
+            <p class="scan-share-note">عند اختيار مشاركة النطاق يصل إلى واتساب عنوان الموقع فقط. يبقى المسار والاستعلام ومقطع الرابط على جهازك.</p>
+          </details>
+        </section>
+
+        <div class="platform-wayfinding">
+          <nav class="platform-links" aria-label="التدريب والمشاركة المجتمعية">
+            <a href="#analyzer">حلّل رسالة</a>
+            <a href="#challenge">تحدي «اكتشف الخدعة»</a>
+            <a href="#training">ميدان التدريب</a>
+            <a href="#community">خذها لأهلك</a>
+            <a href="#what-to-do">أحتاج مساعدة</a>
+          </nav>
+          <details class="about-platform">
+            <summary>عن المبادرة وأهدافها</summary>
+            <h2>لا تنخدع — احمِ نفسك وأسرتك من المواقع الزائفة والعروض الوهمية</h2>
+            <p>حصانة رقمية لمجتمع واعٍ — توعية ضد الاحتيال والعروض الزائفة والسرقات الإلكترونية.</p>
+            <p class="about-motto">«فكّر قبل أن تضغط.. وتحقق قبل أن تثق»</p>
+            <p>منصة تفاعلية لفحص الروابط والرسائل لحظياً، وتلوين المؤشرات المشبوهة داخل النص، ومشاركة نطاق الرابط مع خدمة «تحقق» عبر واتساب، مع تحدٍ عملي على شاشة الجوال وقياس للأثر القبلي والبعدي والتثبيت ببيانات مجهولة الهوية.</p>
+            <div class="kpi-strip">
+          <div class="kpi-box">
+            <div class="kpi-num" id="heroBeneficiaries" dir="ltr">100+</div>
+            <div class="kpi-label">مستفيد مباشر مستهدف</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-num">3</div>
+            <div class="kpi-label">ورش توعوية مجتمعية مستهدفة</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-num" id="heroGain" dir="ltr">+25%</div>
+            <div class="kpi-label">تحسن نسبي مستهدف</div>
+          </div>
+        </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section id="accessibility-tools" class="senior-experience-section" aria-labelledby="accessibilityTitle">
+      <div class="container">
+        <div class="card accessibility-tools" data-senior-text-size="large">
+          <div class="senior-heading">
+            <h2 class="section-title" id="accessibilityTitle" tabindex="-1">واجهة كبار السن</h2>
+            <a class="btn btn-outline senior-exit" href="#top">الموقع الكامل</a>
+          </div>
+          <p>الصق رابطاً، افحصه، ثم اقرأ النتيجة أو اسمعها.</p>
+
+          <div class="accessibility-grid">
+            <div class="accessibility-group">
+              <h3>فحص الرابط</h3>
+              <label for="simpleScanInput">الرابط المطلوب فحصه</label>
+              <input id="simpleScanInput" type="text" inputmode="url" dir="ltr" maxlength="8192"
+                autocomplete="off" autocapitalize="off" spellcheck="false" />
+              <div class="accessibility-actions">
+                <button id="accessiblePasteBtn" class="btn btn-primary" type="button"><span aria-hidden="true">📋</span> الصق وافحص</button>
+                <button id="simpleScanBtn" class="btn btn-outline" type="button">افحص الرابط</button>
+              </div>
+              <p id="accessiblePasteStatus" class="accessibility-status" role="status"></p>
+              <p id="simpleScanResult" class="result-box" role="status">تظهر النتيجة هنا بعد الفحص.</p>
+              <div class="senior-preferences">
+                <div>
+                  <label for="seniorTextSize">حجم النص</label>
+                  <select id="seniorTextSize">
+                    <option value="normal">عادي</option>
+                    <option value="large" selected>كبير</option>
+                    <option value="larger">أكبر</option>
+                  </select>
+                </div>
+                <button id="highContrastBtn" class="btn btn-outline" type="button" aria-pressed="false">تباين عالٍ</button>
+              </div>
+            </div>
+
+            <div class="accessibility-group">
+              <h3>القراءة والأوامر الصوتية</h3>
+              <div class="senior-preferences">
+                <div>
+                  <label for="readResultTarget">ما الذي تريد سماعه؟</label>
+                  <select id="readResultTarget">
+                    <option value="link">نتيجة فحص الرابط</option>
+                    <option value="message">نتيجة تحليل الرسالة</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="resultVoiceSpeed">سرعة القراءة</label>
+                  <select id="resultVoiceSpeed">
+                    <option value="0.75">بطيئة</option>
+                    <option value="1" selected>عادية</option>
+                    <option value="1.25">سريعة</option>
+                  </select>
+                </div>
+              </div>
+              <div class="accessibility-actions">
+                <button id="readResultVoiceBtn" class="btn btn-primary" type="button"><span aria-hidden="true">🔊</span> اسمع النتيجة</button>
+                <button id="repeatResultVoiceBtn" class="btn btn-outline" type="button">أعد القراءة</button>
+                <button id="stopResultVoiceBtn" class="btn btn-outline" type="button">أوقف الصوت</button>
+              </div>
+              <p id="resultVoiceStatus" class="accessibility-status" role="status"></p>
+              <p id="voiceCommandPrivacy">عند الضغط على «تكلم معي»، قد يستخدم المتصفح خدمة تعرّف على الصوت عبر الإنترنت. قل أمراً قصيراً مثل «افحص الرابط» أو «اسمع النتيجة» أو «ساعدني».</p>
+              <button id="voiceCommandBtn" class="btn btn-outline" type="button" aria-describedby="voiceCommandPrivacy"><span aria-hidden="true">🎙️</span> تكلم معي</button>
+              <p id="voiceCommandStatus" class="accessibility-status" role="status"></p>
+            </div>
+          </div>
+
+          <details id="seniorHelp" class="senior-help">
+            <summary class="btn btn-outline">أحتاج مساعدة</summary>
+            <p>إذا شككت في الرابط، توقّف وتحقّق من الجهة عبر رقمها أو تطبيقها الرسمي.</p>
+            <div class="accessibility-actions">
+              <a class="btn btn-outline" href="#what-to-do">خطوات المساعدة والإبلاغ</a>
+              <a class="btn btn-outline" href="#analyzer">محلل الرسائل</a>
+              <a class="btn btn-outline" href="#link-check">فاحص الروابط الكامل</a>
+            </div>
+          </details>
+
+          <div class="accessibility-install">
+            <h3>التطبيق دون اتصال</h3>
+            <div class="accessibility-actions">
+              <button id="pwaInstallBtn" class="btn btn-outline" type="button" hidden>ثبّت التطبيق</button>
+              <button id="pwaUpdateBtn" class="btn btn-outline" type="button" hidden>حدّث التطبيق</button>
+            </div>
+            <p id="pwaInstallStatus" role="status">إذا وجدت خيار التثبيت في قائمة المتصفح، يمكنك إضافة «لا تنخدع» إلى جهازك.</p>
+            <p id="pwaOfflineStatus" class="accessibility-status" role="status"></p>
+            <p id="pwaUpdateStatus" class="accessibility-status" role="status"></p>
+            <p id="pwaShareStatus" class="accessibility-status" role="status"></p>
           </div>
         </div>
       </div>
@@ -150,10 +258,10 @@
     <section id="analyzer">
       <div class="container two-col">
         <div class="card">
-          <div class="section-header" style="margin-bottom:1rem;">
+          <div class="section-header compact-section-header">
             <h2 class="section-title">محلل النصوص والرسائل التفاعلي (مع تلوين المؤشرات)</h2>
             <p class="section-desc">
-              أدخل أي رسالة تجريبية غير حساسة (بدون كلمات مرور أو أرقام بطاقات أو رموز تحقق) ليتم إبراز الكلمات والعبارات المشبوهة داخل النص وتوضيح سبب الاشتباه وتوجيهك للتحقق الرسمي.
+              أدخل رسالة غير حساسة لإبراز مؤشرات الاشتباه وشرحها محلياً. قد يفوّت الفحص حالات احتيال أو يلفت نظرك إلى رسالة سليمة. تحقّق من المصدر قبل الاستجابة.
             </p>
           </div>
 
@@ -161,6 +269,9 @@
           <textarea
             id="messageInput"
             rows="4"
+            maxlength="8000"
+            autocomplete="off"
+            spellcheck="false"
             placeholder="مثال: إشعار شحن وتوصيل عاجل، تحديث بيانات الحساب، عرض أو وظيفة وهمية، جائزة، أو طلب رمز التحقق..."
           ></textarea>
 
@@ -176,24 +287,25 @@
             </button>
           </div>
 
+          <p id="messageSpeakStatus" class="status-note" aria-live="polite" hidden></p>
           <div id="msgResult" class="result-box" aria-live="polite">
-            <strong>جاهز:</strong> اكتب أي رسالة ليتم حساب نسبة الاشتباه، وتلوين المؤشرات داخل النص، وعرض خطوات التحقق الرسمية.
+            <strong>جاهز:</strong> اكتب أي رسالة لتظهر درجة الاشتباه والمؤشرات داخل النص وخطوات التحقق الرسمية.
           </div>
         </div>
 
         <div class="card" id="challenge">
-          <div class="section-header" style="margin-bottom:1rem;">
+          <div class="section-header compact-section-header">
             <h2 class="section-title">تحدي «اكتشف الخدعة» على شاشة الجوال</h2>
             <p class="section-desc">
-              اختر نوع السيناريوهات واختبر قدرتك على كشف الخداع في رسائل محلية وعروض زائفة، مع شرح فوري بعد كل إجابة وتسجيل النتيجة المجهولة.
+              جميع السيناريوهات تدريبية وخيالية. اختر نوع السيناريوهات واختبر قدرتك على كشف الخداع في رسائل محلية وعروض زائفة، مع شرح فوري بعد كل إجابة وتسجيل النتيجة المجهولة.
             </p>
           </div>
 
-          <div class="controls-row" style="margin-bottom:0.85rem;">
+          <div class="controls-row">
             <select id="difficultySelect" aria-label="اختر نوع السيناريوهات">
               <option value="mixed">تحدي متنوع (5 سيناريوهات)</option>
               <option value="scam-focus">أنماط الاحتيال والعروض الزائفة والسرقات</option>
-              <option value="official-focus">التمييز مع الإشعارات العادية</option>
+              <option value="official-focus">مقارنة مع إشعارات تدريبية عادية</option>
             </select>
             <button id="speakScenarioBtn" class="btn btn-outline btn-sm" type="button">
               🔊 استمع للرسالة
@@ -216,13 +328,69 @@
             </div>
 
             <div class="game-btns">
-              <button id="btnScam" class="btn btn-danger" type="button">🚨 رسالة احتيال</button>
-              <button id="btnSafe" class="btn btn-primary" type="button">✅ رسالة آمنة</button>
+              <button id="btnScam" class="btn btn-danger" type="button">⚠️ تظهر علامة اشتباه</button>
+              <button id="btnSafe" class="btn btn-primary" type="button">لا تظهر علامة في المثال</button>
             </div>
 
-            <div id="gameFeedback" class="result-box" style="margin-top:0.85rem;" aria-live="polite">
-              حدد هل الرسالة احتيالية أم آمنة.
+            <div id="gameFeedback" class="result-box section-spacing-top" aria-live="polite">
+              في هذا التدريب، اختر ما إذا ظهرت علامة اشتباه.
             </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="training" aria-labelledby="training-title">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title" id="training-title">ميدان التدريب</h2>
+          <p class="section-desc">ست ألعاب قصيرة لتمرين قراراتك اليومية. جميع المواقف تدريبية، والأسماء والجهات فيها خيالية.</p>
+        </div>
+        <div class="training-layout">
+          <div class="training-games" id="training-games" role="group" aria-label="ألعاب التدريب"></div>
+          <div class="card training-panel" id="training-panel">
+            <p id="training-description" class="section-desc"></p>
+            <div class="training-toolbar">
+              <fieldset class="training-level-picker">
+                <legend>مستوى الجولة</legend>
+                <div class="training-levels" id="training-levels">
+                  <button type="button" class="btn btn-outline btn-sm" data-training-level="basic" aria-pressed="true">أساسي</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-training-level="applied" aria-pressed="false">تطبيقي</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-training-level="expert" aria-pressed="false">متقدم</button>
+                </div>
+              </fieldset>
+              <div class="training-progress">
+                <label for="training-progress">تقدّم الجولة</label>
+                <progress id="training-progress" value="0" max="1"></progress>
+                <p id="training-completions"></p>
+                <button type="button" class="btn btn-outline btn-sm" id="training-clear-progress" hidden>امسح تقدّم التدريب</button>
+              </div>
+            </div>
+            <h3 id="training-round" tabindex="-1"></h3>
+            <div class="training-timer-controls" id="training-timer-controls" hidden>
+              <span id="training-timer-label">الوقت المتبقي</span>
+              <output id="training-timer" aria-labelledby="training-timer-label" aria-live="off" dir="auto">10:00</output>
+              <button type="button" class="btn btn-outline btn-sm" id="training-extend">أضف عشر دقائق</button>
+              <button type="button" class="btn btn-outline btn-sm" id="training-untimed">أكمل بدون مؤقت</button>
+            </div>
+            <audio controls preload="none" id="training-audio" src="assets/training/call.mp3" aria-label="وصف المكالمة التدريبية بصوت اصطناعي" hidden></audio>
+            <p id="training-stage"></p>
+            <div id="training-choices" class="training-choices" aria-label="خيارات الإجابة"></div>
+            <p id="training-feedback" class="status-note" role="status"></p>
+            <div class="training-learning">
+              <div class="training-learning-actions">
+                <button type="button" class="btn btn-outline btn-sm" id="training-hint" aria-controls="training-hint-content" aria-expanded="false">تلميح</button>
+                <button type="button" class="btn btn-outline btn-sm" id="training-review" aria-controls="training-review-content" aria-expanded="false" hidden>راجع الجولة</button>
+                <button type="button" class="btn btn-outline btn-sm" id="training-retry-missed" hidden>أعد المواقف التي أخطأت فيها</button>
+              </div>
+              <p id="training-hint-content" class="training-hint-content" hidden></p>
+              <ol id="training-review-content" class="training-review-content" hidden></ol>
+            </div>
+            <div class="controls-row controls-flush">
+              <button type="button" class="btn btn-primary" id="training-next" hidden>تابع</button>
+              <button type="button" class="btn btn-outline" id="training-reset">أعد الجولة</button>
+            </div>
+            <noscript><p>فعّل JavaScript لتشغيل الألعاب على هذا الجهاز.</p></noscript>
           </div>
         </div>
       </div>
@@ -266,8 +434,8 @@
             <p class="muted-text">
               تُبرز المنصة الوطنية الموحدة وتقارير الهيئة الوطنية للأمن السيبراني (NCA) أهمية التحقق المسبق من الروابط قبل فتحها، والتمييز بين النطاقات الرسمية الموثوقة والصفحات المزيفة التي تحاكي المتاجر والخدمات.
             </p>
-            <div class="controls-row" style="margin-bottom:0;">
-              <a href="https://my.gov.sa/ar/services/24146" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
+            <div class="controls-row controls-flush">
+              <a href="https://my.gov.sa/ar/services/969929" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
                 خدمة فحص الروابط ↗
               </a>
               <a href="https://nca.gov.sa/ar/studies-and-reports/" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
@@ -282,16 +450,16 @@
     <section id="dashboard">
       <div class="container">
         <div class="section-header">
-          <h2 class="section-title">لوحة قياس الأثر (قبلي، بعدي، وتثبيت بعد 3–4 أسابيع)</h2>
+          <h2 class="section-title">لوحة التدريب الأصلية (قبلي، بعدي، وتثبيت بعد 3–4 أسابيع)</h2>
           <p class="section-desc">
-            تُحفظ الدرجات الرقمية فقط بشكل مجهول الهوية دون أي معلومات شخصية، مع متابعة ثبات المعلومة بعد 3–4 أسابيع.
+            يُسجّل التقييم الدرجات الرقمية ووضع كبار السن فقط. تُحفظ النتائج في المتصفح على GitHub Pages، وفي قاعدة البيانات عند تشغيل خادم التقييم. تبدأ هذه اللوحة بنتائج نموذجية للتجربة وتمزجها مع محاولات التدريب المسجلة. لنتائج الأثر الميداني المنفصلة، انتقل إلى <a href="#impact-study">دراسة الأثر</a>.
           </p>
         </div>
 
         <div class="stats-grid">
           <div class="card stat-box">
             <div class="kpi-num" id="statParticipants">0</div>
-            <div class="kpi-label">إجمالي المحاولات المسجلة</div>
+            <div class="kpi-label">محاولات تدريبية ونموذجية</div>
           </div>
           <div class="card stat-box">
             <div class="kpi-num" id="statPreScore">0%</div>
@@ -307,8 +475,8 @@
           </div>
         </div>
 
-        <div class="card" style="margin-bottom:1.25rem;">
-          <h3 style="margin-bottom:0.75rem;">تسجيل نتيجة تقييم مجهولة (قبلي / بعدي / تثبيت 3–4 أسابيع)</h3>
+        <div class="card assessment-card">
+          <h3 class="assessment-heading">تسجيل نتيجة تقييم مجهولة (قبلي / بعدي / تثبيت 3–4 أسابيع)</h3>
           <form id="assessmentForm" class="form-grid-4">
             <div>
               <label for="preScoreInput">الاختبار القبلي (0–100)</label>
@@ -323,14 +491,286 @@
               <input id="retentionScoreInput" type="number" min="0" max="100" value="78" required />
             </div>
             <div>
-              <button type="submit" class="btn btn-primary" style="width:100%;">💾 حفظ النتيجة المجهولة</button>
+              <button type="submit" class="btn btn-primary assessment-submit">💾 حفظ النتيجة المجهولة</button>
             </div>
           </form>
           <p id="saveStatus" class="status-note"></p>
         </div>
 
         <div class="card">
-          <canvas id="impactChart" height="105"></canvas>
+          <p id="chartLoadStatus" class="status-note" role="status" hidden></p>
+          <button id="retryImpactChart" class="btn btn-outline btn-sm" type="button" hidden>أعد تحميل الرسم</button>
+          <canvas id="impactChart" height="105" role="img" aria-label="مخطط متوسط درجات التدريب. القيم النصية في البطاقات السابقة."></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section id="impact-study" aria-labelledby="impact-study-title">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title" id="impact-study-title">دراسة الأثر واحتياجات المجتمع</h2>
+          <p class="section-desc">
+            شارك في التقييم قبل التدريب وبعده، ثم أعد التقييم بعد 21–28 يوماً من التقييم البعدي. استخدم رمز المشاركة نفسه في كل مرحلة لربط إجاباتك.
+          </p>
+        </div>
+
+        <div class="card impact-card impact-code-card">
+          <h3>رمز المشاركة</h3>
+          <p class="notice-bar" id="impact-context">ستظهر هنا طريقة حفظ إجاباتك عند تحميل الدراسة.</p>
+          <label for="impact-code">أنشئ رمزاً عشوائياً أو أدخل الرمز الذي احتفظت به</label>
+          <div class="impact-code-row">
+            <input id="impact-code" type="text" dir="ltr" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="impact-code-note" />
+            <div class="controls-row controls-flush">
+              <button class="btn btn-outline" id="impact-new-code" type="button">إنشاء رمز مشاركة</button>
+              <button class="btn btn-outline" id="impact-copy-code" type="button">نسخ الرمز</button>
+            </div>
+          </div>
+          <p class="muted-text" id="impact-code-note">
+            احتفظ بالرمز في مكان خاص للعودة إلى التقييم. لا تدخل اسمك أو رقم هاتفك أو بيانات حساباتك.
+          </p>
+          <noscript><p class="notice-bar">فعّل JavaScript لاستخدام دراسة الأثر والاستبيان.</p></noscript>
+        </div>
+
+        <div class="two-col impact-grid">
+          <div class="card impact-card">
+            <h3 id="impact-assessment-title">تقييم السلوك الرقمي</h3>
+            <form id="impact-assessment-form" class="impact-form" method="post" aria-labelledby="impact-assessment-title">
+              <label class="impact-consent" for="impact-consent">
+                <input id="impact-consent" type="checkbox" required />
+                أوافق على استخدام إجابات التقييم وربط مراحلها برمز المشاركة لإعداد مؤشرات مجمّعة. المشاركة اختيارية.
+              </label>
+              <div>
+                <label for="impact-phase">مرحلة التقييم</label>
+                <select id="impact-phase" required aria-describedby="impact-stage-note">
+                  <option value="pre">قبل التدريب</option>
+                  <option value="post">بعد التدريب</option>
+                  <option value="followup">متابعة بعد 21–28 يوماً</option>
+                </select>
+                <p class="muted-text" id="impact-stage-note">ابدأ بالمرحلة القبلية قبل الاطلاع على مواد التدريب.</p>
+              </div>
+              <fieldset class="impact-question-list">
+                <legend>اختر أول إجراء ستتخذه في كل موقف</legend>
+                <div>
+                  <label for="impact-behavior-1">وصلك إشعار يهدد بإغلاق حسابك ويطلب منك الضغط على رابط. ماذا تفعل؟</label>
+                  <select id="impact-behavior-1" required>
+                    <option value="" disabled selected>اختر تصرفاً</option>
+                    <option value="a">أفتح الرابط وأتحقق من شعار الجهة.</option>
+                    <option value="b">أفتح تطبيق الجهة أو موقعها المعروف وأتحقق من حالة الحساب.</option>
+                    <option value="c">أرد على الرسالة وأسأل المرسل عن هويته.</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="impact-behavior-2">طلب بائع أن تكمل دفع طلبك خارج منصة التسوق. ماذا تفعل؟</label>
+                  <select id="impact-behavior-2" required>
+                    <option value="" disabled selected>اختر تصرفاً</option>
+                    <option value="a">أحوّل المبلغ بعد أن يرسل لي اسماً ورقم حساب.</option>
+                    <option value="b">أستخدم رابط الدفع الذي أرسله إذا بدا احترافياً.</option>
+                    <option value="c">أستخدم نظام الطلب والدفع داخل المنصة الموثوقة.</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="impact-behavior-3">اتصل شخص يدّعي أنه من البنك وطلب رمز التحقق الذي وصلك. ماذا تفعل؟</label>
+                  <select id="impact-behavior-3" required>
+                    <option value="" disabled selected>اختر تصرفاً</option>
+                    <option value="a">أنهي المكالمة وأتصل بالبنك عبر رقم أعرف أنه رسمي.</option>
+                    <option value="b">أعطيه الرمز بعد أن يذكر آخر أرقام بطاقتي.</option>
+                    <option value="c">أنهي المكالمة وأتصل بالرقم الذي أرسله المتصل.</option>
+                  </select>
+                </div>
+              </fieldset>
+              <div id="impact-2fa-field" hidden>
+                <label for="impact-two-factor">هل فعّلت التحقق بخطوتين على أحد حساباتك بعد التدريب؟</label>
+                <select id="impact-two-factor" aria-describedby="impact-two-factor-note">
+                  <option value="skip" selected>أفضّل عدم الإجابة</option>
+                  <option value="already-active">كان التحقق مفعّلاً قبل التدريب</option>
+                  <option value="activated">فعّلته بالفعل بعد التدريب</option>
+                  <option value="inactive">لم أفعّله بعد</option>
+                  <option value="unsure">لست متأكداً من حالته</option>
+                </select>
+                <p class="muted-text" id="impact-two-factor-note">هذه إفادة اختيارية عن إجراء فعلي، ويُعرض مؤشرها بشكل مستقل عن درجة التقييم.</p>
+              </div>
+              <button class="btn btn-primary" id="impact-assessment-submit" type="submit">حفظ إجابات المرحلة</button>
+              <p class="status-note" id="impact-assessment-status" role="status" aria-live="polite"></p>
+            </form>
+          </div>
+
+          <div class="card impact-card">
+            <h3 id="impact-needs-title">استبيان احتياجات التوعية</h3>
+            <p class="muted-text">تساعد إجابة واحدة لكل رمز في ترتيب أولويات التدريب. يمكنك الإجابة دون إكمال مراحل التقييم.</p>
+            <form id="impact-needs-form" class="impact-form" method="post" aria-labelledby="impact-needs-title">
+              <label class="impact-consent" for="impact-needs-consent">
+                <input id="impact-needs-consent" type="checkbox" required />
+                أوافق على استخدام اختياراتي في مؤشرات مجمّعة لتخطيط التوعية. المشاركة اختيارية.
+              </label>
+              <div>
+                <label for="impact-need-topic">أي موضوع تحتاج إلى مزيد من التدريب عليه؟</label>
+                <select id="impact-need-topic" required>
+                  <option value="" disabled selected>اختر موضوعاً</option>
+                  <option value="impersonation">انتحال هوية جهة أو شخص</option>
+                  <option value="banking">الاحتيال المصرفي والمالي</option>
+                  <option value="shopping">الاحتيال في التسوق الإلكتروني</option>
+                  <option value="jobs">عروض الوظائف الوهمية</option>
+                  <option value="privacy">خصوصية البيانات وحماية الحسابات</option>
+                  <option value="unsure">غير متأكد</option>
+                </select>
+              </div>
+              <div>
+                <label for="impact-need-barrier">ما الخطوة الأصعب بالنسبة لك عند الاشتباه باحتيال؟</label>
+                <select id="impact-need-barrier" required>
+                  <option value="" disabled selected>اختر خطوة</option>
+                  <option value="identify">تمييز علامات الاشتباه</option>
+                  <option value="verify">التحقق من الجهة بطريقة مستقلة</option>
+                  <option value="report">العثور على قناة الإبلاغ المناسبة</option>
+                  <option value="account">تأمين حسابي أو استعادته</option>
+                  <option value="unsure">غير متأكد</option>
+                </select>
+              </div>
+              <div>
+                <label for="impact-need-format">ما الطريقة الأنسب لك للتعلّم؟</label>
+                <select id="impact-need-format" required>
+                  <option value="" disabled selected>اختر طريقة</option>
+                  <option value="examples">أمثلة تفاعلية</option>
+                  <option value="workshop">ورشة تدريبية</option>
+                  <option value="family">نشاط توعوي مع الأسرة</option>
+                  <option value="guide">دليل مختصر يمكن الرجوع إليه</option>
+                  <option value="unsure">غير متأكد</option>
+                </select>
+              </div>
+              <div>
+                <label for="impact-need-exposure">كم مرة واجهت محاولة احتيال رقمي خلال آخر 30 يوماً؟</label>
+                <select id="impact-need-exposure" required>
+                  <option value="" disabled selected>اختر عدد المرات</option>
+                  <option value="none">لم أواجه محاولة</option>
+                  <option value="one">مرة واحدة</option>
+                  <option value="multiple">أكثر من مرة</option>
+                  <option value="unsure">غير متأكد</option>
+                </select>
+              </div>
+              <button class="btn btn-primary" id="impact-needs-submit" type="submit">حفظ إجابات الاستبيان</button>
+              <p class="status-note" id="impact-needs-status" role="status" aria-live="polite"></p>
+            </form>
+          </div>
+        </div>
+
+        <section class="card impact-card" id="impact-dashboard" aria-labelledby="impact-dashboard-title">
+          <h3 id="impact-dashboard-title">نتائج المشاركات المسجّلة</h3>
+          <p class="muted-text">تعكس المؤشرات أدناه المشاركات التي جُمعت في الدراسة. يُحسب تغيّر الدرجات بين مرحلتين لمن سجّل المرحلتين برمز المشاركة نفسه.</p>
+          <p class="status-note" id="impact-dashboard-status" role="status" aria-live="polite">بانتظار تحميل النتائج.</p>
+          <div class="impact-metrics-grid">
+            <div id="impact-metrics" aria-live="polite"></div>
+            <div id="impact-needs-metrics" aria-live="polite"></div>
+          </div>
+          <button class="btn btn-outline" id="impact-export" type="button" disabled>تنزيل المؤشرات المجمّعة (CSV)</button>
+        </section>
+      </div>
+    </section>
+
+    <section id="community" class="community-section" aria-labelledby="community-title">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title" id="community-title">خذها لأهلك</h2>
+          <p class="section-desc">ثلاث بطاقات للمشاركة في البيت أو الورشة. الروابط ورموز QR تشير إلى صفحات التوعية العامة.</p>
+        </div>
+        <div class="community-cards">
+          <article class="card community-card" id="family-stop">
+            <span class="community-icon" aria-hidden="true">✦</span>
+            <h3>توقّف قبل الدفع</h3>
+            <p>إذا جاءك طلب دفع مستعجل، افحص الطلب من التطبيق الذي تستخدمه عادةً واطلب مساعدة شخص تثق به.</p>
+            <a class="community-qr" href="#what-to-do">
+              <img src="assets/community/qr-stop.png" width="108" height="108" loading="lazy" alt="" />
+              <span>خطوات التصرف والإبلاغ</span>
+            </a>
+          </article>
+          <article class="card community-card" id="family-codes">
+            <span class="community-icon" aria-hidden="true">✦</span>
+            <h3>الرمز يبقى عندك</h3>
+            <p>اتفق مع الأسرة على عدم مشاركة رموز الدخول. إذا وصلك رمز دون طلب، راجع حسابك من التطبيق المعتاد وفعّل التحقق بخطوتين.</p>
+            <a class="community-qr" href="#family-codes">
+              <img src="assets/community/qr-code.png" width="108" height="108" loading="lazy" alt="" />
+              <span>رابط بطاقة رموز التحقق</span>
+            </a>
+          </article>
+          <article class="card community-card" id="family-verify">
+            <span class="community-icon" aria-hidden="true">✦</span>
+            <h3>تحقّق من صوت من تعرفه</h3>
+            <p>عند طلب مفاجئ يبدو أنه من قريب، أنهِ المكالمة واتصل برقم تحفظه له أو بشخص يعرفه. اتفقوا مسبقاً على طريقة للتأكد.</p>
+            <a class="community-qr" href="#family-verify">
+              <img src="assets/community/qr-family.png" width="108" height="108" loading="lazy" alt="" />
+              <span>رابط بطاقة التحقق العائلي</span>
+            </a>
+          </article>
+        </div>
+
+        <div class="two-col community-editorial">
+          <article class="card" id="fraud-of-month" aria-labelledby="fraud-of-month-title">
+            <h3 id="fraud-of-month-title">احتيال الشهر</h3>
+            <p class="status-note"><time datetime="2026-12">ديسمبر 2026</time> · موضوع توعوي مختار</p>
+            <p><strong>رسوم الشحن المفاجئة.</strong> إذا لم تتوقع الرسوم، راجع الطلب في حسابك أو تواصل مع شركة الشحن من قناة تبدأ بها بنفسك.</p>
+            <p>راجع مصدر التوعية وطريقة الإبلاغ عن الرسائل النصية في المملكة. <a href="https://www.cst.gov.sa/knowledge-center/user-awareness/SMS-fraud" target="_blank" rel="noopener noreferrer">هيئة الاتصالات والفضاء والتقنية</a></p>
+          </article>
+          <article class="card" id="ambassadors" aria-labelledby="ambassadors-title">
+            <h3 id="ambassadors-title">سفراء الوعي الرقمي</h3>
+            <fieldset class="community-steps" id="ambassador-checklist">
+              <legend>قائمة عمل السفير</legend>
+              <label><input type="checkbox" id="ambassador-passport" /> أتممت محطات جواز الحصانة الرقمية.</label>
+              <label><input type="checkbox" id="ambassador-family" /> درّبت أسرتي أو مجموعتي على قرار واحد باستخدام بطاقة التوعية.</label>
+              <label><input type="checkbox" id="ambassador-impact" /> عرّفت المشاركين بقياس الأثر الاختياري.</label>
+              <label><input type="checkbox" id="ambassador-review" /> راجعت الأسئلة الشائعة مع المشرف.</label>
+            </fieldset>
+            <p id="ambassador-progress" class="status-note" role="status"></p>
+            <a class="btn btn-outline" href="#training">ابدأ التدريب</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="what-to-do" class="response-section" aria-labelledby="response-title">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title" id="response-title" tabindex="-1">وقعت في الفخ، ماذا أفعل؟</h2>
+          <p class="section-desc">أوقف التواصل مع المرسل وابدأ الإجراء المناسب من قناة تعرفها.</p>
+        </div>
+        <div class="response-options">
+          <details class="card" open>
+            <summary>دفعت أو شاركت بيانات مالية</summary>
+            <p>اتصل بالبنك من تطبيقه أو الرقم الموجود على بطاقتك فوراً. اطلب إيقاف الوسيلة المتأثرة والاعتراض على العملية عند الحاجة، واحتفظ بأرقام العمليات وتوقيتاتها. للاستفسار عن مسار الشكوى المالية راجع <a href="https://www.sama.gov.sa/ar-sa/portalservices/pages/contactus.aspx" target="_blank" rel="noopener noreferrer">البنك المركزي السعودي</a>.</p>
+          </details>
+          <details class="card">
+            <summary>أدخلت كلمة مرور أو رمز تحقق</summary>
+            <p>افتح التطبيق أو الموقع الذي تستخدمه عادةً من جهاز تثق به. غيّر كلمة المرور وأغلق الجلسات غير المعروفة وراجع وسائل الاسترداد وفعّل التحقق بخطوتين.</p>
+          </details>
+          <details class="card">
+            <summary>وصلتني رسالة احتيالية أو تعرّضت لجريمة معلوماتية</summary>
+            <p>احتفظ بالدليل لنفسك ولجهة البلاغ فقط. لتحويل رسالة نصية احتيالية استخدم الرقم <strong dir="ltr">330330</strong> وفق <a href="https://www.cst.gov.sa/services/330330-Service" target="_blank" rel="noopener noreferrer">إرشادات هيئة الاتصالات</a>. راجع <a href="https://my.gov.sa/ar/services/398352" target="_blank" rel="noopener noreferrer">خدمة بلاغات الجرائم المعلوماتية</a> للمسارات المتاحة.</p>
+          </details>
+          <details class="card">
+            <summary>أحتاج إلى التحقق من رابط قبل فتحه</summary>
+            <p>ابدأ من <a href="https://nca.gov.sa/ar/cyber-awareness/awareness-campaigns/tahqaq/" target="_blank" rel="noopener noreferrer">صفحة خدمة «تحقق» لدى الهيئة الوطنية للأمن السيبراني</a>. تعرض الصفحة قنوات الخدمة على بوابة حصين وواتساب.</p>
+          </details>
+        </div>
+        <p class="status-note">تمت مراجعة روابط الإبلاغ والتحقق مع مصادر الجهات في 5 ديسمبر 2026.</p>
+      </div>
+    </section>
+
+    <section id="site-policy" class="policy-section" aria-labelledby="policy-title">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title" id="policy-title">الخصوصية وشروط الاستخدام</h2>
+        </div>
+        <div class="two-col">
+          <details class="card" id="privacy-policy">
+            <summary>سياسة الخصوصية</summary>
+            <p>تحلّل الواجهة الروابط والرسائل داخل المتصفح. تبقى المدخلات في الواجهة إلى أن تستبدلها أو تمسحها أو تغادر الصفحة. يقتصر تخزين التطبيق دون اتصال على ملفات الواجهة العامة.</p>
+            <p>تُحفظ تفضيلات العرض والنتائج المحلية في متصفحك ويمكنك مسحها من إعدادات بيانات الموقع. يُبيّن نموذج الأثر مكان حفظ نتائجه. عند تفعيل الاستضافة المشتركة لقياس الأثر، تُرسل إجابات محددة برمز مشاركة وتُعرض التقارير في صورة مجمّعة.</p>
+            <p>تحتاج أوامر الصوت إلى موافقة المتصفح عند الطلب. قد ينفّذ المتصفح التعرّف على الكلام عبر مزوّد خدمة. استخدم الأزرار المكتوبة إذا كنت تفضّل عدم استخدام الميكروفون.</p>
+            <p>مشاركة النطاق اختيارية وتنقلك إلى واتساب. تسري هناك سياسة مزوّد الخدمة. لا ترسل كلمات مرور أو رموز تحقق أو بيانات بطاقة أو وثائق شخصية.</p>
+          </details>
+          <details class="card" id="terms-of-use">
+            <summary>شروط الاستخدام</summary>
+            <p>تقدّم المنصة تدريباً وتقييماً إرشادياً لمؤشرات الاحتيال. اتخذ القرارات المالية أو المتعلقة بالحسابات من خلال القنوات المعتمدة التي تبدأ بها أنت.</p>
+            <p>استخدم أمثلة تدريبية أو تفاصيل منزوعة البيانات عند الفحص. المشاركة في تقييم الأثر اختيارية. استخدم بياناتك أو أمثلة تملك الإذن بمشاركتها.</p>
+            <p>تُعرض جهات الإبلاغ بوصفها مصادر مستقلة. اختبر أي رابط خارجي من القنوات الرسمية قبل استخدامه.</p>
+          </details>
         </div>
       </div>
     </section>
@@ -346,7 +786,7 @@
 
         <div class="two-col">
           <div class="card">
-            <h3 style="margin-bottom:0.85rem;">بطاقة المبادرة</h3>
+            <h3 class="initiative-card-heading">بطاقة المبادرة</h3>
             <ul class="meta-list">
               <li><span>المبادرة</span><strong>لا تنخدع — حصانة رقمية لمجتمع واعٍ</strong></li>
               <li><span>المسابقة</span><strong>صيتاثون 2027</strong></li>
@@ -354,16 +794,16 @@
               <li><span>الجهة المشاركة</span><strong>جامعة الباحة</strong></li>
               <li><span>الفريق</span><strong>5 أعضاء</strong></li>
               <li><span>الفئة المستهدفة</span><strong>الطلاب وكبار السن وأولياء الأمور</strong></li>
-              <li><span>خدمة التحقق (واتساب)</span><strong>+966 11 813 6644</strong></li>
+              <li><span>خدمة التحقق (واتساب)</span><strong dir="ltr">+966 11 813 6644</strong></li>
               <li><span>قاعدة البيانات</span><strong>SQLite / تخزين محلي (مجهولة الهوية)</strong></li>
             </ul>
           </div>
 
           <div class="card">
-            <h3 style="margin-bottom:0.85rem;">الخصوصية، الشركاء، والاستدامة</h3>
-            <ul class="reasons-list" style="font-size:0.95rem; line-height:1.85;">
-              <li><strong>الخصوصية والوقاية:</strong> عدم طلب كلمات المرور أو رموز التحقق أو فتح الروابط تلقائياً، وعدم حفظ الرسائل أو الروابط أو البيانات الشخصية.</li>
-              <li><strong>التحقق الرسمي:</strong> توجيه المستخدمين للتحقق من الجهات الرسمية أو البنك أو خدمة «تحقق» عبر الواتساب (+966 11 813 6644).</li>
+            <h3 class="initiative-card-heading">الخصوصية، الشركاء، والاستدامة</h3>
+            <ul class="reasons-list privacy-list">
+              <li><strong>الخصوصية والوقاية:</strong> يُحلَّل نص الرسائل والروابط داخل المتصفح. عند اختيار قراءة رسالة مدخلة، يستخدم الموقع صوتاً عربياً محلياً إذا كان متاحاً. لا تُطلب كلمات المرور أو رموز التحقق.</li>
+              <li><strong>التحقق الرسمي:</strong> توجيه المستخدمين للتحقق من الجهات الرسمية أو البنك أو خدمة «تحقق» عبر الواتساب (<bdi dir="ltr">+966 11 813 6644</bdi>).</li>
               <li><strong>الشركاء والاستدامة:</strong> التعاون مع الجهات والأندية الطلابية والتقنية ذات العلاقة، وتحديث أنماط الاحتيال والعروض الزائفة دورياً، وتأهيل سفراء توعية للأسر وكبار السن.</li>
             </ul>
           </div>
@@ -372,16 +812,35 @@
     </section>
   </main>
 
+  <dialog id="welcome-tour" class="welcome-tour" aria-labelledby="tour-heading">
+    <h2 id="tour-heading">جولة سريعة</h2>
+    <p id="tour-position" class="tour-position" aria-live="polite"></p>
+    <h3 id="tour-title" tabindex="-1"></h3>
+    <p id="tour-description"></p>
+    <div class="controls-row tour-actions">
+      <button id="tour-next" class="btn btn-primary" type="button">التالي</button>
+      <button id="tour-back" class="btn btn-outline" type="button" hidden>السابق</button>
+      <button id="tour-close" class="btn btn-outline" type="button">إغلاق الجولة</button>
+    </div>
+  </dialog>
+
   <footer>
     <div class="container footer-inner">
       <div><strong>مبادرة «لا تنخدع»</strong> — حصانة رقمية لمجتمع واعٍ</div>
       <div>
-        خدمة «تحقق» عبر واتساب:
-        <a href="https://wa.me/966118136644" target="_blank" rel="noopener noreferrer">+966 11 813 6644</a>
+        <a href="#site-policy">الخصوصية وشروط الاستخدام</a> · خدمة «تحقق» عبر واتساب:
+        <a href="https://wa.me/966118136644" target="_blank" rel="noopener noreferrer"><bdi dir="ltr">+966 11 813 6644</bdi></a>
       </div>
     </div>
   </footer>
 
-  <script src="app.js"></script>
+  <script src="link-scanner.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="experience.js" defer></script>
+  <script src="accessibility.js" defer></script>
+  <script src="pwa.js" defer></script>
+  <script src="training.js" defer></script>
+  <script src="impact.js" defer></script>
+  <script src="community.js" defer></script>
 </body>
 </html>

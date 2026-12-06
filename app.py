@@ -1,157 +1,358 @@
+import hashlib
+import math
 import os
 import sqlite3
-from flask import Flask, g, jsonify, request, send_from_directory
+import threading
+import time
+from pathlib import Path
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, "assessment.db")
+from flask import Blueprint, Flask, abort, current_app, g, jsonify, redirect, request, send_from_directory
+from flask.json.provider import DefaultJSONProvider
 
-app = Flask(__name__, static_folder=BASE_DIR, static_url_path="")
-app.config["MAX_CONTENT_LENGTH"] = 16 * 1024
+from impact import register_impact
+from whatsapp_bot import create_whatsapp_blueprint, reject_nonfinite, unique_object
+
+BASE_DIR = Path(__file__).resolve().parent
+PUBLIC_ASSETS = frozenset({
+    "app.js",
+    "link-scanner.js",
+    "platform.css",
+    "experience.css",
+    "experience.js",
+    "fraud-analyzer.js",
+    "analysis-worker.js",
+    "accessibility.css",
+    "accessibility.js",
+    "pwa.js",
+    "sw.js",
+    "manifest.webmanifest",
+    "assets/pwa/icon-192.png",
+    "assets/pwa/icon-512.png",
+    "assets/pwa/icon-maskable-512.png",
+    "training.css",
+    "training.js",
+    "assets/training/call.mp3",
+    "assets/training/call-applied.mp3",
+    "assets/training/call-expert.mp3",
+    "assets/training/call-expert-followup.mp3",
+    "community.css",
+    "community.js",
+    "assets/community/qr-stop.png",
+    "assets/community/qr-code.png",
+    "assets/community/qr-family.png",
+    "assets/community/share.png",
+    "impact.css",
+    "impact.js",
+    "styles.css",
+    "assets/vendor/chart.umd-4.6.2.min.js",
+    "assets/vendor/chartjs-LICENSE.md",
+    "assets/vendor/kurkle-color-LICENSE.txt",
+    "assets/fonts/cairo-LICENSE.txt",
+    "assets/fonts/tajawal-LICENSE.txt",
+    "assets/fonts/fonts.css",
+    "assets/fonts/cairo-arabic-wght-normal.woff2",
+    "assets/fonts/cairo-latin-ext-wght-normal.woff2",
+    "assets/fonts/cairo-latin-wght-normal.woff2",
+    "assets/fonts/tajawal-arabic-400-normal.woff2",
+    "assets/fonts/tajawal-latin-400-normal.woff2",
+    "assets/fonts/tajawal-arabic-500-normal.woff2",
+    "assets/fonts/tajawal-latin-500-normal.woff2",
+    "assets/fonts/tajawal-arabic-700-normal.woff2",
+    "assets/fonts/tajawal-latin-700-normal.woff2",
+})
+CONTENT_SECURITY_POLICY = (
+    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
+    "img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; "
+    "object-src 'none'; manifest-src 'self'; worker-src 'self'; media-src 'self'; frame-ancestors 'none'"
+)
+ASSESSMENT_FIELDS = frozenset({
+    "pre_score", "post_score", "retention_score", "challenge_score", "senior_mode",
+})
+SAMPLE_ASSESSMENTS = (
+    (60, 75, 74, 80, 0),
+    (55, 75, 72, 80, 0),
+    (65, 80, 78, 100, 1),
+    (60, 80, 77, 80, 0),
+    (60, 75, 73, 60, 1),
+)
+site = Blueprint("site", __name__)
 
 
-def get_db():
-    if "db" not in g:
-        g.db = sqlite3.connect(DB_PATH)
-        g.db.row_factory = sqlite3.Row
-    return g.db
+class APIJSONProvider(DefaultJSONProvider):
+    def loads(self, data, **kwargs):
+        kwargs.setdefault("object_pairs_hook", unique_object)
+        kwargs.setdefault("parse_constant", reject_nonfinite)
+        return super().loads(data, **kwargs)
 
 
-@app.teardown_appcontext
+class AssessmentRateLimiter:
+    window_seconds = 60
+
+    def __init__(self, per_address_limit, overall_limit):
+        self.per_address_limit = per_address_limit
+        self.overall_limit = overall_limit
+        self.key = os.urandom(32)
+        self.lock = threading.Lock()
+        self.window_end = 0
+        self.total = 0
+        self.counts = {}
+
+    def retry_after(self, address):
+        client = hashlib.blake2s(address.encode(), key=self.key, digest_size=16).digest()
+        with self.lock:
+            now = time.monotonic()
+            if now >= self.window_end:
+                self.window_end = now + self.window_seconds
+                self.total = 0
+                self.counts.clear()
+            count = self.counts.get(client, 0)
+            if count >= self.per_address_limit or self.total >= self.overall_limit:
+                return math.ceil(self.window_end - now)
+            self.counts[client] = count + 1
+            self.total += 1
+            return 0
+
+
+def create_app(config=None):
+    app = Flask(__name__, static_folder=None)
+    app.json = APIJSONProvider(app)
+    legacy_database = BASE_DIR / "assessment.db"
+    default_database = Path(app.instance_path) / "assessment.db"
+    if legacy_database.is_file():
+        default_database = legacy_database
+    app.config.from_mapping(
+        MAX_CONTENT_LENGTH=1024,
+        ASSESSMENT_DATABASE=os.environ.get("ASSESSMENT_DB_PATH") or default_database,
+        ASSESSMENT_ORIGIN=os.environ.get("ASSESSMENT_ORIGIN"),
+        ASSESSMENT_REQUESTS_PER_ADDRESS=15,
+        ASSESSMENT_REQUESTS_TOTAL=120,
+    )
+    if config:
+        app.config.update(config)
+    app.extensions["assessment_database"] = {"lock": threading.Lock(), "initialized": False}
+    app.extensions["assessment_rate_limiter"] = AssessmentRateLimiter(
+        app.config["ASSESSMENT_REQUESTS_PER_ADDRESS"], app.config["ASSESSMENT_REQUESTS_TOTAL"],
+    )
+    app.teardown_appcontext(close_db)
+    app.register_blueprint(site)
+    register_impact(app)
+    if whatsapp := create_whatsapp_blueprint():
+        app.register_blueprint(whatsapp)
+    return app
+
+
 def close_db(error):
     db = g.pop("db", None)
     if db is not None:
         db.close()
 
 
-def init_db():
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.execute(
+def get_db():
+    if "db" not in g:
+        database_path = Path(current_app.config["ASSESSMENT_DATABASE"])
+        state = current_app.extensions["assessment_database"]
+        with state["lock"]:
+            if not state["initialized"]:
+                database_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                try:
+                    fd = os.open(database_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+                except FileExistsError:
+                    pass
+                else:
+                    os.close(fd)
+            g.db = sqlite3.connect(database_path.resolve().as_uri() + "?mode=rw", uri=True)
+            g.db.row_factory = sqlite3.Row
+            if not state["initialized"]:
+                init_db(g.db)
+                state["initialized"] = True
+    return g.db
+
+
+def init_db(db):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(
             """
-            CREATE TABLE IF NOT EXISTS assessments (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                pre_score INTEGER NOT NULL CHECK(pre_score BETWEEN 0 AND 100),
-                post_score INTEGER NOT NULL CHECK(post_score BETWEEN 0 AND 100),
-                retention_score INTEGER NOT NULL DEFAULT 75 CHECK(retention_score BETWEEN 0 AND 100),
-                challenge_score INTEGER NOT NULL CHECK(challenge_score BETWEEN 0 AND 100),
-                senior_mode INTEGER NOT NULL CHECK(senior_mode IN (0, 1)),
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            CREATE TABLE IF NOT EXISTS assessment_totals (
+                id INTEGER PRIMARY KEY CHECK(id = 1),
+                submissions INTEGER NOT NULL,
+                pre_total INTEGER NOT NULL,
+                post_total INTEGER NOT NULL,
+                retention_total INTEGER NOT NULL,
+                challenge_total INTEGER NOT NULL,
+                senior_total INTEGER NOT NULL
             )
             """
         )
-        cols = [r[1] for r in conn.execute("PRAGMA table_info(assessments)").fetchall()]
-        if "retention_score" not in cols:
-            conn.execute(
-                "ALTER TABLE assessments ADD COLUMN retention_score INTEGER NOT NULL DEFAULT 75 CHECK(retention_score BETWEEN 0 AND 100)"
-            )
+        if db.execute("SELECT 1 FROM assessment_totals LIMIT 1").fetchone() is not None:
+            return
 
-        cur = conn.execute("SELECT COUNT(*) AS cnt FROM assessments")
-        if cur.fetchone()[0] == 0:
-            samples = [
-                (60, 75, 74, 80, 0),
-                (55, 75, 72, 80, 0),
-                (65, 80, 78, 100, 1),
-                (60, 80, 77, 80, 0),
-                (60, 75, 73, 60, 1),
-            ]
-            conn.executemany(
+        totals = None
+        legacy_table = db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'assessments'"
+        ).fetchone()
+        if legacy_table is not None:
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(assessments)")}
+            if "retention_score" not in columns:
+                db.execute(
+                    "ALTER TABLE assessments ADD COLUMN retention_score INTEGER NOT NULL DEFAULT 75 "
+                    "CHECK(retention_score BETWEEN 0 AND 100)"
+                )
+            old = db.execute(
                 """
-                INSERT INTO assessments (pre_score, post_score, retention_score, challenge_score, senior_mode)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                samples,
-            )
-        conn.commit()
+                SELECT COUNT(*), SUM(pre_score), SUM(post_score), SUM(retention_score),
+                    SUM(challenge_score), SUM(senior_mode)
+                FROM assessments
+                """
+            ).fetchone()
+            if old[0]:
+                totals = tuple(old)
+        if totals is None:
+            totals = (len(SAMPLE_ASSESSMENTS), *(sum(column) for column in zip(*SAMPLE_ASSESSMENTS)))
+        db.execute("INSERT INTO assessment_totals VALUES (1, ?, ?, ?, ?, ?, ?)", totals)
 
 
-@app.after_request
+@site.after_app_request
 def set_security_headers(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
-    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    response.headers["Content-Security-Policy"] = (
-        "default-src 'self'; "
-        "script-src 'self' https://cdn.jsdelivr.net; "
-        "style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; "
-        "font-src 'self' https://fonts.gstatic.com data:; "
-        "img-src 'self' data:; "
-        "connect-src 'self';"
-    )
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
+    response.headers["Permissions-Policy"] = "camera=(), geolocation=(), microphone=(self), payment=(), usb=()"
+    response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    if request.is_secure:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
+    if request.path.startswith(("/api/", "/webhooks/")):
+        response.headers["Cache-Control"] = "private, no-store"
     return response
 
 
-@app.route("/")
+@site.get("/")
+@site.get("/index.html")
 def index():
-    return send_from_directory(BASE_DIR, "index.html")
+    page = (BASE_DIR / "index.html").read_text(encoding="utf-8")
+    api_markers = ['  <meta name="assessment-api" content="enabled" />']
+    if "impact_study" in current_app.extensions:
+        api_markers.append('  <meta name="impact-api" content="enabled" />')
+    page = page.replace("</head>", "\n".join(api_markers) + "\n</head>", 1)
+    response = current_app.response_class(page, mimetype="text/html")
+    response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
-@app.get("/api/metrics")
+@site.route("/share-target", methods=["GET", "POST"])
+def share_target():
+    response = redirect("./#accessibility-tools", code=303)
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+@site.get("/<path:asset>")
+def public_asset(asset):
+    if asset not in PUBLIC_ASSETS:
+        abort(404)
+    path = BASE_DIR / asset
+    try:
+        if path.resolve() != path:
+            abort(404)
+    except (OSError, RuntimeError):
+        abort(404)
+    if asset == "sw.js":
+        return send_from_directory(BASE_DIR, asset, max_age=0)
+    if asset == "manifest.webmanifest":
+        return send_from_directory(BASE_DIR, asset, mimetype="application/manifest+json")
+    return send_from_directory(BASE_DIR, asset)
+
+
+@site.get("/api/metrics")
 def get_metrics():
-    db = get_db()
-    row = db.execute(
+    row = get_db().execute(
         """
         SELECT
-            COUNT(*) AS total_participants,
-            COALESCE(ROUND(AVG(pre_score), 1), 0) AS avg_pre,
-            COALESCE(ROUND(AVG(post_score), 1), 0) AS avg_post,
-            COALESCE(ROUND(AVG(retention_score), 1), 0) AS avg_retention,
-            COALESCE(ROUND(AVG(challenge_score), 1), 0) AS avg_challenge,
-            COALESCE(SUM(senior_mode), 0) AS senior_sessions
-        FROM assessments
+            submissions AS total_participants,
+            ROUND(1.0 * pre_total / submissions, 1) AS avg_pre,
+            ROUND(1.0 * post_total / submissions, 1) AS avg_post,
+            ROUND(1.0 * retention_total / submissions, 1) AS avg_retention,
+            ROUND(1.0 * challenge_total / submissions, 1) AS avg_challenge,
+            senior_total AS senior_sessions
+        FROM assessment_totals WHERE id = 1
         """
     ).fetchone()
 
     avg_pre = float(row["avg_pre"])
     avg_post = float(row["avg_post"])
     relative_gain = round(((avg_post - avg_pre) / avg_pre) * 100, 1) if avg_pre > 0 else 0.0
-
     return jsonify(
-        {
-            "total_participants": int(row["total_participants"]),
-            "avg_pre": avg_pre,
-            "avg_post": avg_post,
-            "avg_retention": float(row["avg_retention"]),
-            "avg_challenge": float(row["avg_challenge"]),
-            "relative_gain": relative_gain,
-            "senior_sessions": int(row["senior_sessions"]),
-        }
+        total_participants=row["total_participants"],
+        avg_pre=avg_pre,
+        avg_post=avg_post,
+        avg_retention=float(row["avg_retention"]),
+        avg_challenge=float(row["avg_challenge"]),
+        relative_gain=relative_gain,
+        senior_sessions=row["senior_sessions"],
     )
 
 
-@app.post("/api/assessments")
+@site.app_errorhandler(413)
+def assessment_too_large(error):
+    return jsonify(error="حجم طلب التقييم أكبر من الحد المسموح."), 413
+
+
+@site.post("/api/assessments")
 def save_assessment():
-    data = request.get_json(silent=True) or {}
+    allowed_origin = current_app.config["ASSESSMENT_ORIGIN"] or request.host_url.rstrip("/")
+    origin = request.headers.get("Origin")
+    fetch_site = request.headers.get("Sec-Fetch-Site")
+    expected_origin = origin is None or origin == allowed_origin
+    if not expected_origin or fetch_site not in (None, "same-origin", "none"):
+        return jsonify(error="يرجى إرسال التقييم من صفحة الموقع نفسها."), 403
 
+    limiter = current_app.extensions["assessment_rate_limiter"]
+    retry_after = limiter.retry_after(request.remote_addr or "")
+    if retry_after:
+        return jsonify(error="بلغت الحد المسموح من المحاولات. حاول بعد قليل."), 429, {
+            "Retry-After": str(retry_after),
+        }
+
+    if not request.is_json:
+        return jsonify(error="يجب إرسال التقييم بتنسيق JSON."), 415
     try:
-        pre_score = int(data.get("pre_score", 60))
-        post_score = int(data.get("post_score", 75))
-        retention_score = int(data.get("retention_score", post_score))
-        challenge_score = int(data.get("challenge_score", 0))
-        senior_mode = 1 if data.get("senior_mode") else 0
-    except (TypeError, ValueError):
-        return jsonify({"error": "قيم التقييم يجب أن تكون أرقاماً صحيحة."}), 400
-
+        data = request.get_json(silent=True)
+    except RecursionError:
+        data = None
     if not (
-        0 <= pre_score <= 100
-        and 0 <= post_score <= 100
-        and 0 <= retention_score <= 100
-        and 0 <= challenge_score <= 100
+        isinstance(data, dict)
+        and {"pre_score", "post_score"} <= data.keys() <= ASSESSMENT_FIELDS
     ):
-        return jsonify({"error": "الدرجات يجب أن تقع بين 0 و 100."}), 400
+        return jsonify(error="أرسل درجات التقييم بالحقول المحددة فقط."), 400
+
+    scores = (
+        data["pre_score"],
+        data["post_score"],
+        data.get("retention_score", data["post_score"]),
+        data.get("challenge_score", 0),
+    )
+    if any(type(score) is not int or not 0 <= score <= 100 for score in scores):
+        return jsonify(error="يجب أن تكون الدرجات أعداداً صحيحة بين 0 و100."), 400
+    senior_mode = data.get("senior_mode", 0)
+    if type(senior_mode) not in (int, bool) or senior_mode not in (0, 1):
+        return jsonify(error="قيمة وضع كبار السن غير صالحة."), 400
 
     db = get_db()
-    db.execute(
-        """
-        INSERT INTO assessments (pre_score, post_score, retention_score, challenge_score, senior_mode)
-        VALUES (?, ?, ?, ?, ?)
-        """,
-        (pre_score, post_score, retention_score, challenge_score, senior_mode),
-    )
-    db.commit()
+    with db:
+        db.execute(
+            """
+            UPDATE assessment_totals SET submissions = submissions + 1, pre_total = pre_total + ?,
+                post_total = post_total + ?, retention_total = retention_total + ?,
+                challenge_total = challenge_total + ?, senior_total = senior_total + ?
+            WHERE id = 1
+            """,
+            (*scores, int(senior_mode)),
+        )
+    return jsonify(status="saved", anonymous=True), 201
 
-    return jsonify({"status": "saved", "anonymous": True}), 201
 
-
-init_db()
+app = create_app()
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=False)
