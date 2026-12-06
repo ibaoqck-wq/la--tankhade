@@ -15,9 +15,11 @@ import pyarrow.parquet as parquet
 
 REVISION = "eca603e0ecd4f698f8d4d226c088659e72681239"
 OFFICIAL_DATA = f"https://huggingface.co/datasets/phreshphish/phreshphish/resolve/{REVISION}/data/"
-SHARDS = (0, 4, 8, 12, 16, 20)
 EARLIEST_DATE = "2025-10-01"
-EXPECTED_SHA256 = "3b155861d52ab6ec9d8209aa4b60ffb4436bc9a1f07f5b6db037e294fe70f3c0"
+PARTITIONS = {
+    "original": ((0, 4, 8, 12, 16, 20), "3b155861d52ab6ec9d8209aa4b60ffb4436bc9a1f07f5b6db037e294fe70f3c0"),
+    "complementary": ((1, 5, 9, 13, 17), "403f77ef1d2413381e11ad77c39e251d9030b8d29b760681234374a538f30fba"),
+}
 CONTENT_RANGE = re.compile(rb"^content-range: bytes (\d+)-(\d+)/(\d+)\r$", re.MULTILINE | re.IGNORECASE)
 
 
@@ -98,15 +100,17 @@ def sample_shard(shard):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("output", type=Path, help="Private destination outside the repository")
+    parser.add_argument("--partition", choices=PARTITIONS, default="original")
     args = parser.parse_args()
     if args.output.resolve().is_relative_to(Path(__file__).resolve().parents[1]):
         raise ValueError("Store the private sample outside the repository")
-    with ThreadPoolExecutor(max_workers=len(SHARDS)) as pool:
-        shards = list(pool.map(sample_shard, SHARDS))
+    shards_to_read, expected_sha256 = PARTITIONS[args.partition]
+    with ThreadPoolExecutor(max_workers=len(shards_to_read)) as pool:
+        shards = list(pool.map(sample_shard, shards_to_read))
     content = b"".join((json.dumps(row, ensure_ascii=True) + "\n").encode()
                        for _, rows in shards for row in rows)
     fingerprint = hashlib.sha256(content).hexdigest()
-    if fingerprint != EXPECTED_SHA256:
+    if fingerprint != expected_sha256:
         raise ValueError("Extracted sample differs from the pinned release")
     with os.fdopen(os.open(args.output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as output:
         output.write(content)
