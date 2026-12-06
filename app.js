@@ -15,6 +15,7 @@ const defaultLocalRecords = [
 ];
 
 let impactChart = null;
+let metricsGeneration = 0;
 let roundIdx = 0;
 let score = 0;
 let activeScenarios = [];
@@ -356,10 +357,12 @@ async function refreshMetrics() {
     return;
   }
 
+  const generation = ++metricsGeneration;
   try {
     const response = await fetch('api/metrics', { cache: 'no-store', redirect: 'error' });
     if (!response.ok) return;
-    applyMetricsToUI(await response.json());
+    const metrics = await response.json();
+    if (generation === metricsGeneration) applyMetricsToUI(metrics);
   } catch (_) {
     // Leave the last known dashboard values visible if the API is temporarily offline.
   }
@@ -371,20 +374,25 @@ async function saveAnonymousAssessment(payload) {
 
   if (hasAssessmentApi()) {
     let response;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12_000);
     try {
       response = await fetch('api/assessments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         cache: 'no-store',
         redirect: 'error',
+        signal: controller.signal,
         body: JSON.stringify(record)
       });
     } catch (_) {
-      throw new Error('تعذّر الاتصال بخادم التقييم. تحقّق من الاتصال قبل إعادة المحاولة.');
+      throw new Error('تعذّر تأكيد حفظ التقييم. تحقّق من الاتصال قبل إعادة المحاولة.');
+    } finally {
+      clearTimeout(timeout);
     }
     if (response.status === 429) throw new Error('تكررت محاولات الحفظ. انتظر قليلاً ثم أعد المحاولة.');
     if (response.status !== 201) throw new Error('تعذّر حفظ النتيجة في خادم التقييم.');
-    await refreshMetrics();
+    void refreshMetrics();
     return 'server';
   }
 
@@ -567,6 +575,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const submitButton = e.currentTarget.querySelector('button[type="submit"]');
     if (submitButton.disabled) return;
     submitButton.disabled = true;
+    statusEl.textContent = 'جارٍ حفظ التقييم…';
 
     const preVal = document.getElementById('preScoreInput').valueAsNumber;
     const postVal = document.getElementById('postScoreInput').valueAsNumber;

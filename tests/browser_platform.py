@@ -37,7 +37,7 @@ def local_site(use_flask):
                 def log_request(self, *args):
                     pass
 
-            server = make_server("127.0.0.1", 0, app, request_handler=QuietFlaskServer)
+            server = make_server("127.0.0.1", 0, app, threaded=True, request_handler=QuietFlaskServer)
             suffix = ""
         else:
             (Path(directory) / SUBPATH).symlink_to(ROOT, target_is_directory=True)
@@ -130,19 +130,17 @@ def check_page(browser, site, profile, use_flask, axe_path):
     site_url = urlsplit(site)
     local_origin = f"{site_url.scheme}://{site_url.netloc}/"
 
-    def route_request(route):
-        url = route.request.url
-        # WebKit also routes same-origin object URLs used by the browser itself.
-        # They read in-memory objects and never send a network request.
-        if url.startswith((local_origin, f"blob:{local_origin}")):
-            route.continue_()
-        else:
-            outside.append(url)
-            route.abort()
+    def is_external(url):
+        # Local object URLs read in-memory objects and make no network requests.
+        return not url.startswith((local_origin, f"blob:{local_origin}"))
+
+    def block_external(route):
+        outside.append(route.request.url)
+        route.abort()
 
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("request", lambda request: api_requests.append(request.url) if "/api/" in request.url else None)
-    context.route("**/*", route_request)
+    context.route(is_external, block_external)
     try:
         page.goto(site, wait_until="load")
         page.evaluate("document.fonts.ready")
@@ -180,7 +178,18 @@ def check_page(browser, site, profile, use_flask, axe_path):
         expect(page.locator("#roundLabel")).to_contain_text("2 من")
         for score in ("pre", "post", "retention"):
             page.locator(f"#{score}ScoreInput").fill("0")
-        page.locator("#assessmentForm button").click()
+        save_button = page.locator("#assessmentForm button")
+        if use_flask:
+            with page.expect_response(
+                lambda response: response.url == site + "api/assessments" and response.request.method == "POST",
+                timeout=15_000,
+            ) as saved:
+                save_button.click()
+            assert saved.value.status == 201, (saved.value.status, saved.value.text())
+            payload = saved.value.request.post_data_json
+            assert all(payload[key] == 0 for key in ("pre_score", "post_score", "retention_score"))
+        else:
+            save_button.click()
         expect(page.locator("#saveStatus")).to_contain_text("بنجاح")
         assert page.evaluate("Boolean(Chart.getChart(document.getElementById('impactChart')))")
         assert bool(api_requests) == use_flask
