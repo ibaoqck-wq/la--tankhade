@@ -1,16 +1,20 @@
 const FraudAnalyzer = (() => {
   const MAX_MESSAGE_LENGTH = 8000;
   const MAX_HIGHLIGHTS = 80;
-  const MEDIUM_SCORE = 30;
+  const MEDIUM_SCORE = 25;
   const HIGH_SCORE = 60;
-  const URL_PATTERN = /(?:https?:\/\/|www\.)[^\s<>«»]+/giu;
-  const MASKED_LINK = /(?:hxxps?\s*[:：]\s*[/／]\s*[/／][^\s<>«»]+|https?\s*[:：]\s*[/／]\s+[/／][^\s<>«»]+|(?<![\p{L}\p{N}])(?:[\p{L}\p{N}-]{1,63}\s*(?:\[\s*[.。]\s*\]|\(\s*[.。]\s*\)|\{\s*[.。]\s*\})\s*){1,5}[\p{L}]{2,24}(?![\p{L}\p{N}])(?:[^\s<>«»]*)?)/giu;
+  const URL_PATTERN = /(?:https?:\/\/|www\.)[^\s<>«»؛،؟]+/giu;
+  const MASKED_LINK = /(?:hxxps?\s*[:：]\s*[/／]\s*[/／][^\s<>«»]+|https?\s*[:：]\s*[/／]\s+[/／][^\s<>«»]+|(?<![\p{L}\p{N}])(?:[\p{L}\p{N}-]{1,63}\s*(?:\[\s*(?:[.。]|dot|نقطه)\s*\]|\(\s*(?:[.。]|dot|نقطه)\s*\)|\{\s*[.。]\s*\})\s*){1,5}[\p{L}]{2,24}(?![\p{L}\p{N}])[^\s<>«»؛،؟]*)/giu;
   const SENTENCE_PATTERN = /[^.!?؟؛\n]+/gu;
   const TURN_PATTERN = /(?:[،,]\s*|\s+)(?:لكن|ولكن|بس|بينما|مع ذلك|في المقابل|غير ان|بالمقابل)(?=\s)/gu;
+  const WORD_PATTERN = /\p{L}+/gu;
+  const LOCAL_PREFIXES = /^(?:[وف]?(?:بال|كال|لل|ال)|[وف][بكل]|[وفبكل]|[أاتني])/u;
+  const LOCAL_SUFFIXES = /(?:اتكم|اتهم|اتها|تكم|تهم|تها|نا|كم|كن|هم|هن|ها|ات|ون|ين|ان|وا|ه|ك|ي|ت)$/u;
+  const NEGATED_PREFIX = /(?:^|[\s،,])[وف]?(?:ما|لم|لن|لا|دون|بدون)\s+$/u;
 
   function fold(value) {
     return value.normalize('NFKC').toLowerCase()
-      .replace(/[أإآٱ]/gu, 'ا').replace(/ى/gu, 'ي').replace(/ة/gu, 'ه')
+      .replace(/[أإآٱ]/gu, 'ا').replace(/[ىئ]/gu, 'ي').replace(/ؤ/gu, 'و').replace(/ة/gu, 'ه')
       .replace(/[\p{M}\p{Cf}\u0640]/gu, '');
   }
 
@@ -23,6 +27,48 @@ const FraudAnalyzer = (() => {
     const suffix = noun ? '(?:ه|ها|هم|نا|ك|كم|ي)?' : '';
     return new RegExp(`(?<![\\p{L}\\p{N}])[وف]?[بل]?(?:${alternatives})${suffix}(?![\\p{L}\\p{N}])`, 'gu');
   }
+
+  const CONCEPTS = {
+    account: ['حساب', 'محفظ', 'جلس', 'دخول', 'استرداد', 'استرجاع', 'مصادق', 'متصفح', 'شريح', 'جهاز'],
+    request: ['ابغ', 'احتاج', 'ارسل', 'طلب', 'طالب', 'لزم', 'كلف', 'شترط', 'وجب', 'تطلب', 'قدم', 'أرفق', 'زود', 'شارك', 'صور', 'رفع', 'وافق', 'اختر', 'شغل', 'غلق', 'دخل', 'كتب', 'حط', 'عطل', 'الغ', 'مسح', 'افتح', 'سجل', 'عبي', 'حول', 'دفع', 'سدد', 'اعط', 'ارجع', 'خل', 'ودي', 'هات', 'دبر', 'قبل', 'مطلوب', 'يبي', 'يبغ'],
+    payment: ['دفع', 'سدد', 'رسوم', 'حوال', 'حول', 'ايداع', 'ودع', 'مبلغ', 'عربون', 'سلف', 'فلوس', 'نقد', 'عمول', 'رصيد', 'وديعه', 'قسط', 'ادفع', 'تكلف', 'تامين', 'تسديد', 'فاتور', 'مستفيد', 'دفعات', 'دفعة'],
+    role: ['مندوب', 'دعم', 'مسوول', 'موظف', 'مدير', 'فريق', 'منسق', 'قريب', 'ولد', 'والد', 'امي', 'ابوي', 'والدتي', 'اخت', 'اخ', 'صديق', 'وسيط', 'عميل', 'مقدم', 'جهه', 'صاحب', 'محاسب', 'مورّد', 'مدرب', 'مشغل'],
+    transfer: ['حول', 'دفع', 'ايداع', 'ودع', 'حوال', 'نقل', 'عربون', 'سلف', 'سدد', 'اعط', 'دفعات', 'دفعة'],
+    switch: ['بدل', 'بديل', 'جديد', 'احتياط', 'تغير', 'تغيير', 'غير', 'تعديل', 'انتقل', 'انقل', 'تبديل', 'نقل', 'تحول', 'استبدل', 'وقف', 'توقف'],
+    access: ['شاش', 'ملف', 'برنامج', 'صلاح', 'تحكم', 'وصول', 'تنبيه', 'حماي', 'جهاز', 'محفظ', 'بنك', 'جوال'],
+    reward: ['مكافا', 'هدية', 'جائزة', 'نقاط', 'خصم', 'ربح', 'قسيم', 'مجاني', 'عرض', 'فز', 'مكسب', 'حافز'],
+    delivery: ['شحن', 'طرد', 'توصيل', 'مندوب', 'تسليم', 'استلام', 'عنوان', 'موقع', 'مشتري', 'متجر'],
+    hiring: ['وظيف', 'وظيفة', 'دوام', 'وردية', 'مقابل', 'توظيف', 'مرشح', 'تدريب', 'عمل', 'تعيين', 'متقدم'],
+    invest: ['استثمار', 'ربح', 'ارباح', 'عائد', 'دخل', 'محفظ', 'وسيط', 'تداول', 'استثمر']
+  };
+
+  const CONCEPT_INDEX = new Map();
+  for (const [concept, terms] of Object.entries(CONCEPTS)) {
+    for (const term of terms.map(fold)) {
+      if (!CONCEPT_INDEX.has(term)) CONCEPT_INDEX.set(term, []);
+      CONCEPT_INDEX.get(term).push(concept);
+    }
+  }
+
+  const PATTERNS = {
+    credentialObject: /(?<!\p{L})[وف]?[بل]?(?:بيانات|معلومات|ارقام|صوره|صور|مفتاح|رقم|تفاصيل|وسايل|لقطه|رمز|حروف|كلمات|كلمتين)\s+(?:(?:الشخصي[\p{L}]*|شخصي[\p{L}]*|الخاص[\p{L}]*|خاص[\p{L}]*|الكامل[\p{L}]*|كامل[\p{L}]*|موجود[\p{L}]*|ممسوك[\p{L}]*|فيها|من|لصفحه|صفح[\p{L}]*)\s+){0,3}(?:[بل]?(?:ال)?بطاق[\p{L}]*|[بل]?(?:ال)?هوي[\p{L}]*|(?:ال)?تحقق|(?:ال)?رمز|(?:ال)?دخول|(?:ال)?استعاد[\p{L}]*|(?:ال)?استرداد|(?:ال)?شبك[\p{L}]*|(?:ال)?مرور|(?:ال)?مصادق[\p{L}]*)(?!\p{L})/gu,
+    screenProof: /(?<!\p{L})(?:(?:وجه|ظهر|الوجه|الظهر|واجه[\p{L}]*|جانب[\p{L}]*)\s+(?:[وف]?(?:الوجه|الظهر|الاثنين|كامل[\p{L}]*)\s+){0,2}[بل]?(?:ال)?بطاق[\p{L}]*|(?:لقط[\p{L}]*|صور[\p{L}]*)\s+(?:لصفح[\p{L}]*\s+)?وسايل\s+(?:استعاد[\p{L}]*|استرداد))(?!\p{L})/gu,
+    approvalTarget: /(?<!\p{L})(?:اشعار|تنبيه|مطالب[\p{L}]*|جلس[\p{L}]*|تصريح|طلب)\s+(?:[\p{L}]+\s+){0,2}(?:دخول|مصادق[\p{L}]*|متصفح|جهاز|نقل|اعتماد|مصرف[\p{L}]*)(?!\p{L})/gu,
+    approvalAction: phrasePattern(['اختر موافق', 'اختار موافق', 'اضغط موافق', 'وافق', 'الموافقة', 'اعتمد', 'قبول', 'السماح', 'اختيار موافق', 'أوافق', 'قل لي', 'خلني أسمع', 'قرا لي']),
+    outside: /(?<!\p{L})(?:(?:بدل|خارج|برا|برة|بعيد عن|من غير|بدون|من دون|دون|مو من|مش من)\s+(?:[\p{L}]+\s+){0,3}(?:ال(?:متجر|سوق|تطبيق|نظام|بواب[\p{L}]*|منص[\p{L}]*|فرع|رقم|عقد|موقع|قنا[\p{L}]*|دعم|جهاز)|[\p{L}]*الرسم[\p{L}]*)|(?:حساب|رقم|جه[\p{L}]*|وسيط|مستفيد|صفحه|نموذج|ملصق)\s+(?:[\p{L}]+\s+){0,2}(?:شخص[\p{L}]*|بديل[\p{L}]*|احتياط[\p{L}]*|جديد[\p{L}]*|خارجي[\p{L}]*|منفصل[\p{L}]*|غير معروف))(?!\p{L})/gu,
+    verificationBlock: /(?<!\p{L})(?:(?:لا|ما|لن|بدون|دون|من غير)\s+(?:[\p{L}]+\s+){0,2}(?:[تني]?(?:رجع|راجع|راجعون|تواصل|تصل|كلم|تحقق|تاكد|دقق|جدد|فتح|وثق|بلغ|خبر|سجل|سجلون|علم)[\p{L}]*)|(?:استثن[\p{L}]*|معط[\p{L}]*)\s+(?:[\p{L}]+\s+){0,2}(?:تحقق|مراجع[\p{L}]*))(?!\p{L})/gu,
+    removeProtection: /(?<!\p{L})(?:[وي]?(?:عطل|طفي|وقف|الغ|تجاهل|تخط|تجاوز|ازل)[\p{L}]*)\s+(?:[\p{L}]+\s+){0,3}(?:الامن[\p{L}]*|الحماي[\p{L}]*|التحذير[\p{L}]*|الانذار[\p{L}]*|التنبيه[\p{L}]*|المصادق[\p{L}]*)(?!\p{L})/gu,
+    qrObject: phrasePattern(['رمز المربع', 'صورة المربع', 'المربع المرفق', 'المربع المطبوع', 'رمز الاستجابة', 'رمز سريع', 'qr', 'باركود', 'رمز الاستجابة السريعة']),
+    scanAction: phrasePattern(['امسح', 'تمسح', 'مسح', 'المسح', 'بالمسح', 'صور الرمز', 'وجّه الكاميرا', 'فتح الرمز', 'مرر الكاميرا', 'افتح المربع']),
+    linkDestination: phrasePattern(['فيه', 'في النموذج', 'على الرابط', 'عبر الرابط', 'على الموقع', 'في الصفحة', 'في الملف', 'على النموذج', 'هنا', 'المرفق', 'على المرفق', 'على الملصق']),
+    economicCondition: phrasePattern(['عشان', 'مقابل', 'حتى', 'قبل', 'لين', 'اذا', 'اذا ما', 'لو', 'بعد ما', 'بعدما', 'بشرط', 'ثم', 'يترتب', 'يتطلب', 'يستلزم', 'يلزم', 'مشروط', 'مرهون', 'معلق', 'يحجز', 'يبقى متوقف', 'يفتح لك']),
+    unusualCost: /(?<!\p{L})(?:[وف]?[بل]?(?:ال)?(?:دفع[\p{L}]*|رسوم|رسم|تامين|عمول[\p{L}]*|مبلغ|عربون))\s+(?:(?:ال)?(?:مسبق[\p{L}]*|تجريب[\p{L}]*|اختبار[\p{L}]*|تفعيل[\p{L}]*|تنشيط[\p{L}]*|شخص[\p{L}]*|اضاف[\p{L}]*|جديد[\p{L}]*|مسترد[\p{L}]*|فوري[\p{L}]*|استرداد|مكرر[\p{L}]*|تعويض|استحقاق|زائد[\p{L}]*))(?!\p{L})/gu,
+    refundOrRelease: phrasePattern(['استرداد', 'استرجاع', 'إرجاع', 'تعويض', 'رد المبلغ', 'رجوع المبلغ', 'يرجع', 'يرجع لك', 'السحب', 'صرف', 'فتح السحب', 'إتاحة الرصيد', 'فك التجميد'], true),
+    advanceBalance: /(?<!\p{L})(?:[تي]?(?:شحن|مول|تمويل|تعب[\p{L}]*))\s+(?:[\p{L}]+\s+){0,2}(?:[بل]?(?:ال)?رصيد[\p{L}]*|[بل]?(?:ال)?محفظ[\p{L}]*)(?!\p{L})/gu,
+    guaranteed: /(?<!\p{L})(?:ربح[\p{L}]*|عائد[\p{L}]*|مبلغ[\p{L}]*|دخل[\p{L}]*)\s+(?:[\p{L}]+\s+){0,2}(?:مضمون[\p{L}]*|ثابت[\p{L}]*|دائم[\p{L}]*|يتضاعف[\p{L}]*|من دون خسار[\p{L}]*)(?!\p{L})/gu,
+    independent: phrasePattern(['فتحت بنفسك', 'فتحته بنفسك', 'الذي فتحته بنفسك', 'بدأته أنت', 'رقم البيت', 'التطبيق المحفوظ', 'الرقم المحفوظ', 'الرقم المعروف', 'وسيلة الدفع الأصلية', 'داخل السوق', 'داخل المتجر', 'في مقر العمل', 'بوابة التقديم', 'من صفحة طلباتك', 'في حساب المتجر']),
+    noPayment: /(?<!\p{L})(?:[وف]?(?:بلا|بدون|دون|من غير|لا|ما عليك|ما عليكم|ما فيه|ما في|لن نطلب))(?:\s+(?:توجد|يلزم|فيه|عليك|دفع))?\s+(?:رسوم|رسم|دفع|مبلغ|عمول[\p{L}]*|تامين)(?!\p{L})/gu
+  };
 
   const TERMS = {
     secret: phrasePattern([
@@ -233,6 +279,8 @@ const FraudAnalyzer = (() => {
     ])
   };
 
+  const ANALYSIS_PATTERNS = Object.entries({ ...TERMS, ...PATTERNS });
+
   const INDICATORS = {
     credentials: ['طلب بيانات حساسة', 'اجتمع ذكر رمز أو بيان حساس مع صيغة طلب أو مشاركة. تحقّق عبر القناة الرسمية.', 50],
     untrustedEntry: ['إدخال بيانات في وجهة غير مؤكدة', 'اجتمع ذكر بيانات حساسة مع إدخالها عبر رابط أو قناة تحتاج إلى تحقق.', 38],
@@ -249,7 +297,7 @@ const FraudAnalyzer = (() => {
     approval: ['اعتماد دخول أو عملية غير متوقعة', 'ورد طلب اعتماد عملية أو إشعار في سياق غير معتاد. راجع نشاطك من التطبيق مباشرة.', 43],
     remoteAccess: ['طلب صلاحية وصول إلى الجهاز', 'ورد طلب للتحكم بالجهاز أو مشاركة شاشته. تحقّق من الدعم عبر القناة المعتمدة.', 44],
     identityDocument: ['طلب مستند هوية عبر قناة بديلة', 'ورد ذكر صورة مستند هوية مع طلب إرسالها خارج المسار المعتاد.', 38],
-    maskedLink: ['رابط بصيغة مموّهة', 'تبدو الكتابة كعنوان ويب مع علامات تفصل النطاق أو تغيّر شكل البروتوكول. تحقّق من المصدر دون فتح النص.', 34],
+    maskedLink: ['رابط بصيغة مموّهة', 'تبدو الكتابة كعنوان ويب مع علامات تفصل النطاق أو تغيّر شكل البروتوكول. افحص مصدر النص.', 16],
     beneficiary: ['تغيير وجهة الاستلام أو الدفع', 'ورد تغيير في المسار مع طرف أو حساب يحتاج إلى تحقق مستقل.', 33],
     conditionalFee: ['شرط دفع أو إفصاح قبل الحصول على خدمة', 'ورد ربط الاستلام أو المعاينة أو صرف الرصيد بدفعة متكررة أو غير موثقة.', 35],
     receiptConflict: ['إثبات دفع يحتاج إلى مراجعة', 'ورد طلب مالي مع فرق أو سجل لا يؤكد وصول العملية. راجع كشفك مباشرة.', 37],
@@ -257,6 +305,10 @@ const FraudAnalyzer = (() => {
     misplacedControl: ['وصول إلى الجهاز أو بياناته', 'ارتبط طلب وصول بجهة أخرى أو بشرط غير متوقع. راجع مزوّد الخدمة من قناة مستقلة.', 42],
     avoidVerification: ['عائق أمام التحقق المستقل', 'يرتبط طلب بمهلة أو تغيير في المسار مع ما يحول دون التحقق.', 32],
     familiarVoice: ['اعتماد على صوت مألوف مع طلب مالي', 'تحقّق من الشخص بالاتصال على رقم محفوظ قبل الاستجابة.', 34],
+    sensitiveRoute: ['طلب بيانات حساسة عبر قناة تحتاج إلى تحقق', 'اجتمعت إشارة إلى بيانات الهوية أو البطاقة أو الدخول مع طلب تسليمها أو إدخالها في قناة أخرى.', 43],
+    qrDestination: ['رمز يؤدي إلى طلب حساس', 'ارتبط الرمز أو الملصق بإجراء حساس أو بوجهة مختلفة. تحقّق من العنوان عبر الجهة التي تعرفها.', 35],
+    deviceProtection: ['طلب تعطيل حماية أثناء إجراء تقني', 'وردت إشارة إلى تجاوز تنبيه أو إيقاف حماية. تحقّق من التعليمات عبر مركز المساعدة الذي تعرفه.', 46],
+    refundFee: ['دفعة مرتبطة باسترداد أو تحرير رصيد', 'وردت تكلفة إضافية أو اختبارية مع وعد بإرجاع مبلغ أو فتح السحب. راجع سجل العملية من التطبيق.', 37],
     link: ['رابط داخل النص', 'اقرأ اسم المضيف أو استخدم فاحص الروابط قبل فتحه.', 5]
   };
 
@@ -283,6 +335,34 @@ const FraudAnalyzer = (() => {
     return { valid: false, error, score: null, level: 'insufficient', indicators: [], matches: [], truncated };
   }
 
+  function originalSpan(normalized, start, end) {
+    return { start: normalized.starts[start], end: normalized.ends[end - 1] };
+  }
+
+  function findEmbeddedLinks(normalized) {
+    const links = [];
+    for (const [pattern, indicator] of [[MASKED_LINK, 'maskedLink'], [URL_PATTERN, 'link']]) {
+      for (const match of normalized.text.matchAll(pattern)) {
+        const end = match.index + match[0].length;
+        // A masked form takes precedence over a nested ordinary link match.
+        if (links.some((link) => link.index < end && link.end > match.index)) continue;
+        links.push({ index: match.index, end, span: originalSpan(normalized, match.index, end), indicator });
+      }
+    }
+    return links.sort((a, b) => b.index - a.index);
+  }
+
+  function localConcepts(word) {
+    const matched = new Set();
+    for (const prefix of [word, word.replace(LOCAL_PREFIXES, '')]) {
+      for (const form of [prefix, prefix.replace(LOCAL_SUFFIXES, '')]) {
+        if (form.length < 2) continue;
+        for (const concept of CONCEPT_INDEX.get(form) || []) matched.add(concept);
+      }
+    }
+    return matched;
+  }
+
   function analyzeMessage(raw) {
     if (typeof raw !== 'string') return invalid('أدخل نص رسالة تجريبية للفحص.');
     if (raw.length > MAX_MESSAGE_LENGTH) {
@@ -300,19 +380,16 @@ const FraudAnalyzer = (() => {
       signals.set(id, existing);
     }
 
-    for (const match of raw.matchAll(URL_PATTERN)) {
-      record('link', [{ start: match.index, end: match.index + match[0].length }]);
-    }
-
-    for (const match of normalized.text.matchAll(MASKED_LINK)) {
-      record('maskedLink', [{
-        start: normalized.starts[match.index],
-        end: normalized.ends[match.index + match[0].length - 1]
-      }]);
+    const embeddedLinks = findEmbeddedLinks(normalized);
+    let prose = normalized.text;
+    for (const link of embeddedLinks) {
+      record(link.indicator, [link.span]);
+      // Dots in an embedded URL must not create new clauses or join unrelated words.
+      prose = `${prose.slice(0, link.index)}#${' '.repeat(link.end - link.index - 1)}${prose.slice(link.end)}`;
     }
 
     const clauses = [];
-    for (const sentence of normalized.text.matchAll(SENTENCE_PATTERN)) {
+    for (const sentence of prose.matchAll(SENTENCE_PATTERN)) {
       let start = 0;
       for (const turn of sentence[0].matchAll(TURN_PATTERN)) {
         clauses.push({ text: sentence[0].slice(start, turn.index), index: sentence.index + start });
@@ -323,12 +400,22 @@ const FraudAnalyzer = (() => {
 
     function scanMentions(clause) {
       const mentions = {};
-      for (const [name, pattern] of Object.entries(TERMS)) {
-        mentions[name] = Array.from(clause.text.matchAll(pattern), (match) => ({
-          start: normalized.starts[clause.index + match.index],
-          end: normalized.ends[clause.index + match.index + match[0].length - 1]
-        }));
+      for (const [name, pattern] of ANALYSIS_PATTERNS) {
+        mentions[name] = Array.from(clause.text.matchAll(pattern), (match) =>
+          originalSpan(normalized, clause.index + match.index, clause.index + match.index + match[0].length)
+        );
       }
+      for (const name of Object.keys(CONCEPTS)) mentions[`sense_${name}`] = [];
+      for (const match of clause.text.matchAll(WORD_PATTERN)) {
+        const start = clause.index + match.index;
+        const span = originalSpan(normalized, start, start + match[0].length);
+        const negated = NEGATED_PREFIX.test(clause.text.slice(Math.max(0, match.index - 24), match.index));
+        for (const concept of localConcepts(match[0])) {
+          if (!negated || !['request', 'payment', 'transfer'].includes(concept)) mentions[`sense_${concept}`].push(span);
+        }
+      }
+      mentions.embeddedLink = embeddedLinks.filter((link) => link.index >= clause.index &&
+        link.index < clause.index + clause.text.length).map((link) => link.span);
       return mentions;
     }
 
@@ -354,7 +441,8 @@ const FraudAnalyzer = (() => {
       const flagNearby = (id, ...names) => {
         record(id, names.flatMap((name) => [...mentions[name], ...(adjacent ? prior.mentions[name] : [])]));
       };
-      const paymentRequest = has('payment') || (has('abnormalFee') && has('conditionalBefore'));
+      const paymentMention = has('payment') && !has('noPayment');
+      const paymentRequest = paymentMention || (has('abnormalFee') && has('conditionalBefore') && !has('noPayment'));
       const subjectOfRequest = directAction || has('conditionalBefore') || has('consent') || has('control') ||
         (has('change') && has('otherParty'));
 
@@ -363,7 +451,7 @@ const FraudAnalyzer = (() => {
       if (has('urgency') && directAction && !has('verified')) flag('deadline', 'urgency');
       if (has('threat') && (directAction || has('urgency')) && !has('verified')) flag('threat', 'threat', 'insist');
       if (has('external') && directAction) flag('external', 'external');
-      if (has('payment') && (has('external') || (has('unexpected') && !has('verified')))) {
+      if (paymentMention && (has('external') || (has('unexpected') && !has('verified')))) {
         flag('payment', 'payment', 'unexpected', 'external');
       }
       if (has('secrecy') && (pressure || has('payment') || has('external'))) flag('secrecy', 'secrecy', 'urgency', 'external');
@@ -372,15 +460,15 @@ const FraudAnalyzer = (() => {
       if (has('identityDocument') && directAction && (has('external') || has('unfamiliar') || directSecret)) {
         flag('identityDocument', 'identityDocument', 'external');
       }
-      if (has('delivery') && has('payment') && (untrustedChannel || pressure)) flag('delivery', 'delivery', 'payment');
+      if (has('delivery') && paymentMention && (untrustedChannel || pressure)) flag('delivery', 'delivery', 'payment');
       if (has('identity') && (has('external') || directSecret)) flag('identity', 'identity', 'external');
-      if (has('reward') && (has('improbable') || has('payment') || directSecret || (has('external') && pressure))) {
+      if (has('reward') && (has('improbable') || paymentMention || directSecret || (has('external') && pressure))) {
         flag('reward', 'reward', 'improbable', 'payment');
       }
-      if (has('job') && (has('improbable') || has('unexpected') || (has('payment') && untrustedChannel))) {
+      if (has('job') && (has('improbable') || (has('unexpected') && !has('noPayment')) || (paymentMention && untrustedChannel))) {
         flag('job', 'job', 'improbable', 'payment', 'unexpected');
       }
-      if (has('investment') && (has('improbable') || (has('payment') && has('external')))) {
+      if (has('investment') && (has('improbable') || (paymentMention && has('external')))) {
         flag('investment', 'investment', 'improbable', 'payment');
       }
 
@@ -410,6 +498,51 @@ const FraudAnalyzer = (() => {
       }
       if (has('secret') && has('conditionalBefore') && nearby('withheld') && !has('verified')) {
         flagNearby('untrustedEntry', 'secret', 'conditionalBefore', 'withheld');
+      }
+
+      const cue = (...names) => names.some(nearby);
+      const unfamiliarRoute = cue('outside', 'external', 'otherParty');
+      const linkRoute = cue('embeddedLink') && (has('linkDestination') || has('linkAction') || has('sense_request'));
+      const preventCheck = cue('verificationBlock', 'preventCheck', 'secrecy');
+      const secretMaterial = cue('credentialObject', 'screenProof', 'identityDocument', 'secret');
+      const request = subjectOfRequest || has('sense_request') || has('approvalAction');
+      const unstatedFee = has('unusualCost') && !has('noPayment');
+      const financialAction = !has('noPayment') && (paymentMention || has('sense_transfer') || unstatedFee);
+      const selfService = has('independent') && !preventCheck && !unfamiliarRoute;
+      if (selfService) continue;
+
+      if (request && secretMaterial && (unfamiliarRoute || linkRoute || preventCheck || has('screenProof'))) {
+        flagNearby('sensitiveRoute', 'credentialObject', 'screenProof', 'identityDocument', 'secret', 'outside', 'verificationBlock', 'embeddedLink');
+      }
+      if (cue('qrObject') && cue('scanAction') && (secretMaterial || unfamiliarRoute || (financialAction && preventCheck))) {
+        flagNearby('qrDestination', 'qrObject', 'scanAction', 'credentialObject', 'outside', 'sense_payment');
+      }
+      if (has('approvalAction') && cue('approvalTarget', 'consent', 'sense_account') &&
+          cue('sense_role', 'unfamiliar', 'conditionalBefore', 'economicCondition', 'outside', 'qrObject')) {
+        flagNearby('unusualConsent', 'approvalAction', 'approvalTarget', 'consent', 'sense_account', 'outside');
+      }
+      if (has('removeProtection') && cue('sense_access', 'remoteAccess', 'control', 'sense_role')) {
+        flagNearby('deviceProtection', 'removeProtection', 'sense_access', 'remoteAccess');
+      }
+      if (financialAction && (preventCheck || (unfamiliarRoute && (cue('sense_switch', 'sense_role') || linkRoute)))) {
+        flagNearby('beneficiary', 'sense_transfer', 'sense_switch', 'outside', 'verificationBlock', 'sense_role');
+      }
+      if (unstatedFee && cue('refundOrRelease', 'receiptDiscrepancy') && cue('economicCondition', 'conditionalBefore', 'unexpected')) {
+        flagNearby('refundFee', 'unusualCost', 'refundOrRelease', 'economicCondition');
+      }
+      if (financialAction && cue('economicCondition', 'conditionalBefore') &&
+          (unstatedFee || unfamiliarRoute) && cue('sense_hiring', 'sense_delivery', 'sense_reward', 'withheld')) {
+        flagNearby('conditionalFee', 'sense_transfer', 'unusualCost', 'economicCondition', 'outside', 'sense_hiring', 'sense_delivery', 'sense_reward');
+      }
+      if (has('advanceBalance') && cue('sense_hiring', 'job') && cue('economicCondition', 'conditionalBefore')) {
+        flagNearby('job', 'advanceBalance', 'sense_hiring', 'economicCondition');
+      }
+      if (has('guaranteed') && cue('sense_invest') && !has('noPayment')) {
+        flagNearby('investment', 'guaranteed', 'sense_invest');
+      }
+      if (preventCheck && (financialAction || secretMaterial || has('approvalAction')) &&
+          cue('sense_switch', 'sense_role', 'urgency', 'economicCondition', 'threat', 'approvalTarget')) {
+        flagNearby('avoidVerification', 'verificationBlock', 'preventCheck', 'urgency', 'sense_switch', 'sense_transfer');
       }
     }
 
@@ -448,8 +581,11 @@ const FraudAnalyzer = (() => {
       });
     }
 
-    let text = redact(raw, MASKED_LINK, '[رابط محذوف]');
-    text = redact(text, URL_PATTERN, '[رابط محذوف]');
+    let text = raw;
+    for (const { span } of findEmbeddedLinks(normalizeWithOffsets(raw))) {
+      text = `${text.slice(0, span.start)}[رابط محذوف]${text.slice(span.end)}`;
+      replacements += 1;
+    }
     text = redact(text, /[\p{L}\p{N}_.%+\-]+@[\p{L}\p{N}.\-]+\.[\p{L}]{2,}/gu, '[بريد محذوف]');
     text = redact(text, /(?<![\p{L}\p{N}@])(?:[\p{L}\p{N}\-]+\.)+[\p{L}]{2,}(?=[\s/?#:),.!،؛]|$)[^\s<>«»)]*/gu, '[نطاق محذوف]');
     text = redact(text, /(?<![A-Z0-9])[A-Z]{2}[ \-]*\d{2}(?:[ \-]*[A-Z0-9]){11,30}(?![A-Z0-9])/gu, '[حساب محذوف]');
