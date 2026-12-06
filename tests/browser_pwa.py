@@ -258,7 +258,23 @@ def check_update(page, context, url, server):
     context.set_offline(True)
     page.reload(wait_until='load')
     expect(marker).to_have_attribute('content', '2')
+    # A cache-busted request bypasses the worker and confirms that the browser
+    # network is unavailable independently of the OS connectivity hint.
+    assert page.evaluate('''async () => {
+      try {
+        await fetch('sw.js?test-offline-recovery=1', {cache: 'no-store'});
+        return false;
+      } catch (_) {
+        return true;
+      }
+    }''')
+    # Chromium builds can differ on navigator.onLine after an emulated reload.
+    # Exercise the UI's actual event handlers without relying on that hint.
+    page.evaluate("window.dispatchEvent(new Event('offline'))")
     expect(page.locator('#pwaOfflineStatus')).to_contain_text('الاتصال منقطع')
+    context.set_offline(False)
+    page.evaluate("window.dispatchEvent(new Event('online'))")
+    expect(page.locator('#pwaOfflineStatus')).to_have_text('')
 
 
 def main():

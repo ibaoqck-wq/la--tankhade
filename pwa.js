@@ -88,9 +88,9 @@
     registration.update().then(showWaitingUpdate).catch(() => {});
   }
 
-  function updateOfflineStatus() {
+  function updateOfflineStatus(offline = !navigator.onLine) {
     if (!offlineNote) return;
-    offlineNote.textContent = navigator.onLine ? '' : 'الاتصال منقطع. يمكنك متابعة الفحص والتدريب داخل التطبيق.';
+    offlineNote.textContent = offline ? 'الاتصال منقطع. يمكنك متابعة الفحص والتدريب داخل التطبيق.' : '';
   }
 
   updateButton?.addEventListener('click', async () => {
@@ -119,11 +119,11 @@
     if (waitingForReload) window.location.reload();
   });
   window.addEventListener('online', () => {
-    updateOfflineStatus();
+    updateOfflineStatus(false);
     lastUpdateCheck = 0;
     checkForUpdate();
   });
-  window.addEventListener('offline', updateOfflineStatus);
+  window.addEventListener('offline', () => updateOfflineStatus(true));
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) checkForUpdate();
   });
