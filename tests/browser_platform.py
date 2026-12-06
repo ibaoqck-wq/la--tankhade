@@ -152,7 +152,8 @@ def check_first_visit(page):
     details = link_result.locator(".risk-disclosure")
     assert details.get_attribute("open") is None
     details.locator("summary").click()
-    expect(details.get_by_text("example.org")).to_be_visible()
+    expect(details.get_by_text("اسم المضيف example.org")).to_be_visible()
+    expect(details.get_by_text("النطاق القابل للتسجيل example.org")).to_be_visible()
     page.locator("#clearLinkBtn").click()
     expect(page.locator("#urlInput")).to_have_value("")
     expect(page.locator("#linkResult")).not_to_contain_text("example.org")

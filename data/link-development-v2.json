@@ -1,0 +1,585 @@
+{
+  "schema_version": 1,
+  "name": "Synthetic lexical URL development and calibration fixtures v2",
+  "purpose": "Development and calibration only. Do not merge into independent holdout data or report these as external validation.",
+  "labeling": "Labels indicate intended hypothetical scenarios and do not represent reputation or safety verdicts. All authorities and redirect destinations are reserved fictional domains or RFC documentation addresses. Fixtures are non-executing strings and no lookup or network request has been made.",
+  "separation": "Each family belongs to one split only. Development and calibration use separate named hosts, and preserve paired example contexts inside each family.",
+  "cases": [
+    {
+      "id": "LD2-001",
+      "split": "dev",
+      "family": "file-desktop-publisher",
+      "category": "delivery",
+      "label": "legitimate",
+      "url": "https://canvas-lab.example/releases/palette-editor.exe",
+      "rationale": "An unauthenticated publisher release mirror."
+    },
+    {
+      "id": "LD2-002",
+      "split": "dev",
+      "family": "file-desktop-publisher",
+      "category": "delivery",
+      "label": "fraud",
+      "url": "https://credential-case.example/restore/profile-check.exe",
+      "rationale": "Account restoration presented as a desktop executable."
+    },
+    {
+      "id": "LD2-003",
+      "split": "dev",
+      "family": "file-desktop-publisher",
+      "category": "delivery",
+      "label": "legitimate",
+      "url": "https://firmware-notes.test/documentation/updates/device-image.exe",
+      "rationale": "Technical update documentation offers a named download."
+    },
+    {
+      "id": "LD2-004",
+      "split": "dev",
+      "family": "file-desktop-publisher",
+      "category": "delivery",
+      "label": "fraud",
+      "url": "https://refund-window.test/refund/confirm-payment.exe",
+      "rationale": "Payment confirmation requires a downloaded program."
+    },
+    {
+      "id": "LD2-005",
+      "split": "dev",
+      "family": "redirect-member-registration",
+      "category": "navigation",
+      "label": "legitimate",
+      "url": "https://club-index.test/policies?continue=%2Fpolicies%2Fretention",
+      "rationale": "Relative policy navigation stays on the same origin."
+    },
+    {
+      "id": "LD2-006",
+      "split": "dev",
+      "family": "redirect-member-registration",
+      "category": "navigation",
+      "label": "fraud",
+      "url": "https://club-index.test/policies?continue=https%3A%2F%2Fmember-restoration.test%2Fconfirm%2Fidentity",
+      "rationale": "A neutral origin passes users to an account/identity workflow on a different origin."
+    },
+    {
+      "id": "LD2-007",
+      "split": "dev",
+      "family": "redirect-member-registration",
+      "category": "navigation",
+      "label": "legitimate",
+      "url": "https://club-index.test/handbook?next=https%3A%2F%2Fclub-index.test%2Fforms%2Fmembership",
+      "rationale": "An absolute destination remains on the same origin."
+    },
+    {
+      "id": "LD2-008",
+      "split": "dev",
+      "family": "redirect-member-registration",
+      "category": "navigation",
+      "label": "fraud",
+      "url": "https://club-index.test/documents?return=https%3A%2F%2Fbenefit-request.test%2Factivate%2Faccount",
+      "rationale": "The external destination supplies the action context."
+    },
+    {
+      "id": "LD2-009",
+      "split": "dev",
+      "family": "education-suffix-observers",
+      "category": "branding",
+      "label": "legitimate",
+      "url": "https://registry.edu.sa.reference-grid.example/syllabus/language",
+      "rationale": "A namespace example in a syllabus reference."
+    },
+    {
+      "id": "LD2-010",
+      "split": "dev",
+      "family": "education-suffix-observers",
+      "category": "branding",
+      "label": "fraud",
+      "url": "https://registry.edu.sa.enrollment-desk.test/member/identity/renewal",
+      "rationale": "Education-like labels precede an unrelated suffix in an identity workflow."
+    },
+    {
+      "id": "LD2-011",
+      "split": "dev",
+      "family": "education-suffix-observers",
+      "category": "branding",
+      "label": "legitimate",
+      "url": "https://district.gov.sa.archive-grid.test/docs/domain-catalogue",
+      "rationale": "A reference page cites the namespace for illustration."
+    },
+    {
+      "id": "LD2-012",
+      "split": "dev",
+      "family": "education-suffix-observers",
+      "category": "branding",
+      "label": "fraud",
+      "url": "https://district.gov.sa.eligibility-desk.example/verify/benefit",
+      "rationale": "A government-like prefix is paired with an eligibility verification request."
+    },
+    {
+      "id": "LD2-013",
+      "split": "dev",
+      "family": "ip-network-workshop",
+      "category": "destination",
+      "label": "legitimate",
+      "url": "https://192.0.2.48:8443/handbook/network-lab",
+      "rationale": "A documentation address and port in technical training."
+    },
+    {
+      "id": "LD2-014",
+      "split": "dev",
+      "family": "ip-network-workshop",
+      "category": "destination",
+      "label": "fraud",
+      "url": "https://198.51.100.57:8443/member/recovery/confirm",
+      "rationale": "Direct IP plus an unrelated account confirmation request."
+    },
+    {
+      "id": "LD2-015",
+      "split": "dev",
+      "family": "ip-network-workshop",
+      "category": "destination",
+      "label": "legitimate",
+      "url": "https://203.0.113.93/architecture/packet-diagram",
+      "rationale": "A documentation address in a network diagram."
+    },
+    {
+      "id": "LD2-016",
+      "split": "dev",
+      "family": "ip-network-workshop",
+      "category": "destination",
+      "label": "fraud",
+      "url": "https://192.0.2.48/security/recover/identity",
+      "rationale": "The same kind of address paired with identity recovery."
+    },
+    {
+      "id": "LD2-017",
+      "split": "dev",
+      "family": "transport-community-desk",
+      "category": "transport",
+      "label": "legitimate",
+      "url": "http://local-history-desk.example/library/exhibitions",
+      "rationale": "A legacy transport public history page."
+    },
+    {
+      "id": "LD2-018",
+      "split": "dev",
+      "family": "transport-community-desk",
+      "category": "transport",
+      "label": "fraud",
+      "url": "http://parcel-claims.test/hold/release-payment",
+      "rationale": "Cleartext transport with a delivery payment/release action."
+    },
+    {
+      "id": "LD2-019",
+      "split": "dev",
+      "family": "transport-community-desk",
+      "category": "transport",
+      "label": "legitimate",
+      "url": "https://community-updates.test/events/request-accessibility-support",
+      "rationale": "An accessibility support path, without an account action."
+    },
+    {
+      "id": "LD2-020",
+      "split": "dev",
+      "family": "transport-community-desk",
+      "category": "transport",
+      "label": "fraud",
+      "url": "http://identity-renewal-desk.example/action/member-access",
+      "rationale": "Cleartext transport with credential/identity restoration."
+    },
+    {
+      "id": "LD2-021",
+      "split": "dev",
+      "family": "encoded-community-navigation",
+      "category": "encoding",
+      "label": "legitimate",
+      "url": "https://language-corner.example/%D8%A7%D9%84%D9%81%D9%87%D8%B1%D8%B3/%D9%85%D9%83%D8%AA%D8%A8%D8%A9",
+      "rationale": "Normal percent-encoded Arabic characters in public catalogue navigation."
+    },
+    {
+      "id": "LD2-022",
+      "split": "dev",
+      "family": "encoded-community-navigation",
+      "category": "encoding",
+      "label": "fraud",
+      "url": "https://profile-renewal.test/%E2%80%8Eidentity/%76erify",
+      "rationale": "Directional formatting is nested in the decoded identity-verification path."
+    },
+    {
+      "id": "LD2-023",
+      "split": "dev",
+      "family": "encoded-community-navigation",
+      "category": "encoding",
+      "label": "legitimate",
+      "url": "https://community-languages.test/docs/%D9%85%D8%B9%D8%AC%D9%85",
+      "rationale": "A public multilingual glossary."
+    },
+    {
+      "id": "LD2-024",
+      "split": "dev",
+      "family": "encoded-community-navigation",
+      "category": "encoding",
+      "label": "fraud",
+      "url": "https://settlement-center.example/%E2%80%8Bpayment/%63onfirm",
+      "rationale": "Invisible formatting plus encoded characters in a payment confirmation path."
+    },
+    {
+      "id": "LD2-025",
+      "split": "dev",
+      "family": "benefit-workflow-controls",
+      "category": "context",
+      "label": "legitimate",
+      "url": "https://benefit-handbook.example/docs/what-is-account-verification",
+      "rationale": "An explanatory page names verification without requesting it."
+    },
+    {
+      "id": "LD2-026",
+      "split": "dev",
+      "family": "benefit-workflow-controls",
+      "category": "context",
+      "label": "fraud",
+      "url": "https://allowance-claims.test/activate-award/confirm-identity",
+      "rationale": "A reward activation is paired with identity confirmation."
+    },
+    {
+      "id": "LD2-027",
+      "split": "dev",
+      "family": "benefit-workflow-controls",
+      "category": "context",
+      "label": "legitimate",
+      "url": "https://finance-literacy.test/library/why-invoices-use-payment-reference",
+      "rationale": "An educational article discusses invoices."
+    },
+    {
+      "id": "LD2-028",
+      "split": "dev",
+      "family": "benefit-workflow-controls",
+      "category": "context",
+      "label": "fraud",
+      "url": "https://grant-eligibility.example/reconnect-account/approve-payout",
+      "rationale": "Account reconnection and payout approval co-occur."
+    },
+    {
+      "id": "LD2-029",
+      "split": "dev",
+      "family": "neutral-account-references",
+      "category": "context",
+      "label": "legitimate",
+      "url": "https://preview-reference.test/guide/sign-in?source=welcome",
+      "rationale": "An account help guide references sign-in."
+    },
+    {
+      "id": "LD2-030",
+      "split": "dev",
+      "family": "neutral-account-references",
+      "category": "context",
+      "label": "fraud",
+      "url": "https://support-desk.secure-login.department.test/urgent/profile/recovery",
+      "rationale": "Several independent account and urgency cues imply a request."
+    },
+    {
+      "id": "LD2-031",
+      "split": "dev",
+      "family": "neutral-account-references",
+      "category": "context",
+      "label": "legitimate",
+      "url": "https://public-tools.example/kb/account-security?section=training",
+      "rationale": "An educational knowledge-base path."
+    },
+    {
+      "id": "LD2-032",
+      "split": "dev",
+      "family": "neutral-account-references",
+      "category": "context",
+      "label": "fraud",
+      "url": "https://account-transition.example/confirm/account?verify=member&continue=https%3A%2F%2Fidentity-review.test%2Factivate",
+      "rationale": "An account action carries a separate external identity step."
+    },
+    {
+      "id": "LD2-033",
+      "split": "cal",
+      "family": "installation-archive-logistics",
+      "category": "delivery",
+      "label": "legitimate",
+      "url": "https://preservation-center.test/collections/recovery-media-disk.iso",
+      "rationale": "An archive presents a named disk image."
+    },
+    {
+      "id": "LD2-034",
+      "split": "cal",
+      "family": "installation-archive-logistics",
+      "category": "delivery",
+      "label": "fraud",
+      "url": "https://courier-casebook.example/delivery/confirm/receipt-reader.apk",
+      "rationale": "A delivery-confirmation request presented as an app install."
+    },
+    {
+      "id": "LD2-035",
+      "split": "cal",
+      "family": "installation-archive-logistics",
+      "category": "delivery",
+      "label": "legitimate",
+      "url": "https://device-catalogue.example/support/downloads/screen-calibration.apk",
+      "rationale": "A documented device download; the file type alone is insufficient."
+    },
+    {
+      "id": "LD2-036",
+      "split": "cal",
+      "family": "installation-archive-logistics",
+      "category": "delivery",
+      "label": "fraud",
+      "url": "https://statement-resolution.test/action/validate-transfer/statement-review.scr",
+      "rationale": "Transfer validation is presented as an executable type."
+    },
+    {
+      "id": "LD2-037",
+      "split": "cal",
+      "family": "handoff-bookmarks",
+      "category": "navigation",
+      "label": "legitimate",
+      "url": "https://history-links.example/guide?target=https%3A%2F%2Fpublic-index.example%2Fcollections%2Farchives",
+      "rationale": "Benign outbound reference in a reading guide."
+    },
+    {
+      "id": "LD2-038",
+      "split": "cal",
+      "family": "handoff-bookmarks",
+      "category": "navigation",
+      "label": "fraud",
+      "url": "https://curation-board.test/read?destination=https%3A%2F%2Fclearance-session.example%2Fresume%2Fprofile%2Fconfirmation",
+      "rationale": "A destination key points to a different account/workflow origin."
+    },
+    {
+      "id": "LD2-039",
+      "split": "cal",
+      "family": "handoff-bookmarks",
+      "category": "navigation",
+      "label": "legitimate",
+      "url": "https://directory-bridge.test/auth?client_id=exhibit-display&code_challenge=sample&redirect_uri=https%3A%2F%2Fgallery-display.test%2Fcallback",
+      "rationale": "Standard authorization shape paired with a callback rather than a direct action."
+    },
+    {
+      "id": "LD2-040",
+      "split": "cal",
+      "family": "handoff-bookmarks",
+      "category": "navigation",
+      "label": "fraud",
+      "url": "https://reminder-log.example/welcome?continue=%2F%2Fpayout-access.test%2Fclaim%2Frenewal",
+      "rationale": "A scheme-relative external handoff leads to a payout claim."
+    },
+    {
+      "id": "LD2-041",
+      "split": "cal",
+      "family": "commercial-suffix-archive",
+      "category": "branding",
+      "label": "legitimate",
+      "url": "https://sample.com.sa.directory-app.example/reference/domain-syntax",
+      "rationale": "Commercial namespace shown in an illustrative DNS reference."
+    },
+    {
+      "id": "LD2-042",
+      "split": "cal",
+      "family": "commercial-suffix-archive",
+      "category": "branding",
+      "label": "fraud",
+      "url": "https://billing.com.sa.payment-checkpoint.test/action/confirm-invoice",
+      "rationale": "A commercial-looking prefix combines with a billing operation."
+    },
+    {
+      "id": "LD2-043",
+      "split": "cal",
+      "family": "commercial-suffix-archive",
+      "category": "branding",
+      "label": "legitimate",
+      "url": "https://association.org.sa.history-records.example/collections/membership",
+      "rationale": "Nonterminal namespace label sits in an institutional history collection."
+    },
+    {
+      "id": "LD2-044",
+      "split": "cal",
+      "family": "commercial-suffix-archive",
+      "category": "branding",
+      "label": "fraud",
+      "url": "https://assistance.org.sa.entitlement-review.example/authorize/identity",
+      "rationale": "An institutional-looking prefix is paired with identity authorization."
+    },
+    {
+      "id": "LD2-045",
+      "split": "cal",
+      "family": "ipv6-lab-portal",
+      "category": "destination",
+      "label": "legitimate",
+      "url": "https://[2001:db8:51::12]/notes/ipv6-lab",
+      "rationale": "An RFC documentation IPv6 address in tool notes."
+    },
+    {
+      "id": "LD2-046",
+      "split": "cal",
+      "family": "ipv6-lab-portal",
+      "category": "destination",
+      "label": "fraud",
+      "url": "https://[2001:db8:73::22]/billing/approve/transfer",
+      "rationale": "Direct IPv6 plus billing transfer approval."
+    },
+    {
+      "id": "LD2-047",
+      "split": "cal",
+      "family": "ipv6-lab-portal",
+      "category": "destination",
+      "label": "legitimate",
+      "url": "https://198.51.100.160/technical/appliance-examples",
+      "rationale": "Public technical examples at a documentation address."
+    },
+    {
+      "id": "LD2-048",
+      "split": "cal",
+      "family": "ipv6-lab-portal",
+      "category": "destination",
+      "label": "fraud",
+      "url": "https://203.0.113.161/session/validate/member-identity",
+      "rationale": "A direct documentation IP stands in for an address in an intended identity request."
+    },
+    {
+      "id": "LD2-049",
+      "split": "cal",
+      "family": "transport-billing-desk",
+      "category": "transport",
+      "label": "legitimate",
+      "url": "http://rainfall-notebook.test/observations/reference",
+      "rationale": "Legacy cleartext access to public climate data."
+    },
+    {
+      "id": "LD2-050",
+      "split": "cal",
+      "family": "transport-billing-desk",
+      "category": "transport",
+      "label": "fraud",
+      "url": "http://fee-adjustment.example/confirm/invoice-settlement",
+      "rationale": "Cleartext transport combined with financial confirmation."
+    },
+    {
+      "id": "LD2-051",
+      "split": "cal",
+      "family": "transport-billing-desk",
+      "category": "transport",
+      "label": "legitimate",
+      "url": "http://billing-glossary.example/handbook/what-is-a-payment-request",
+      "rationale": "A help article about billing, without a live payment request."
+    },
+    {
+      "id": "LD2-052",
+      "split": "cal",
+      "family": "transport-billing-desk",
+      "category": "transport",
+      "label": "fraud",
+      "url": "http://membership-reward.test/activate/claim/access-request",
+      "rationale": "Unencrypted reward and access activation."
+    },
+    {
+      "id": "LD2-053",
+      "split": "cal",
+      "family": "unicode-reference-labels",
+      "category": "encoding",
+      "label": "legitimate",
+      "url": "https://مكتبة.فهرس.example/sections/records",
+      "rationale": "Separate Arabic DNS labels and a neutral index path."
+    },
+    {
+      "id": "LD2-054",
+      "split": "cal",
+      "family": "unicode-reference-labels",
+      "category": "encoding",
+      "label": "fraud",
+      "url": "https://clearing-window.test/%E2%81%A7reward/%E2%81%A9payout/confirm",
+      "rationale": "Directional isolates in a payout confirmation path."
+    },
+    {
+      "id": "LD2-055",
+      "split": "cal",
+      "family": "unicode-reference-labels",
+      "category": "encoding",
+      "label": "legitimate",
+      "url": "https://locale-reference.example/docs/encoding/%E2%80%8F",
+      "rationale": "A technical page illustrates the encoded right-to-left mark."
+    },
+    {
+      "id": "LD2-056",
+      "split": "cal",
+      "family": "unicode-reference-labels",
+      "category": "encoding",
+      "label": "fraud",
+      "url": "https://session-notification.example/account/%E2%80%8Crenewal/%63onfirm",
+      "rationale": "A hidden format character and encoded action text co-occur."
+    },
+    {
+      "id": "LD2-057",
+      "split": "cal",
+      "family": "arabic-action-vs-guidance",
+      "category": "context",
+      "label": "legitimate",
+      "url": "https://household-guide.example/دليل/التحقق-من-الرابط",
+      "rationale": "Arabic guide explaining link verification."
+    },
+    {
+      "id": "LD2-058",
+      "split": "cal",
+      "family": "arabic-action-vs-guidance",
+      "category": "context",
+      "label": "fraud",
+      "url": "https://membership-files.test/تحديث-الحساب/تأكيد-الهوية",
+      "rationale": "Arabic account-update and identity-confirmation action path."
+    },
+    {
+      "id": "LD2-059",
+      "split": "cal",
+      "family": "arabic-action-vs-guidance",
+      "category": "context",
+      "label": "legitimate",
+      "url": "https://workshop-records.test/ارشادات/الدفع-الآمن",
+      "rationale": "Public Arabic safety guidance that incidentally names payment."
+    },
+    {
+      "id": "LD2-060",
+      "split": "cal",
+      "family": "arabic-action-vs-guidance",
+      "category": "context",
+      "label": "fraud",
+      "url": "https://award-notices.example/استلام-الجائزة/تحديث-بياناتك",
+      "rationale": "Arabic prize receipt combined with a personal-data update."
+    },
+    {
+      "id": "LD2-061",
+      "split": "cal",
+      "family": "documentation-separated-actions",
+      "category": "context",
+      "label": "legitimate",
+      "url": "https://training-atlas.example/docs/identify-url?lesson=login&topic=recovery",
+      "rationale": "Several lexical terms within a training reference."
+    },
+    {
+      "id": "LD2-062",
+      "split": "cal",
+      "family": "documentation-separated-actions",
+      "category": "context",
+      "label": "fraud",
+      "url": "https://envelope-service.test/payment-validation?return=https%3A%2F%2Fsettlement-workflow.example%2Faction%2Fconfirm",
+      "rationale": "Payment-validation request plus external confirmation."
+    },
+    {
+      "id": "LD2-063",
+      "split": "cal",
+      "family": "documentation-separated-actions",
+      "category": "context",
+      "label": "legitimate",
+      "url": "https://office-catalogue.test/help/renewal-checklist?entry=claim",
+      "rationale": "A reference checklist names claim/renewal terms."
+    },
+    {
+      "id": "LD2-064",
+      "split": "cal",
+      "family": "documentation-separated-actions",
+      "category": "context",
+      "label": "fraud",
+      "url": "https://access-registry.example/renew-profile/confirm-account?member=record",
+      "rationale": "A direct request couples profile renewal to account confirmation."
+    }
+  ]
+}
