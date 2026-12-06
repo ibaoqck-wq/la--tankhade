@@ -127,8 +127,9 @@ def check_accessibility(page):
 
     page.evaluate('(link) => navigator.clipboard.writeText(link)', CLIPBOARD_LINK)
     page.locator('#accessiblePasteBtn').click()
-    expect(page.locator('#simpleScanResult')).to_contain_text('درجة الاشتباه')
+    expect(page.locator('#simpleScanResult')).to_contain_text('لا تتوفر أدلة كافية للحكم')
     expect(page.locator('#metaHost')).to_have_text('example.com')
+    expect(page.locator('#linkResult progress')).to_have_count(0)
     page.locator('#readResultVoiceBtn').click()
     expect(page.locator('#resultVoiceStatus')).to_contain_text('محلياً')
     assert page.evaluate('mockSpoken.length') == 0
@@ -137,6 +138,9 @@ def check_accessibility(page):
     page.locator('#readResultVoiceBtn').click()
     page.locator('#repeatResultVoiceBtn').click()
     assert page.evaluate('mockSpoken.map((item) => [item.rate, item.voice.localService])') == [[0.75, True], [0.75, True]]
+    spoken_url = page.evaluate('mockSpoken.at(-1).text')
+    assert 'لا تتوفر أدلة كافية للحكم' in spoken_url
+    assert 'درجة الاشتباه' not in spoken_url
 
     assert page.evaluate('mockRecognition.length') == 0
     page.locator('#voiceCommandBtn').click()
@@ -187,6 +191,8 @@ def share_link(page):
 def check_sharing_and_offline(page, context, url, unexpected_posts):
     share_link(page)
     expect(page.locator('#metaHost')).to_have_text('example.net')
+    expect(page.locator('#linkResult')).to_contain_text('لم تُفحص السمعة الخارجية')
+    expect(page.locator('#linkResult progress')).to_have_count(0)
     expect(page.locator('#pwaShareStatus')).to_contain_text('وصل رابط')
     assert page.url == url, page.url
     assert not unexpected_posts, unexpected_posts
@@ -215,7 +221,7 @@ def check_sharing_and_offline(page, context, url, unexpected_posts):
     page.locator('#simpleScanInput').fill('https://example.org/offline')
     page.locator('#simpleScanInput').press('Enter')
     expect(page.locator('#metaHost')).to_have_text('example.org')
-    expect(page.locator('#simpleScanResult')).to_contain_text('درجة الاشتباه')
+    expect(page.locator('#simpleScanResult')).to_contain_text('لا تتوفر أدلة كافية للحكم')
     assert page.evaluate("""async () => {
       const audio = await fetch('assets/training/call-expert.mp3', {headers: {Range: 'bytes=0-9'}});
       return audio.status === 206 && (await audio.arrayBuffer()).byteLength === 10;

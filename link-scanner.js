@@ -1,7 +1,8 @@
 const LinkScanner = (() => {
   const MAX_URL_LENGTH = 8192;
-  const MEDIUM_SCORE = 30;
-  const HIGH_SCORE = 60;
+  const domainBoundary = typeof require === 'function' && typeof module === 'object' && module.exports
+    ? require('./domain-boundaries.js').domainBoundary
+    : typeof DomainBoundaries === 'undefined' ? () => null : DomainBoundaries.domainBoundary;
   const INVALID_CHARACTERS = /[\s\\\u0000-\u001F\u007F]/u;
   const INVISIBLE_FORMATTING = /[\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/u;
   const MASKED_SCHEME = /^(?:hxxps?\s*[:：]|https?\s*[:：]\s*[/／]\s+[/／]|https?\s*：\s*[/／]{2}|https?:\s*／)/iu;
@@ -12,22 +13,80 @@ const LinkScanner = (() => {
     's.id', 'shorturl.at', 't.co', 'tiny.one', 'tinyurl.com', 't.ly'
   ]);
   const REDIRECT_KEYS = new Set([
-    'continue', 'destination', 'next', 'redirect', 'redirectto', 'redirecturi',
-    'redirecturl', 'return', 'returnto', 'returnurl', 'target', 'url', 'callback', 'goto', 'out', 'forward'
+    'continue', 'dest', 'destination', 'next', 'redirect', 'redirectto', 'redirecturi',
+    'redirecturl', 'return', 'returnto', 'returnurl', 'target', 'url', 'callback', 'goto', 'out', 'forward', 'returnuri'
   ]);
   const SENSITIVE_KEYS = new Set([
     'accesstoken', 'authcode', 'idtoken', 'invitecode', 'key', 'otp', 'password', 'refreshtoken',
     'resettoken', 'secret', 'session', 'sessionid', 'token', 'verificationcode'
   ]);
-  const REFERENCE_HOSTS = [
-    { label: 'haseen', host: 'haseen.gov.sa' },
-    { label: 'sama', host: 'sama.gov.sa' },
-    { label: 'sdaia', host: 'sdaia.gov.sa' },
-    { label: 'nca', host: 'nca.gov.sa' },
-    { label: 'cst', host: 'cst.gov.sa' },
-    { label: 'my', host: 'my.gov.sa' },
-    { label: 'iam', host: 'iam.gov.sa' }
+  // Reference domains indicate identity boundaries only. They do not establish page or redirect safety.
+  const REFERENCES = [
+    ['haseen.gov.sa', 'haseen'], ['sama.gov.sa', 'sama'], ['sdaia.gov.sa', 'sdaia'],
+    ['nca.gov.sa', 'nca'], ['cst.gov.sa', 'cst'], ['my.gov.sa', 'my'], ['iam.gov.sa', 'iam', 'nafath', 'نفاذ'],
+    ['absher.sa', 'absher', 'ابشر'], ['splonline.com.sa', 'splonline', 'saudipost', 'سبل']
   ];
+  const SENSITIVE_ACTIONS = terms('activate activation approve approval authorize claim confirm confirmation enter login logon password reauthenticate reconnect recover recovery redeem redemption release renew renewal reset restore resume signin submit unlock update validate validation verification verify تفعيل تفعل اكد اكدوا اكمال استلام استعاده استرجاع استرداد تجديد تحديث تحقق التحقق تاكيد تسجيل توثيق سداد تسديد دفع ادفع سدّد ادخل وافق دخول الدخول');
+  const SENSITIVE_SUBJECTS = terms('access account award benefit billing bonus card credential details disbursement entitlement fee identity invoice member otp payout payment pin prize profile refund reward session settlement transfer wallet حساب الحساب حسابك هويه الهويه هويتك بيانات بياناتك رمز الرمز تحقق المرور بطاقه البطاقه بطاقتك فاتوره الفاتوره رسوم الرسوم مبلغ المبلغ جائزه الجائزه مكافاه المكافاه مستحقات دفع سداد');
+  const CONTEXT_TERMS = terms('address appointment delivery dispatch membership notification package parcel pending record shipment status tracking transaction urgent عنوان العنوان شحن الشحن شحنه الشحنه طرد الطرد توصيل التوصيل معلق عاجل الحين');
+  const REFERENCE_PATHS = terms('about api article articles blog catalog catalogue collections docs documentation download downloads faq glossary guide guides handbook help kb knowledge learning library manual notes reference releases research sample samples syllabus technical training tutorial tutorials ارشادات الارشادات تعليم تعليمات دليل الدليل توعويه التوعيه مكتبه امثله');
+  const EXECUTABLE_FILE = /\.(?:apk|appimage|bat|cmd|com|dmg|exe|hta|iso|msi|msix|pkg|ps1|scr|vbs|xapk)$/i;
+  const PATH_REDIRECT = /(?:^|\/)(?:go|out|redirect|forward)\/((?:https?:\/\/|\/\/).+)$/i;
+  const DISGUISED_FILE = /\.(?:docx?|jpeg|jpe?g|pdf|png|txt|xlsx?)\.[a-z\d]+$/i;
+  const CAMOUFLAGED_SUFFIX = /(?:^|[.-])(?:gov|edu|com|net|org)[.-]sa(?:[.-]|$)/i;
+  const HOST_SEPARATORS = /[。．｡]/u;
+  const SCRIPT_TESTS = [/\p{Script=Latin}/u, /\p{Script=Cyrillic}/u, /\p{Script=Greek}/u,
+    /\p{Script=Arabic}/u, /\p{Script=Hebrew}/u];
+  const NO_REPUTATION = Object.freeze({ status: 'not-checked' });
+
+  const evidenceText = {
+    'userinfo': 'توجد معلومات قبل علامة @. الوجهة هي اسم المضيف بعد العلامة، وقد تختلف عما يوحي به الجزء الأول.',
+    'ip-literal': 'يستخدم الرابط عنوان IP مباشراً. لا يمكن استنتاج الجهة من اسم نطاق لهذا العنوان.',
+    'obscured-ip': 'كُتب عنوان IP بطريقة تخفي صيغته المعتادة. يعرض الفاحص صيغة العنوان المعيارية.',
+    'private-host': 'يشير العنوان إلى وجهة محلية أو خاصة أو مخصصة للتوثيق. لم يحاول الفاحص الاتصال بها.',
+    'encoded-host': 'يحتوي اسم المضيف على ترميز أو فواصل بديلة. يعرض الفاحص اسم المضيف المعياري.',
+    'unexpected-port': 'يستخدم الرابط منفذاً غير افتراضي. تحقّق من أن الجهة تتوقع استخدامه.',
+    'http': 'يستخدم الرابط HTTP غير المشفّر. تجنّب إدخال البيانات حتى عند معرفة الجهة.',
+    'embedded-reference': 'يظهر عنوان جهة معروفة داخل اسم المضيف، بينما يقع النطاق الفعلي خارج نطاق تلك الجهة.',
+    'reference-lookalike': 'يشبه اسم المضيف اسماً لجهة مرجعية، مع اختلاف في الأحرف أو طريقة كتابتها.',
+    'near-reference': 'يشبه تهجّي النطاق اسم جهة معروفة ويظهر بجانبه طلب خدمة أو حساب.',
+    'paired-actions': 'يتضمن المسار خطوات متعددة مرتبطة بإجراءات حساسة. تحقق من أن الطلب صادر من القناة التي تستخدمها عادةً.',
+    'off-domain-brand': 'يظهر اسم جهة مرجعية في المضيف على نطاق آخر، ويصاحبه سياق خدمة أو حساب.',
+    'mixed-script': 'تستخدم إحدى تسميات المضيف أحرفاً متشابهة من أنظمة كتابة مختلفة.',
+    'embedded-suffix': 'يظهر امتداد سعودي داخل اسم المضيف في موضع لا يحدد النطاق الفعلي.',
+    'hidden-text': 'تظهر محارف غير مرئية أو مغيرة لاتجاه النص بعد فك ترميز جزء من الرابط.',
+    'shortened': 'يبدو الرابط مختصراً. لا يمكن معرفة الوجهة النهائية من النص وحده.',
+    'redirect': 'يتضمن المسار أو أحد معاملات الانتقال عنواناً يشير إلى أصل آخر. لم يفتحه الفاحص ولم يتأكد من حدوث انتقال.',
+    'redirect-encoded': 'ظهرت وجهة انتقال محتملة بعد فك ترميز إضافي.',
+    'redirect-action': 'تُظهر الوجهة البديلة المحتملة مؤشرات مرتبطة بإجراء حساس، مثل التحقق أو الدفع.',
+    'redirect-downgrade': 'يشير معامل الانتقال إلى وجهة تستخدم HTTP غير المشفّر.',
+    'redirect-nested': 'تشير معاملة الانتقال إلى رابط مختصر أو إلى عنوان يحوي معاملة انتقال أخرى. الوجهة النهائية غير مؤكدة.',
+    'redirect-unsafe-form': 'تتضمن وجهة انتقال محتملة محارف مموّهة أو معلومات مستخدم أو بروتوكولاً غير مخصص لروابط الويب.',
+    'download-file': 'ينتهي المسار بامتداد قد يفتح برنامجاً أو مثبتاً أو صورة قرص. لم يُنزّل أي ملف.',
+    'disguised-file': 'يظهر امتداد مستند أو صورة قبل امتداد ملف قابل للتشغيل أو التثبيت.',
+    'sensitive-action': 'تجتمع في المسار أو اسم المضيف إشارات إلى إجراء حساس، مثل تجديد حساب أو تأكيد هوية أو دفع مبلغ.',
+    'opaque-host-action': 'يقع الإجراء الحساس على مضيف يصعب ربط هويته بالجهة من الرابط وحده.'
+  };
+
+  function terms(list) {
+    return new Set(list.split(' '));
+  }
+
+  function resultBase() {
+    return {
+      protocol: '', hostname: '', registrableDomain: null, publicSuffix: null,
+      subdomain: null, paramCount: 0, shareableUrl: '', reputation: NO_REPUTATION
+    };
+  }
+
+  function invalidResult(reason, suspiciousFormat = false) {
+    return {
+      ...resultBase(),
+      valid: false, riskLevel: 'unassessable', suspiciousFormat,
+      findings: [reason], notes: [], evidence: []
+    };
+  }
+
   const CONFUSABLES = {
     'а': 'a', 'α': 'a', 'в': 'b', 'с': 'c', 'ϲ': 'c', 'ԁ': 'd', 'е': 'e', 'ε': 'e',
     'ɡ': 'g', 'һ': 'h', 'і': 'i', 'ι': 'i', 'ј': 'j', 'κ': 'k', 'ӏ': 'l', 'ⅼ': 'l',
@@ -35,48 +94,6 @@ const LinkScanner = (() => {
     'τ': 't', 'υ': 'u', 'ν': 'v', 'х': 'x', 'χ': 'x', 'у': 'y', 'γ': 'y', 'ԝ': 'w',
     '0': 'o', '1': 'l', '3': 'e', '5': 's', '7': 't'
   };
-  const SERVICE_TERMS = new Set([
-    'account', 'auth', 'confirmation', 'gov', 'login', 'payment', 'portal', 'sso', 'secure',
-    'signin', 'update', 'verification', 'verify', 'دخول', 'التحقق', 'تحقق', 'حساب', 'دفع', 'سداد'
-  ]);
-  const WORD_GROUPS = [
-    {
-      words: ['login', 'signin', 'verify', 'otp', 'password', 'secure', 'دخول', 'تحقق', 'التحقق', 'حساب'],
-      finding: 'ظهرت كلمات مرتبطة بتسجيل الدخول أو التحقق. انتبه إذا طلب المصدر منك إدخال بيانات.',
-      weight: 8
-    },
-    {
-      words: ['claim', 'reward', 'prize', 'bonus', 'جائزة', 'مكافأة', 'هدية'],
-      finding: 'ظهرت كلمات مرتبطة بالجوائز أو المكافآت. تحقق من مصدر العرض.',
-      weight: 8
-    },
-    {
-      words: ['billing', 'checkout', 'payment', 'wallet', 'refund', 'دفع', 'سداد', 'محفظة', 'فاتورة'],
-      finding: 'توجد كلمات مرتبطة بالدفع أو الفواتير. تحقق من أن الطلب موجود في حسابك المعتاد.',
-      weight: 7
-    },
-    {
-      words: ['track', 'tracking', 'parcel', 'delivery', 'شحن', 'شحنة', 'توصيل'],
-      finding: 'ظهرت كلمات مرتبطة بالشحن أو التتبع. تحقق من الرابط عبر شركة الشحن.',
-      weight: 6
-    }
-  ];
-
-  function invalidResult(reason, suspiciousFormat = false) {
-    return {
-      valid: false,
-      riskLevel: 'unassessable',
-      riskScore: null,
-      suspiciousFormat,
-      findings: [reason],
-      notes: [],
-      protocol: '',
-      hostname: '',
-      paramCount: 0,
-      shareableUrl: ''
-    };
-  }
-
   function canonicalHostname(hostname) {
     return hostname.toLowerCase().replace(/\.$/, '');
   }
@@ -99,22 +116,14 @@ const LinkScanner = (() => {
     return hostname === 'localhost' || /\.(?:localhost|local|internal|home\.arpa)$/.test(hostname);
   }
 
-  function hasMixedScriptLabel(hostname) {
-    const scripts = [
-      /\p{Script=Latin}/u, /\p{Script=Cyrillic}/u, /\p{Script=Greek}/u,
-      /\p{Script=Arabic}/u, /\p{Script=Hebrew}/u
-    ];
-    return hostname.split(/[.。．｡]/u).some((label) =>
-      scripts.filter((script) => script.test(label)).length > 1
-    );
-  }
-
   function decodeUrlText(value) {
-    try {
-      return decodeURIComponent(value);
-    } catch {
-      return value;
-    }
+    return value.replace(/(?:%[\da-f]{2})+/gi, (sequence) => {
+      try {
+        return decodeURIComponent(sequence);
+      } catch {
+        return sequence.replace(/%[0-7][\da-f]/gi, (byte) => String.fromCharCode(parseInt(byte.slice(1), 16)));
+      }
+    });
   }
 
   function hostWithin(hostname, base) {
@@ -172,11 +181,59 @@ const LinkScanner = (() => {
       .join('');
   }
 
+  function isDocumentationAddress(hostname) {
+    return /^(?:192\.0\.2|198\.51\.100|203\.0\.113)\.\d{1,3}$/.test(hostname) ||
+      /^\[2001:db8(?::|\])/i.test(hostname);
+  }
+
+  function lexicalWords(value) {
+    return value.normalize('NFKC').toLowerCase().replace(/\p{Mark}/gu, '')
+      .replace(/[أإآ]/gu, 'ا').replace(/ة/gu, 'ه').replace(/[ى]/gu, 'ي')
+      .match(/[\p{L}\p{N}]+/gu) || [];
+  }
+
+  function decodeLayers(value) {
+    for (let depth = 0; depth < 2; depth += 1) {
+      const decoded = decodeUrlText(value);
+      if (decoded === value) break;
+      value = decoded;
+    }
+    return value;
+  }
+
+  function hasTerm(words, vocabulary) {
+    return words.some((word) => vocabulary.has(word));
+  }
+
+  function pathContext(pathname, allHostWords) {
+    const pathWords = lexicalWords(pathname);
+    const firstSegment = pathname.split('/').find(Boolean) || '';
+    const reference = hasTerm(lexicalWords(firstSegment), REFERENCE_PATHS) || /^open[-_]data$/i.test(firstSegment);
+    const actionsInPath = new Set(pathWords.filter((word) => SENSITIVE_ACTIONS.has(word)));
+    const subjectsInPath = new Set(pathWords.filter((word) => SENSITIVE_SUBJECTS.has(word)));
+    const pathAction = actionsInPath.size > 0;
+    const pathSubject = subjectsInPath.size > 0;
+    const hostWords = allHostWords.filter((word) => !REFERENCE_PATHS.has(word));
+    const hostSubject = hasTerm(hostWords, SENSITIVE_SUBJECTS);
+    const hostAction = hasTerm(hostWords, SENSITIVE_ACTIONS);
+    const action = pathAction || hostAction;
+    const subject = pathSubject || hostSubject;
+    const contextual = !reference && (action || subject || hasTerm(pathWords, CONTEXT_TERMS));
+    const pairedActions = !reference && actionsInPath.size >= 2 && subjectsInPath.size >= 2;
+    const workflow = !reference && ((action && subject) || actionsInPath.size >= 2);
+    return { reference, pathAction, pathSubject, action, contextual, workflow, pairedActions };
+  }
+
+  function looksMixed(label) {
+    return SCRIPT_TESTS.filter((script) => script.test(label)).length > 1;
+  }
+
   function hasSingleEdit(value, reference) {
-    if (value === reference || Math.abs(value.length - reference.length) > 1) return false;
+    if (value === reference || !/^[a-z\d]+$/i.test(value) || Math.abs(value.length - reference.length) > 1) return false;
     if (value.length === reference.length) {
-      const differences = Array.from(value).reduce((count, char, index) => count + Number(char !== reference[index]), 0);
-      return differences === 1;
+      const misses = Array.from(value).flatMap((char, index) => char === reference[index] ? [] : [index]);
+      return misses.length === 1 || (misses.length === 2 && misses[1] === misses[0] + 1 &&
+        value[misses[0]] === reference[misses[1]] && value[misses[1]] === reference[misses[0]]);
     }
     const [longer, shorter] = value.length > reference.length ? [value, reference] : [reference, value];
     for (let offset = 0; offset < longer.length; offset += 1) {
@@ -185,42 +242,97 @@ const LinkScanner = (() => {
     return false;
   }
 
-  function officialImitation(hostname, readableLabels, serviceContext) {
-    const segments = readableLabels.flatMap((label) => label.split('-')).filter(Boolean);
+  function referenceSignal(hostname, readableLabels, context) {
+    const segments = readableLabels.flatMap(lexicalWords);
     const skeletons = segments.map(skeleton);
-    const alternatives = REFERENCE_HOSTS.filter((reference) => !hostWithin(hostname, reference.host));
-    if (alternatives.some((reference) => `.${hostname}.`.includes(`.${reference.host}.`))) return 'embedded';
-    if (alternatives.some((reference) =>
-      segments.some((label, index) => label !== reference.label && skeletons[index] === reference.label)
-    )) return 'confusable';
-    if (serviceContext) {
-      for (const reference of alternatives) {
-        if (reference.label.length >= 4 && segments.includes(reference.label)) return 'off-host';
-        if (reference.label.length >= 5 && segments.some((label) => hasSingleEdit(label, reference.label))) {
-          return 'near-match';
+    for (const [base, ...aliases] of REFERENCES) {
+      if (hostWithin(hostname, base)) continue;
+      if (`.${hostname}.`.includes(`.${base}.`)) return 'embedded-reference';
+      for (const alias of aliases) {
+        if (alias.length >= 3 && segments.some((label, index) =>
+          label !== alias && skeletons[index] === alias)) return 'reference-lookalike';
+        if (!context.contextual) continue;
+        if (alias.length >= 5 && context.workflow && skeletons.some((label) => hasSingleEdit(label, alias))) return 'near-reference';
+        if ((alias.length >= 4 || (alias === 'سبل' && context.workflow)) && segments.includes(alias)) {
+          return 'off-domain-brand';
         }
       }
     }
     return '';
   }
 
-  function redirectSignal(value, source) {
+  function shortener(hostname) {
+    return SHORTENERS.has(hostname.replace(/^www\./, ''));
+  }
+
+  function parameterKey(name) {
+    return name.toLowerCase().replace(/[_-]/g, '');
+  }
+
+  function redirectSignal(value, source, sourceBoundary) {
     let target = value.trim();
     for (let depth = 0; depth <= 2; depth += 1) {
       if (/^(?:https?:\/\/|\/\/)/i.test(target) && !INVALID_CHARACTERS.test(target)) {
         try {
           const parsed = new URL(target, source.origin);
-          if (canonicalHostname(parsed.hostname) !== canonicalHostname(source.hostname) ||
-              parsed.protocol !== source.protocol || parsed.port !== source.port) return depth + 1;
+          if (parsed.origin === source.origin && !parsed.username && !parsed.password) return null;
+          const hostname = canonicalHostname(parsed.hostname);
+          const targetBoundary = domainBoundary(hostname);
+          const sameSite = hostname === canonicalHostname(source.hostname) ||
+            Boolean(sourceBoundary?.registrableDomain &&
+              sourceBoundary.registrableDomain === targetBoundary?.registrableDomain);
+          const authority = target.replace(/^(?:https?:)?\/\//i, '').split(/[/?#]/, 1)[0];
+          const path = decodeLayers(parsed.pathname);
+          const context = pathContext(path, lexicalWords(hostname));
+          return {
+            depth, sameSite, workflow: context.workflow,
+            downgrade: parsed.protocol === 'http:' && source.protocol === 'https:',
+            nested: shortener(hostname) || [...parsed.searchParams.keys()].some((key) => REDIRECT_KEYS.has(parameterKey(key))),
+            unsafeForm: authority.includes('@') || INVISIBLE_FORMATTING.test(path)
+          };
         } catch {
-          return 0;
+          return null;
         }
       }
+      if (/^(?:data|javascript|file|vbscript):/i.test(target) ||
+          (target.startsWith('//') && INVALID_CHARACTERS.test(target))) {
+        return { unsafeForm: true };
+      }
       const decoded = decodeUrlText(target);
-      if (decoded === target) return 0;
+      if (decoded === target) break;
       target = decoded;
     }
-    return 0;
+    return null;
+  }
+
+  function compatibleOauth(parameterNames, redirects) {
+    return redirects.length > 0 &&
+      redirects.every(({ key, depth, downgrade, unsafeForm, workflow, nested }) =>
+        (key === 'redirecturi' || key === 'callback') && depth === 0 && !downgrade && !unsafeForm && !workflow && !nested) &&
+      parameterNames.has('clientid') &&
+      ['codechallenge', 'responsetype', 'scope', 'state'].some((name) => parameterNames.has(name));
+  }
+
+  function verdict(signals, context) {
+    const has = signals.has.bind(signals);
+    if (has('userinfo') || has('obscured-ip') ||
+        has('embedded-reference') || has('reference-lookalike') ||
+        has('disguised-file') || has('redirect-unsafe-form')) return 'high';
+
+    if (has('off-domain-brand') || has('near-reference') || has('paired-actions') ||
+        (has('embedded-suffix') && context.contextual) ||
+        (has('mixed-script') && (context.contextual || context.visualMix)) ||
+        (has('hidden-text') && (!context.reference || context.workflow)) ||
+        (has('download-file') && context.contextual) ||
+        (has('ip-literal') && context.contextual) ||
+        (has('http') && (context.workflow || (!context.reference && has('unexpected-port') && context.action))) ||
+        has('redirect-action') ||
+        (has('redirect') && !context.oauth && context.contextual &&
+          (has('redirect-encoded') || has('redirect-downgrade') || has('redirect-nested') || context.workflow)) ||
+        has('opaque-host-action')) return 'medium';
+
+    if (has('shortened') || has('redirect') || has('hidden-text')) return 'unknown';
+    return context.known && signals.size === 0 ? 'low' : 'unknown';
   }
 
   function inspectUrl(rawInput) {
@@ -271,122 +383,99 @@ const LinkScanner = (() => {
       return invalidResult('أدخل اسم نطاق كاملاً أو عنوان IP صالحاً لفحصه.');
     }
 
-    const authorityHasUserInfo = authority.includes('@');
+    const boundary = domainBoundary(hostname);
     const rawHostname = authority.slice(authority.lastIndexOf('@') + 1).replace(/:\d+$/, '');
-    const decodedHostname = decodeUrlText(rawHostname);
     const readableLabels = ipv4 || ipv6 ? [] : labels.map(decodeDnsLabel);
-    const readableHostname = readableLabels.join('.');
-    const nonPublic = isNonPublicHost(hostname, ipv4, ipv6);
-    const findings = [];
+    const sourceLocal = isNonPublicHost(hostname, ipv4, ipv6) || isDocumentationAddress(hostname);
+    const path = decodeLayers(parsed.pathname);
+    const context = pathContext(path, readableLabels.flatMap(lexicalWords));
+    context.known = REFERENCES.some(([base]) => hostWithin(hostname, base));
+    const signals = new Set();
     const notes = [];
-    let riskScore = 0;
-    function addFinding(weight, finding) {
-      riskScore += weight;
-      findings.push(finding);
+    const add = signals.add.bind(signals);
+
+    if (authority.includes('@')) add('userinfo');
+    if (ipv4 || ipv6) add('ip-literal');
+    if (ipv4 && canonicalHostname(rawHostname) !== hostname) add('obscured-ip');
+    if (sourceLocal) add('private-host');
+    if (/%/.test(rawHostname) || HOST_SEPARATORS.test(rawHostname)) add('encoded-host');
+    if (parsed.port) add('unexpected-port');
+    if (parsed.protocol === 'http:') add('http');
+    if (!explicitProtocol) notes.push('لم يحدد الرابط بروتوكولاً. استُخدم HTTPS لقراءة بنيته محلياً.');
+
+    const imitation = referenceSignal(hostname, readableLabels, context);
+    if (imitation) add(imitation);
+    if (readableLabels.some(looksMixed)) {
+      add('mixed-script');
+      context.visualMix = readableLabels.some((label) => looksMixed(label) && /^[a-z\d-]+$/.test(skeleton(label)));
+    }
+    if (labels.some((label) => label.startsWith('xn--'))) {
+      notes.push('يحتوي الرابط على اسم نطاق دولي. يظهر اسم المضيف بصيغته المعيارية في تفاصيل النتيجة.');
+    }
+    if (CAMOUFLAGED_SUFFIX.test(hostname) && !/\.(?:gov|edu|com|net|org)\.sa$/.test(hostname)) {
+      add('embedded-suffix');
+    }
+    if (shortener(hostname)) add('shortened');
+
+    // Inspect the fragment as text only, without treating ordinary application routes as destinations.
+    if ([path, decodeLayers(parsed.search), decodeLayers(parsed.hash)].some((part) => INVISIBLE_FORMATTING.test(part))) {
+      add('hidden-text');
+    }
+    const lastSegment = path.split('/').filter(Boolean).at(-1)?.split(';', 1)[0] || '';
+    if (EXECUTABLE_FILE.test(lastSegment)) {
+      add('download-file');
+      if (DISGUISED_FILE.test(lastSegment)) add('disguised-file');
     }
 
-    if (parsed.protocol === 'http:') {
-      addFinding(20, 'يستخدم الرابط HTTP غير المشفر. تجنب إدخال أي بيانات حساسة.');
-    } else if (explicitProtocol) {
-      notes.push('يستخدم الرابط اتصال HTTPS المشفر. تحقّق من هوية الجهة عبر قناتها الرسمية.');
-    } else {
-      notes.push('لم يحدد الرابط بروتوكولاً. استُخدم HTTPS لقراءة بنيته محلياً.');
-    }
-
-    if (authorityHasUserInfo) {
-      addFinding(60, 'توجد معلومات مستخدم قبل علامة @ في عنوان المضيف. الوجهة الفعلية هي المضيف المعروض.');
-    }
-    if (ipv4 || ipv6) {
-      addFinding(32, 'يستخدم الرابط عنوان IP مباشراً عوضاً عن اسم نطاق.');
-    }
-    if (ipv4 && canonicalHostname(rawHostname) !== hostname) {
-      addFinding(28, 'استُخدمت كتابة غير معتادة لعنوان IPv4. يظهر عنوانه المعياري في خانة المضيف.');
-    }
-    if (nonPublic) {
-      addFinding(16, 'يشير العنوان إلى مضيف محلي أو نطاق يُستخدم عادةً داخل شبكة خاصة.');
-    }
-    if (/%|[。．｡]/u.test(rawHostname)) {
-      addFinding(15, 'توجد أحرف مرمزة أو فواصل غير معتادة في عنوان المضيف.');
-    }
-    if (parsed.port) {
-      addFinding(8, 'يستخدم الرابط منفذاً غير افتراضي. تحقق من أنه المنفذ المتوقع للجهة.');
-    }
-    if (hasMixedScriptLabel(decodedHostname) || hasMixedScriptLabel(readableHostname)) {
-      addFinding(32, 'تجمع إحدى تسميات المضيف بين أنظمة كتابة مختلفة، وقد تتشابه بعض الأحرف بصرياً.');
-    } else if (labels.some((label) => label.startsWith('xn--'))) {
-      notes.push('اسم نطاق دولي. قارن اسم المضيف بالقناة الرسمية، فقد تتشابه بعض الأحرف بصرياً.');
-    }
-    if (SHORTENERS.has(hostname.replace(/^www\./, ''))) {
-      addFinding(32, 'يستخدم الرابط خدمة اختصار وقد تكون الوجهة الفعلية مختلفة عن المضيف المعروض.');
-    }
-    if (!ipv4 && !ipv6 && labels.length >= 5) {
-      addFinding(8, 'يحتوي اسم المضيف على عدة مستويات فرعية. اقرأه كاملاً للتحقق من الجهة.');
-    }
-
-    const officialSuffix = /\.(?:gov|edu)\.sa$/.test(hostname);
-    if (!officialSuffix && /(?:^|[.-])(?:gov|edu)[.-]sa(?:[.-]|$)/.test(hostname)) {
-      addFinding(40, 'يظهر امتداد حكومي أو تعليمي سعودي داخل الاسم، بينما ينتهي المضيف بامتداد مختلف.');
-    } else if (officialSuffix) {
-      notes.push('ينتهي اسم المضيف بامتداد حكومي أو تعليمي سعودي. تحقق من اسم الجهة والمسار عبر قناة رسمية.');
-    }
-
+    const redirects = [];
+    const appendRedirect = (key, value) => {
+      const alternate = redirectSignal(value, parsed, boundary);
+      if (alternate && (!alternate.sameSite || alternate.downgrade || alternate.unsafeForm || alternate.nested)) {
+        redirects.push({ key, ...alternate });
+      }
+    };
+    const pathTarget = PATH_REDIRECT.exec(path)?.[1];
+    if (pathTarget) appendRedirect('path', pathTarget);
+    const parameterNames = new Set();
     let paramCount = 0;
-    let externalRedirect = 0;
-    let sensitiveParameter = false;
-    const parameterNames = [];
     for (const [name, value] of parsed.searchParams) {
       paramCount += 1;
-      parameterNames.push(name);
-      const parameterKey = name.toLowerCase().replace(/[_-]/g, '');
-      if (REDIRECT_KEYS.has(parameterKey)) {
-        externalRedirect = Math.max(externalRedirect, redirectSignal(value, parsed));
-      }
-      if (SENSITIVE_KEYS.has(parameterKey)) sensitiveParameter = true;
+      const key = parameterKey(name);
+      parameterNames.add(key);
+      if (REDIRECT_KEYS.has(key)) appendRedirect(key, value);
     }
-    if (externalRedirect) {
-      addFinding(18, 'يتضمن عنوان الرابط معاملاً يشير إلى أصل آخر. تحقّق من الوجهة عبر الجهة الرسمية.');
-      if (externalRedirect > 1) {
-        addFinding(15, 'ظهرت الوجهة البديلة بعد فك ترميز إضافي. لم يفتحها الفاحص.');
-      }
-    }
-    if (paramCount >= 8 || input.length > 250) {
-      notes.push('الرابط طويل أو يحتوي على معاملات كثيرة. راجع المضيف والمسار مع الجهة المعنية.');
-    }
-    if (sensitiveParameter) {
-      notes.push('تشير أسماء بعض المعاملات إلى بيانات دخول أو جلسة. شارك عنوان الموقع وحده لحماية تلك البيانات.');
+    context.oauth = compatibleOauth(parameterNames, redirects);
+    if (redirects.length) add('redirect');
+    if (redirects.some(({ depth }) => depth > 0)) add('redirect-encoded');
+    if (redirects.some(({ workflow }) => workflow)) add('redirect-action');
+    if (redirects.some(({ downgrade }) => downgrade)) add('redirect-downgrade');
+    if (redirects.some(({ nested }) => nested)) add('redirect-nested');
+    if (redirects.some(({ unsafeForm }) => unsafeForm)) add('redirect-unsafe-form');
+    if ([...parameterNames].some((key) => SENSITIVE_KEYS.has(key))) {
+      notes.push('تشير أسماء بعض المعاملات إلى بيانات دخول أو جلسة. احمِ تلك البيانات واكتفِ بعنوان الموقع عند المشاركة.');
     }
 
-    const text = `${readableHostname || decodedHostname} ${decodeUrlText(parsed.pathname)} ${parameterNames.join(' ')}`;
-    const words = new Set(text.normalize('NFKC').toLowerCase().replace(/\p{Mark}/gu, '').match(/[\p{L}\p{N}]+/gu));
-    const serviceContext = [...words].some((word) => SERVICE_TERMS.has(word));
-    const imitation = officialImitation(hostname, readableLabels, serviceContext);
-    if (imitation === 'embedded') {
-      addFinding(42, 'يظهر عنوان جهة معروفة داخل اسم المضيف، لكن المقصد خارج نطاق الجهة.');
-    } else if (imitation === 'confusable' || imitation === 'near-match') {
-      addFinding(38, 'يشبه جزء من اسم المضيف اسم جهة سعودية مرجعية. افتح قناتها من عنوان تحفظه.');
-    } else if (imitation === 'off-host') {
-      addFinding(30, 'يجمع عنوان المضيف اسماً لجهة سعودية مع طلب مرتبط بخدمة أو حساب، على نطاق مختلف.');
-    }
-    if (externalRedirect && serviceContext && !parameterNames.some((name) => ['client_id', 'code_challenge'].includes(name))) {
-      addFinding(12, 'اجتمع طلب خدمة أو تسجيل دخول مع إشارة انتقال إلى أصل آخر.');
-    }
-    for (const group of WORD_GROUPS) {
-      if (group.words.some((word) => words.has(word))) {
-        addFinding(group.weight, group.finding);
-      }
+    if (context.workflow) add('sensitive-action');
+    if (!context.known && context.pairedActions) add('paired-actions');
+    const nestedHost = boundary
+      ? (boundary.subdomain || '').split('.').filter(Boolean).length >= 2
+      : !ipv4 && !ipv6 && labels.length >= 4;
+    if (!context.known && context.workflow && context.pathAction && context.pathSubject &&
+        (boundary?.isPrivate || nestedHost)) add('opaque-host-action');
+
+    if (context.known) notes.push('يتطابق نطاق المضيف مع مرجع للجهة. تحقق أيضاً من المسار والطلب عبر القناة الرسمية.');
+    if (!boundary?.registrableDomain && !ipv4 && !ipv6) {
+      notes.push('لا يمكن تحديد نطاق قابل للتسجيل لهذا المضيف من نسخة قائمة اللواحق المتاحة.');
     }
 
     return {
-      valid: true,
-      riskLevel: riskScore >= HIGH_SCORE ? 'high' : riskScore >= MEDIUM_SCORE ? 'medium' : 'low',
-      riskScore: Math.min(100, riskScore),
-      suspiciousFormat: false,
-      findings,
-      notes,
-      protocol: parsed.protocol.slice(0, -1).toUpperCase(),
-      hostname,
-      paramCount,
-      shareableUrl: nonPublic ? '' : parsed.origin
+      ...resultBase(),
+      valid: true, riskLevel: verdict(signals, context), suspiciousFormat: false,
+      findings: [...signals].map((code) => evidenceText[code]), notes, evidence: [...signals],
+      protocol: parsed.protocol.slice(0, -1).toUpperCase(), hostname,
+      registrableDomain: boundary?.registrableDomain || null, publicSuffix: boundary?.publicSuffix || null,
+      subdomain: boundary?.subdomain || null, paramCount,
+      shareableUrl: sourceLocal ? '' : parsed.origin
     };
   }
 

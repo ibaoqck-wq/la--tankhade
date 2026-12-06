@@ -126,14 +126,21 @@ const RISK_STATES = {
   }
 };
 
-function renderRisk(box, score, band) {
-  const state = RISK_STATES[band];
-  const level = { high: 'risk-high', medium: 'risk-med', low: 'risk-low' }[band];
-  const badge = textElement('span', '', `badge-risk ${level}`);
+const riskClasses = { high: 'risk-high', medium: 'risk-med', low: 'risk-low' };
+
+function makeRiskBadge(state, band) {
+  const badge = textElement('span', '', riskClasses[band] ? `badge-risk ${riskClasses[band]}` : 'badge-risk');
   badge.dataset.spokenLabel = state.label;
   const icon = textElement('span', state.symbol, 'risk-symbol');
   icon.setAttribute('aria-hidden', 'true');
   badge.append(icon, state.label);
+  return badge;
+}
+
+function renderRisk(box, score, band) {
+  const state = RISK_STATES[band];
+  const badge = makeRiskBadge(state, band);
+  const level = riskClasses[band];
 
   const summary = `درجة الاشتباه الإرشادية ${score} من 100`;
   const meter = document.createElement('progress');
@@ -229,6 +236,28 @@ function buildWhatsAppUrl(origin) {
   return `${OFFICIAL_WA_BASE}?text=${encodeURIComponent(message)}`;
 }
 
+const linkScope = 'التحليل المحلي لبنية الرابط. لم تُفحص السمعة الخارجية.';
+const linkPrecaution = 'لا تُدخل كلمة المرور أو رمز التحقق عبر رابط جاءك في رسالة. افتح الموقع أو التطبيق من قناتك المعتادة.';
+
+function renderLinkVerdict(box, band) {
+  const state = band === 'unknown' ? {
+    label: 'لا تتوفر أدلة كافية للحكم',
+    symbol: '؟',
+    advice: 'قد يفوّت الفحص حالات احتيال. تحقّق من المرسل والوجهة عبر قناة تعرفها.'
+  } : RISK_STATES[band];
+  box.replaceChildren(makeRiskBadge(state, band), textElement('p', state.advice, 'risk-advice'),
+    textElement('div', linkScope, 'risk-summary'), textElement('p', linkPrecaution, 'result-note'));
+  return `${state.label}. ${state.advice} ${linkScope} ${linkPrecaution}`;
+}
+
+function linkDomainLine(label, value) {
+  const line = textElement('div', label, 'link-host');
+  const isolated = textElement('bdi', value);
+  isolated.dir = 'ltr';
+  line.append(isolated);
+  return line;
+}
+
 function handleUrlAnalysis(share = false) {
   const input = document.getElementById('urlInput');
   const box = document.getElementById('linkResult');
@@ -241,25 +270,25 @@ function handleUrlAnalysis(share = false) {
 
   if (!result.valid) {
     resultMessage(box, 'تعذّر التقييم', result.findings[0]);
-    resultActions(box, `تعذّر تقييم الرابط. ${result.findings[0]}`, 'clearLinkBtn', 'urlInput');
+    box.append(textElement('p', linkScope, 'risk-summary'), textElement('p', linkPrecaution, 'result-note'));
+    resultActions(box, `تعذّر تقييم الرابط. ${result.findings[0]} ${linkPrecaution}`, 'clearLinkBtn', 'urlInput');
     return;
   }
 
-  const spokenResult = renderRisk(box, result.riskScore, result.riskLevel);
+  const spokenResult = renderLinkVerdict(box, result.riskLevel);
 
-  const hostLine = textElement('div', 'النطاق المضيف ', 'link-host');
-  const host = textElement('bdi', result.hostname);
-  host.dir = 'ltr';
-  hostLine.append(host);
+  const hostLine = linkDomainLine('اسم المضيف ', result.hostname);
+  const domainLine = linkDomainLine('النطاق القابل للتسجيل ', result.registrableDomain || '—');
   const details = document.createElement('details');
   details.className = 'risk-disclosure';
-  details.append(textElement('summary', 'عرض أسباب النتيجة واسم النطاق'), hostLine,
+  details.append(textElement('summary', 'عرض أسباب النتيجة واسم النطاق'), hostLine, domainLine,
     renderReasons([...result.findings, ...result.notes]), verificationNote());
   if (result.findings[0]) {
     box.append(textElement('p', result.findings[0], 'result-note'));
   }
   box.append(details);
-  resultActions(box, spokenResult, 'clearLinkBtn', 'urlInput');
+  const spokenReason = result.findings[0] || '';
+  resultActions(box, `${spokenResult} ${spokenReason}`, 'clearLinkBtn', 'urlInput');
 
   if (!result.shareableUrl) {
     if (share) box.append(textElement('p', 'المشاركة متاحة لنطاقات المواقع العامة.', 'result-note'));

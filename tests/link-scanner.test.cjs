@@ -4,30 +4,29 @@ const test = require('node:test');
 const vm = require('node:vm');
 const { inspectUrl, MAX_URL_LENGTH } = require('../link-scanner.js');
 
-test('accepts HTTPS, protocol-relative, and bare host URLs including web ports', () => {
-  for (const url of [
-    'https://portal.example/path',
-    '//portal.example/path',
-    'portal.example/path',
-    'portal.example:443/path'
-  ]) {
-    const result = inspectUrl(url);
-    assert.equal(result.valid, true);
+function check(url, level, ...evidence) {
+  const result = inspectUrl(url);
+  assert.equal(result.riskLevel, level, url);
+  for (const code of evidence) assert.ok(result.evidence.includes(code), code);
+  assert.equal(result.reputation.status, 'not-checked');
+  assert.equal(Object.hasOwn(result, 'riskScore'), false);
+  return result;
+}
+
+test('canonicalizes HTTPS, protocol-relative, and bare hosts with ports', () => {
+  for (const url of ['https://PORTAL.example./p', '//portal.example/p', 'portal.example/p', 'portal.example:443/p']) {
+    const result = check(url, 'unknown');
     assert.equal(result.hostname, 'portal.example');
     assert.equal(result.protocol, 'HTTPS');
-    assert.equal(result.riskScore, 0);
-    assert.equal(result.shareableUrl, 'https://portal.example');
+    assert.equal(new URL(result.shareableUrl).hostname.replace(/\.$/, ''), 'portal.example');
   }
-  const nonDefaultPort = inspectUrl('portal.example:8443/path');
-  assert.equal(nonDefaultPort.valid, true);
-  assert.equal(nonDefaultPort.shareableUrl, 'https://portal.example:8443');
-  assert.ok(nonDefaultPort.riskScore > 0);
-  const unencrypted = inspectUrl('http://portal.example/path');
-  assert.equal(unencrypted.protocol, 'HTTP');
-  assert.ok(unencrypted.riskScore > 0);
+  const port = check('portal.example:8443/path', 'unknown', 'unexpected-port');
+  assert.equal(port.shareableUrl, 'https://portal.example:8443');
+  assert.equal(check('http://portal.example/path', 'unknown', 'http').protocol, 'HTTP');
+  assert.equal(inspectUrl('https://portal.example/trackside').evidence.length, 0);
 });
 
-test('rejects missing, incomplete, unsupported, and ambiguous input without a score', () => {
+test('abstains on incomplete, unsupported, oversized, and ambiguous syntax', () => {
   for (const input of [
     '', '   ', 'incomplete', '/relative/path', 'https:portal.example', 'https:/portal.example',
     'https:///portal.example', 'https://portal..example', 'https://-portal.example',
@@ -35,170 +34,148 @@ test('rejects missing, incomplete, unsupported, and ambiguous input without a sc
     'custom:portal.example', 'https://unrelated text.example',
     'https://portal.example/a\\b', 'https://portal.example/a\nb', 'https://portal.example/a\u202Eb'
   ]) {
-    const result = inspectUrl(input);
-    assert.equal(result.valid, false, input);
-    assert.equal(result.riskScore, null, input);
-    assert.equal(result.hostname, '', input);
-    assert.equal(result.shareableUrl, '', input);
-    assert.equal(result.findings.length, 1, input);
-  }
-});
-
-test('handles the documented maximum without truncating an overlong URL', () => {
-  const prefix = 'https://portal.example/';
-  const maxLengthUrl = prefix + 'a'.repeat(MAX_URL_LENGTH - prefix.length);
-  assert.equal(inspectUrl(maxLengthUrl).valid, true);
-  assert.equal(inspectUrl(`${maxLengthUrl}a`).valid, false);
-});
-
-test('recognizes masked web syntax without recovering a navigable URL', () => {
-  for (const input of ['hxxps://portal.example/path', 'https:/ /portal.example', 'portal [dot] example']) {
-    const result = inspectUrl(input);
+    const result = check(input, 'unassessable');
     assert.equal(result.valid, false);
     assert.equal(result.hostname, '');
     assert.equal(result.shareableUrl, '');
-    assert.match(result.findings[0], /مموّهة/);
+    assert.equal(result.findings.length, 1);
+  }
+  const prefix = 'https://portal.example/';
+  const atLimit = prefix + 'a'.repeat(MAX_URL_LENGTH - prefix.length);
+  assert.equal(inspectUrl(atLimit).valid, true);
+  assert.equal(inspectUrl(atLimit + 'a').valid, false);
+});
+
+test('flags masked syntax without recovering a navigable URL', () => {
+  for (const input of [
+    'hxxps://portal.example/path', 'https:/ /portal.example', 'portal [dot] example',
+    'https://portal [.] example', 'https://portal.example/\u202e'
+  ]) {
+    const result = check(input, 'unassessable');
+    assert.equal(result.suspiciousFormat, true);
+    assert.equal(result.shareableUrl, '');
+  }
+  assert.equal(inspectUrl('').suspiciousFormat, false);
+});
+
+test('uses Public Suffix List boundaries and distinguishes shared hosting tenants', () => {
+  const government = check('https://forms.nca.gov.sa/services', 'low');
+  assert.equal(government.registrableDomain, 'nca.gov.sa');
+  assert.equal(government.publicSuffix, 'gov.sa');
+  assert.equal(government.subdomain, 'forms');
+  const tenant = check('https://forms.team.github.io/help', 'unknown');
+  assert.equal(tenant.registrableDomain, 'team.github.io');
+  assert.equal(tenant.publicSuffix, 'github.io');
+  assert.equal(check('https://portal.example/help', 'unknown').registrableDomain, null);
+  assert.equal(check('https://gov.sa/', 'unknown').registrableDomain, null);
+  assert.equal(check('https://portal.example/nca.gov.sa', 'unknown').evidence.length, 0);
+});
+
+test('compares references in the authority without equating a reference with safety', () => {
+  check('https://nca.gov.sa.placeholder.example/services', 'high', 'embedded-reference');
+  check('https://registry.gov.sa.placeholder.example/reference/suffix', 'unknown', 'embedded-suffix');
+  check('https://registry.gov.sa.placeholder.example/verify/identity', 'medium', 'embedded-suffix');
+  check('https://absher-account.placeholder.example/verify', 'medium', 'off-domain-brand');
+  check('https://payout-support.com.sa.placeholder.example/action/confirm', 'medium', 'embedded-suffix');
+  check('https://public.example/guide/about-haseen', 'unknown');
+});
+
+test('detects homographs consistently for Unicode and ASCII representations', () => {
+  const original = 'https://s\u0430ma.placeholder.example/verify';
+  const unicode = check(original, 'high', 'reference-lookalike', 'mixed-script');
+  const punycode = check(new URL(original).href, 'high', 'reference-lookalike', 'mixed-script');
+  assert.equal(unicode.hostname, punycode.hostname);
+  assert.deepEqual(unicode.evidence, punycode.evidence);
+  const arabic = check('https://بوابة.example/', 'unknown');
+  assert.match(arabic.hostname, /^xn--.+\.example$/);
+  check('https://b\u0456lling.placeholder.example/confirm/profile', 'medium', 'mixed-script');
+  check('https://example.org/articles/a%C3%A7%C3%A3o', 'unknown');
+});
+
+test('keeps direct infrastructure and documentation IPs contextual', () => {
+  const doc = check('https://192.0.2.8/handbook/network-lab', 'unknown', 'ip-literal', 'private-host');
+  assert.equal(doc.shareableUrl, '');
+  check('https://[2001:db8::8]/technical/packet', 'unknown', 'ip-literal');
+  check('https://198.51.100.4/confirm/account', 'medium', 'ip-literal', 'sensitive-action');
+  check('https://0xC0000208/', 'high', 'obscured-ip');
+  for (const url of ['http://127.0.0.1/', 'https://[::1]:8443/', 'localhost:8000', 'https://portal.local/']) {
+    assert.equal(check(url, 'unknown', 'private-host').shareableUrl, '');
   }
 });
 
-test('distinguishes account info in the authority from an at sign in a path or query', () => {
-  const address = inspectUrl('https://42:sample@portal.example/path');
-  assert.equal(address.hostname, 'portal.example');
-  assert.ok(address.riskScore >= 60);
-  assert.equal(inspectUrl('https://portal.example/@account?email=user@example.test').riskScore, 0);
+test('keeps an opaque shortener unknown and avoids substring matches', () => {
+  check('https://bit.ly/fixture', 'unknown', 'shortened');
+  check('https://www.tinyurl.com/fixture', 'unknown', 'shortened');
+  assert.equal(check('https://bit.ly.portal.example/', 'unknown').evidence.length, 0);
 });
 
-test('recognizes direct IPv4 and IPv6 literals and withholds private destinations from sharing', () => {
-  const ipv4 = inspectUrl('https://192.0.2.8/');
-  const ipv6 = inspectUrl('https://[2001:db8::8]/');
-  assert.ok(ipv4.riskScore >= 30);
-  assert.ok(ipv6.riskScore >= 30);
-  for (const url of ['https://127.0.0.1/', 'https://[::1]:8443/', 'localhost:8000', 'https://portal.local/']) {
-    const local = inspectUrl(url);
-    assert.equal(local.valid, true);
-    assert.equal(local.shareableUrl, '');
-    assert.ok(local.riskScore > 0);
-  }
-});
-
-test('keeps single-script internationalized domains valid and flags mixed-script labels', () => {
-  const arabicDomain = inspectUrl('https://بوابة.example/');
-  assert.equal(arabicDomain.valid, true);
-  assert.match(arabicDomain.hostname, /^xn--.+\.example$/);
-  assert.equal(arabicDomain.riskScore, 0);
-  const mixedScriptDomain = inspectUrl('https://p\u043Ertal.example/');
-  assert.equal(mixedScriptDomain.valid, true);
-  assert.ok(mixedScriptDomain.riskScore >= 30);
-  const encodedDomain = inspectUrl(`https://p${encodeURIComponent('\u043E')}rtal.example/`);
-  assert.equal(encodedDomain.hostname, mixedScriptDomain.hostname);
-  assert.ok(encodedDomain.riskScore >= mixedScriptDomain.riskScore);
-});
-
-test('checks the actual domain suffix and matches shortener hosts exactly', () => {
-  assert.ok(inspectUrl('https://public.gov.sa.portal.example/').riskScore >= 30);
-  assert.equal(inspectUrl('https://portal.example/gov.sa').riskScore, 0);
-  assert.equal(inspectUrl('https://bit.ly.portal.example/').riskScore, 0);
-});
-
-test('detects different hosts only in potential redirect parameters without following them', () => {
+test('interprets redirect keys, aliases, encodings, URLs and path structure without navigating', () => {
   const base = 'https://portal.example/';
-  assert.equal(inspectUrl(`${base}?next=%2Fother`).riskScore, 0);
-  assert.equal(inspectUrl(`${base}?next=https%3A%2F%2Fportal.example%2Fother`).riskScore, 0);
-  assert.equal(inspectUrl(`${base}?note=https%3A%2F%2Fother.example`).riskScore, 0);
-  const redirect = inspectUrl(`${base}?next=https%3A%2F%2Fother.example&tag=a&tag=b`);
-  assert.ok(redirect.riskScore > 0);
+  for (const query of ['next=%2Fother', 'next=https%3A%2F%2Fportal.example%2Fother', 'note=https://other.example/confirm/account']) {
+    assert.ok(!check(base + '?' + query, 'unknown').evidence.includes('redirect'));
+  }
+  const redirect = check(base + '?next=https://other.example/confirm/identity&tag=a&tag=b', 'medium',
+    'redirect', 'redirect-action');
   assert.equal(redirect.paramCount, 3);
-  assert.equal(inspectUrl(`${base}?redirectTo=https%3A%2F%2Fother.example`).riskScore, redirect.riskScore);
+  const alternate = encodeURIComponent(encodeURIComponent('https://landing.example/step'));
+  check(base + 'verify?redirect=' + alternate, 'medium', 'redirect', 'redirect-encoded');
+  check(base + 'out/' + encodeURIComponent('https://landing.example/confirm/account'), 'medium', 'redirect-action');
+  check(base + '?next=https://bit.ly/fixture', 'unknown', 'redirect-nested');
+  check(base + '?next=https://reference.example@alternate.example/', 'high', 'redirect-unsafe-form');
+  check(base + '?next=' + encodeURIComponent('file:///fixture'), 'high', 'redirect-unsafe-form');
 });
 
-test('does not overrate common login terms or confuse substrings for words', () => {
-  const login = inspectUrl('https://portal.example/%6Cogin');
-  assert.ok(login.riskScore > 0 && login.riskScore < 30);
-  assert.equal(inspectUrl('https://portal.example/trackside').riskScore, 0);
-  const arabic = inspectUrl(`https://portal.example/${encodeURIComponent('تحقّق')}`);
-  assert.ok(arabic.riskScore > 0 && arabic.riskScore < 30);
+test('uses same-site boundaries and leaves plausible OAuth handoffs uncertain', () => {
+  check('https://id.team.github.io/auth?client_id=demo&state=fixture&redirect_uri=https://client.example/callback',
+    'unknown', 'redirect');
+  const sameTenant = check('https://id.team.github.io/path?next=https://app.team.github.io/confirm/account', 'unknown');
+  assert.ok(!sameTenant.evidence.includes('redirect'));
+  check('https://team.github.io/path?next=https://other.github.io/confirm/account', 'medium', 'redirect-action');
+  check('https://portal.example/auth?client_id=test&state=fixture&redirect_uri=https://alternate.example/confirm/identity',
+    'medium', 'redirect-action');
 });
 
-test('only returns the origin for sharing without leaking credentials, path, query or fragment', () => {
+test('distinguishes documented files and policies from corroborated sensitive workflows', () => {
+  check('https://device.example/releases/adapter.apk', 'unknown', 'download-file');
+  check('https://local.example/refund/confirm-payment.apk', 'medium', 'download-file');
+  check('https://local.example/guide/archive.pdf.exe', 'high', 'disguised-file');
+  check('http://local.example/confirm/identity', 'medium', 'http', 'sensitive-action');
+  check('https://local.example/%E2%80%8Fsession/%76erify', 'medium', 'hidden-text');
+  check('https://local.example/payment/%E2%80%8Bconfirm%zz', 'medium', 'hidden-text');
+  check('https://local.example/docs/encoding/%E2%80%8F', 'unknown', 'hidden-text');
+  check('https://local.example/تحديث-الحساب/تأكيد-الهوية', 'medium', 'paired-actions');
+  check('https://local.example/ارشادات/الدفع-الآمن', 'unknown');
+});
+
+test('shares only the origin and keeps credentials and values out of results', () => {
   const url = 'https://hidden-user:hidden-secret@portal.example:8443/path-secret?key=query-secret#fragment-secret';
-  const result = inspectUrl(url);
+  const result = check(url, 'high', 'userinfo');
   assert.equal(result.shareableUrl, 'https://portal.example:8443');
   assert.doesNotMatch(JSON.stringify(result), /hidden-user|hidden-secret|path-secret|query-secret|fragment-secret/);
-  const concern = inspectUrl('https://portal.example/?access_token=synthetic-session');
-  assert.equal(concern.riskScore, 0);
+  const atSign = check('https://portal.example/@account?email=user@example.test', 'unknown');
+  assert.ok(!atSign.evidence.includes('userinfo'));
+  const concern = check('https://portal.example/?access_token=synthetic-session', 'unknown');
   assert.ok(concern.notes.some((note) => note.includes('جلسة')));
   assert.doesNotMatch(JSON.stringify(concern), /synthetic-session/);
 });
 
-test('loads as a classic browser script and analyzes links without network access', () => {
-  const networkCalls = [];
-  function unexpectedRequest(...args) {
-    networkCalls.push(args);
-    throw new Error('Unexpected network access by link scanner');
+test('runs classic browser scripts without a network, navigation or persistent storage call', () => {
+  const outside = [];
+  function forbidden(...args) {
+    outside.push(args);
+    throw new Error('Unexpected external access by link scanner');
   }
-
   const browser = vm.createContext({
-    URL,
-    fetch: unexpectedRequest,
-    XMLHttpRequest: unexpectedRequest,
-    WebSocket: unexpectedRequest,
-    navigator: { sendBeacon: unexpectedRequest },
-    open: unexpectedRequest
+    URL, fetch: forbidden, XMLHttpRequest: forbidden, WebSocket: forbidden, open: forbidden,
+    navigator: { sendBeacon: forbidden }, localStorage: {setItem: forbidden}, indexedDB: {open: forbidden}
   });
-  const scanner = fs.readFileSync(require.resolve('../link-scanner.js'), 'utf8');
-  vm.runInContext(scanner, browser);
-  const result = vm.runInContext(
-    "LinkScanner.inspectUrl('https://portal.example/track?return=https://other.example/')",
-    browser
-  );
-  assert.equal(result.valid, true);
-  assert.ok(result.riskScore > 0);
-  assert.deepEqual(networkCalls, []);
-});
-
-test('punycode transport preserves mixed-script and reference-lookalike findings', () => {
-  const original = 'https://s\u0430ma.portal.example/verify';
-  const ascii = new URL(original).href;
-  const first = inspectUrl(original);
-  const second = inspectUrl(ascii);
-  assert.equal(first.hostname, second.hostname);
-  assert.equal(first.riskLevel, 'high');
-  assert.equal(first.riskScore, second.riskScore);
-  assert.ok(first.findings.some((statement) => statement.includes('مرجعية')));
-  assert.equal(inspectUrl('https://portal.example/services/sama').riskLevel, 'low');
-});
-
-test('flags an off-host authority claim and does not bless the reference domain', () => {
-  assert.notEqual(inspectUrl('https://haseen-account.portal.example/').riskLevel, 'low');
-  assert.notEqual(inspectUrl('https://dept.gov-sa.portal.example/').riskLevel, 'low');
-  assert.equal(inspectUrl('https://portal.example/sdaia.gov.sa').riskLevel, 'low');
-  const canonical = inspectUrl('https://service.sdaia.gov.sa/');
-  assert.equal(canonical.riskLevel, 'low');
-  assert.ok(canonical.notes.some((statement) => statement.includes('تحقق')));
-  assert.equal(inspectUrl('https://known-service.example/?next=/normal').riskLevel, 'low');
-});
-
-test('detects bounded encoded redirects but keeps common OAuth parameters contextual', () => {
-  const destination = encodeURIComponent(encodeURIComponent('https://landing.example/step'));
-  const obscured = inspectUrl(`https://portal.example/verify?redirect=${destination}`);
-  assert.equal(obscured.riskLevel, 'medium');
-  assert.match(obscured.findings.join(' '), /فك ترميز إضافي/);
-  const oauth = inspectUrl('https://portal.example/auth?redirect_uri=https%3A%2F%2Fclient.example%2Fcallback&client_id=test');
-  assert.equal(oauth.riskLevel, 'low');
-  assert.ok(oauth.findings.some((statement) => statement.includes('أصل آخر')));
-});
-
-test('abstains on ambiguous syntax and distinguishes actionable concealment from empty input', () => {
-  for (const [value, warning] of [
-    ['https://portal [.] example', true],
-    ['https://portal.example/\u202e', true],
-    ['empty', false],
-    ['', false]
-  ]) {
-    const result = inspectUrl(value);
-    assert.equal(result.riskLevel, 'unassessable');
-    assert.equal(result.riskScore, null);
-    assert.equal(result.suspiciousFormat, warning);
-    assert.equal(result.shareableUrl, '');
+  for (const filename of ['assets/vendor/tldts-7.6.5.umd.min.js', 'domain-boundaries.js', 'link-scanner.js']) {
+    vm.runInContext(fs.readFileSync(require.resolve('../' + filename), 'utf8'), browser, {filename});
   }
+  const result = vm.runInContext(
+    "LinkScanner.inspectUrl('https://tenant.github.io/track?return=https://other.example/confirm/identity')", browser
+  );
+  assert.equal(result.riskLevel, 'medium');
+  assert.equal(result.registrableDomain, 'tenant.github.io');
+  assert.deepEqual(outside, []);
 });

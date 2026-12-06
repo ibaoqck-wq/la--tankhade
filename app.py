@@ -15,6 +15,11 @@ from whatsapp_bot import create_whatsapp_blueprint, reject_nonfinite, unique_obj
 BASE_DIR = Path(__file__).resolve().parent
 PUBLIC_ASSETS = frozenset({
     "app.js",
+    "assets/vendor/tldts-7.6.5.umd.min.js",
+    "assets/vendor/tldts-LICENSE.txt",
+    "assets/vendor/tldts-NOTICE.txt",
+    "assets/vendor/public-suffix-list-LICENSE.txt",
+    "domain-boundaries.js",
     "link-scanner.js",
     "platform.css",
     "experience.css",

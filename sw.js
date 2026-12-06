@@ -5,7 +5,7 @@ const workerScript = new URL('sw.js', scope);
 const trainingAssets = new URL('assets/training/', scope);
 const cachePrefix = `la-tankhade-shell:${scope.href}:`;
 // Increment the version when releasing any of the cached shell files.
-const shellVersion = 4;
+const shellVersion = 5;
 const cacheName = `${cachePrefix}${shellVersion}`;
 const shellFiles = [
   'index.html',
@@ -14,6 +14,8 @@ const shellFiles = [
   'experience.css',
   'experience.js',
   'app.js',
+  'assets/vendor/tldts-7.6.5.umd.min.js',
+  'domain-boundaries.js',
   'link-scanner.js',
   'fraud-analyzer.js',
   'analysis-worker.js',

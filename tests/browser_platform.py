@@ -139,11 +139,17 @@ def check_first_visit(page):
     expect(page.locator("#urlInput")).to_be_focused()
     page.locator("#urlInput").fill("https://example.org/info")
     page.locator("#checkLinkBtn").click()
-    expect(page.locator("#linkResult")).to_contain_text("قد يفوّت الفحص")
-    expect(page.locator("#linkResult .badge-risk")).to_have_class("badge-risk risk-low")
-    expect(page.locator("#linkResult").get_by_role("button", name="اسمع النتيجة")).to_be_visible()
-    expect(page.locator("#linkResult").get_by_role("link", name="خطوات التحقق")).to_have_attribute("href", "#what-to-do")
-    details = page.locator("#linkResult .risk-disclosure")
+    link_result = page.locator("#linkResult")
+    expect(link_result).to_contain_text("قد يفوّت الفحص")
+    expect(link_result).to_contain_text("التحليل المحلي")
+    expect(link_result).to_contain_text("لم تُفحص السمعة الخارجية")
+    expect(link_result.locator(".badge-risk")).to_have_class("badge-risk")
+    expect(link_result).to_contain_text("لا تتوفر أدلة كافية للحكم")
+    expect(link_result.locator("progress")).to_have_count(0)
+    expect(link_result).not_to_contain_text("درجة الاشتباه")
+    expect(link_result.get_by_role("button", name="اسمع النتيجة")).to_be_visible()
+    expect(link_result.get_by_role("link", name="خطوات التحقق")).to_have_attribute("href", "#what-to-do")
+    details = link_result.locator(".risk-disclosure")
     assert details.get_attribute("open") is None
     details.locator("summary").click()
     expect(details.get_by_text("example.org")).to_be_visible()
@@ -152,11 +158,17 @@ def check_first_visit(page):
     expect(page.locator("#linkResult")).not_to_contain_text("example.org")
     expect(page.locator("#clearLinkBtn")).to_be_disabled()
 
-    for url, band in [("https://192.0.2.8/", "risk-med"), ("https://fixture@portal.example/", "risk-high")]:
+    for url, badge_class in (
+        ("https://nca.gov.sa/services", "badge-risk risk-low"),
+        ("https://192.0.2.8/", "badge-risk"),
+        ("https://fixture@portal.example/", "badge-risk risk-high"),
+    ):
         page.locator("#urlInput").fill(url)
         page.locator("#checkLinkBtn").click()
-        expect(page.locator("#linkResult .badge-risk")).to_have_class(f"badge-risk {band}")
-        expect(page.locator("#linkResult")).not_to_contain_text("fixture")
+        expect(link_result.locator(".badge-risk")).to_have_class(badge_class)
+        expect(link_result.locator("progress")).to_have_count(0)
+        expect(link_result).not_to_contain_text("درجة الاشتباه")
+        expect(link_result).not_to_contain_text("fixture")
 
     page.locator("#urlInput").fill("hxxps://example.org/")
     page.locator("#checkLinkBtn").click()
@@ -222,7 +234,7 @@ def check_page(browser, site, profile, use_flask, axe_path):
 
         page.locator("#simpleScanInput").fill("https://entry.example/path?sample=value")
         page.locator("#simpleScanBtn").click()
-        expect(page.locator("#simpleScanResult")).to_contain_text("الاشتباه")
+        expect(page.locator("#simpleScanResult")).to_contain_text("لا تتوفر أدلة كافية للحكم")
         expect(page.locator("#linkResult")).not_to_contain_text("sample=value")
         chat = page.locator("#linkResult a[href*='wa.me']").get_attribute("href")
         assert "entry.example" in chat and "sample" not in chat
