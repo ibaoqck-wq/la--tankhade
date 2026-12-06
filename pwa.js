@@ -3,7 +3,14 @@
   const sharePath = new URL('share-target', base).pathname;
   const installButton = document.getElementById('pwaInstallBtn');
   const installNote = document.getElementById('pwaInstallStatus');
+  const updateButton = document.getElementById('pwaUpdateBtn');
+  const updateNote = document.getElementById('pwaUpdateStatus');
+  const offlineNote = document.getElementById('pwaOfflineStatus');
+  const workers = navigator.serviceWorker;
   let installPrompt;
+  let registration;
+  let waitingForReload = false;
+  let lastUpdateCheck = 0;
 
   window.addEventListener('beforeinstallprompt', (event) => {
     if (!installButton) return;
@@ -30,24 +37,21 @@
     }
   });
 
-  function takeSharedLink(worker) {
-    if (!worker) return Promise.resolve('');
+  function workerRequest(worker, data) {
+    if (!worker) return Promise.resolve(null);
     return new Promise((resolve) => {
       const channel = new MessageChannel();
-      const finish = (link) => {
+      const finish = (reply) => {
         clearTimeout(timeout);
         channel.port1.close();
-        resolve(link);
+        resolve(reply);
       };
-      const timeout = setTimeout(() => finish(''), 2000);
-      channel.port1.onmessage = (message) => {
-        const link = message.data?.link;
-        finish(typeof link === 'string' ? link : '');
-      };
+      const timeout = setTimeout(() => finish(null), 3500);
+      channel.port1.onmessage = (message) => finish(message.data);
       try {
-        worker.postMessage({type: 'take-shared-link'}, [channel.port2]);
+        worker.postMessage(data, [channel.port2]);
       } catch (_) {
-        finish('');
+        finish(null);
       }
     });
   }
@@ -56,30 +60,108 @@
     const status = document.getElementById('pwaShareStatus');
     const input = document.getElementById('urlInput');
     const button = document.getElementById('checkLinkBtn');
-    // Leave the POST endpoint immediately so reloads use the ordinary app URL.
+    // Reloads should use the ordinary app URL, never the consumed share POST.
     window.history.replaceState(null, '', base.href);
-    const link = await takeSharedLink(navigator.serviceWorker?.controller);
+    const reply = await workerRequest(workers?.controller, {type: 'take-shared-link'});
+    const link = typeof reply?.link === 'string' ? reply.link : '';
     if (link && input && button) {
       input.value = link;
       input.dispatchEvent(new Event('input', {bubbles: true}));
       button.click();
       input.focus();
-      if (status) status.textContent = 'وصل رابط من قائمة المشاركة. يمكنك مراجعة نتيجة فحصه هنا.';
+      if (status) status.textContent = 'وصل رابط من قائمة المشاركة. راجع نتيجة فحصه.';
     } else {
       document.getElementById('simpleScanInput')?.focus();
-      if (status) status.textContent = 'تعذّر استلام رابط ويب واحد. انسخ الرابط والصقه في الفاحص.';
+      if (status) status.textContent = 'تعذّر استلام رابط ويب واحد. انسخه والصقه في الفاحص.';
     }
-    if (status) status.hidden = false;
+  }
+
+  function showWaitingUpdate() {
+    if (!updateButton || !updateNote || !registration?.waiting || !workers.controller) return;
+    updateNote.textContent = 'تحديث جاهز. يفتح التطبيق الصفحة من جديد عند اختياره.';
+    updateButton.hidden = false;
+  }
+
+  function checkForUpdate() {
+    if (!registration || !navigator.onLine || Date.now() - lastUpdateCheck < 60_000) return;
+    lastUpdateCheck = Date.now();
+    registration.update().then(showWaitingUpdate).catch(() => {});
+  }
+
+  function updateOfflineStatus() {
+    if (!offlineNote) return;
+    offlineNote.textContent = navigator.onLine ? '' : 'الاتصال منقطع. يمكنك متابعة الفحص والتدريب داخل التطبيق.';
+  }
+
+  updateButton?.addEventListener('click', async () => {
+    const waiting = registration?.waiting;
+    if (!waiting || waitingForReload) return;
+    waitingForReload = true;
+    updateButton.disabled = true;
+    updateNote.textContent = 'يجري تحديث التطبيق…';
+    const reply = await workerRequest(waiting, {type: 'activate-shell-update'});
+    if (reply?.update === 'accepted') {
+      setTimeout(() => {
+        waitingForReload = false;
+        updateButton.disabled = false;
+        updateNote.textContent = 'إذا لم تُفتح الصفحة من جديد، أعد تحميلها لتطبيق التحديث.';
+      }, 6000);
+    } else {
+      waitingForReload = false;
+      updateButton.disabled = false;
+      updateNote.textContent = reply?.update === 'other-tabs'
+        ? 'أغلق صفحات «لا تنخدع» الأخرى ثم اختر التحديث مجدداً.'
+        : 'تعذّر تطبيق التحديث. حاول مرة أخرى.';
+    }
+  });
+
+  workers?.addEventListener('controllerchange', () => {
+    if (waitingForReload) window.location.reload();
+  });
+  window.addEventListener('online', () => {
+    updateOfflineStatus();
+    lastUpdateCheck = 0;
+    checkForUpdate();
+  });
+  window.addEventListener('offline', updateOfflineStatus);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkForUpdate();
+  });
+
+  async function registerWorker() {
+    if (!workers) return;
+    try {
+      registration = await workers.register(new URL('sw.js', base), {
+        scope: base.href,
+        updateViaCache: 'none'
+      });
+    } catch (_) {
+      registration = await workers.getRegistration(base.href).catch(() => null);
+    }
+    if (!registration) {
+      if (installNote) installNote.textContent = 'الفحص متاح هنا. قد يتعذّر تثبيت التطبيق أو فتحه دون اتصال.';
+      return;
+    }
+    registration.addEventListener('updatefound', () => {
+      registration.installing?.addEventListener('statechange', showWaitingUpdate);
+    });
+    registration.installing?.addEventListener('statechange', showWaitingUpdate);
+    showWaitingUpdate();
   }
 
   document.addEventListener('DOMContentLoaded', () => {
     if (window.location.pathname === sharePath) applyShare();
-    if (!('serviceWorker' in navigator)) return;
-    navigator.serviceWorker.register(new URL('sw.js', base), {
-      scope: base.href,
-      updateViaCache: 'none'
-    }).catch(() => {
-      if (installNote) installNote.textContent = 'الفحص متاح في هذه الصفحة. قد يتعذّر تثبيت التطبيق أو فتحه دون اتصال.';
-    });
+    updateOfflineStatus();
   });
+
+  function registerAfterLoad() {
+    if ('requestIdleCallback' in window) {
+      window.requestIdleCallback(registerWorker, {timeout: 1400});
+    } else {
+      setTimeout(registerWorker, 0);
+    }
+  }
+
+  if (document.readyState === 'complete') registerAfterLoad();
+  else window.addEventListener('load', registerAfterLoad, {once: true});
 })();

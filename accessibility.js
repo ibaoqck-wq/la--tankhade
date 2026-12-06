@@ -18,21 +18,58 @@
   const stopButton = get('stopResultVoiceBtn');
   const speed = get('resultVoiceSpeed');
   const readTarget = get('readResultTarget');
+  const seniorTools = get('accessibility-tools');
+  let seniorTitle = get('accessibilityTitle');
+  const textSize = get('seniorTextSize');
+  const help = get('seniorHelp');
   const contrastKey = 'la_tankhade_high_contrast_v1';
   const resultVoiceStatus = get('resultVoiceStatus');
   const speech = window.speechSynthesis;
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const listenLabel = voiceButton.textContent;
+  const listenLabel = [...voiceButton.childNodes].map((node) => node.cloneNode(true));
   let listening;
   let listenTimer;
+  let currentUtterance;
+  let simpleNeedsScan = false;
+
+  function showSeniorExperience(focusHeading) {
+    const active = window.location.hash === '#accessibility-tools';
+    const wasActive = document.documentElement.classList.contains('senior-experience');
+    document.documentElement.classList.toggle('senior-experience', active);
+    const headingTag = active ? 'h1' : 'h2';
+    if (seniorTitle.localName !== headingTag) {
+      const heading = document.createElement(headingTag);
+      heading.id = seniorTitle.id;
+      heading.className = seniorTitle.className;
+      heading.tabIndex = -1;
+      heading.textContent = seniorTitle.textContent;
+      seniorTitle.replaceWith(heading);
+      seniorTitle = heading;
+    }
+    if (active && focusHeading) seniorTitle.focus();
+    if (wasActive && !active) {
+      cancelListening('توقف الاستماع عند مغادرة الواجهة.');
+      currentUtterance = undefined;
+      speech?.cancel();
+    }
+  }
+
+  showSeniorExperience(Boolean(window.location.hash));
+  window.addEventListener('hashchange', () => showSeniorExperience(true));
+
+  textSize?.addEventListener('change', () => {
+    seniorTools.querySelector('.accessibility-tools').dataset.seniorTextSize = textSize.value;
+  });
 
   function resultText(includeDetails = false) {
     const result = includeDetails && readTarget.value === 'message' ? get('msgResult') : mainResult;
-    if (!result.hasAttribute('data-checked')) return '';
+    const inSeniorView = document.documentElement.classList.contains('senior-experience');
+    if (!result.hasAttribute('data-checked') || (includeDetails && result === mainResult && inSeniorView && simpleNeedsScan)) return '';
     const text = [];
-    for (const selector of ['.badge-risk', '.risk-summary']) {
+    for (const selector of ['.badge-risk', '.risk-summary', '.risk-advice']) {
       const item = result.querySelector(selector);
-      if (item?.textContent.trim()) text.push(item.textContent.trim());
+      const spoken = item?.dataset.spokenLabel || item?.textContent.trim();
+      if (spoken) text.push(spoken);
     }
     if (!text.length) {
       const details = [...result.querySelectorAll('.reasons-list li')];
@@ -59,6 +96,7 @@
     mainInput.value = text;
     mainInput.dispatchEvent(new Event('input', {bubbles: true}));
     scanButton.click();
+    simpleNeedsScan = false;
     simpleResult.textContent = resultText() || resultPlaceholder;
   }
 
@@ -98,6 +136,7 @@
     if (event.key === 'Enter' && !event.isComposing) scan(simpleInput.value);
   });
   simpleInput.addEventListener('input', () => {
+    simpleNeedsScan = true;
     simpleResult.textContent = resultPlaceholder;
     pasteStatus.textContent = '';
   });
@@ -126,7 +165,7 @@
   function speakResult() {
     const text = resultText(true);
     if (!text) {
-      resultVoiceStatus.textContent = 'حلّل الرابط أو الرسالة المختارة أولاً.';
+      resultVoiceStatus.textContent = 'افحص الرابط أو حلّل الرسالة أولاً.';
       return;
     }
     const voice = speech?.getVoices().find((item) => item.localService && /^ar(?:-|_|$)/i.test(item.lang));
@@ -139,27 +178,41 @@
     utterance.voice = voice;
     utterance.lang = voice.lang;
     utterance.rate = Number(speed.value);
+    utterance.onend = () => {
+      if (currentUtterance === utterance) {
+        currentUtterance = undefined;
+        resultVoiceStatus.textContent = 'انتهت القراءة.';
+      }
+    };
     utterance.onerror = ({error}) => {
-      if (error !== 'canceled' && error !== 'interrupted') {
+      if (currentUtterance === utterance && error !== 'canceled' && error !== 'interrupted') {
+        currentUtterance = undefined;
         resultVoiceStatus.textContent = 'تعذّرت قراءة النتيجة على هذا الجهاز.';
       }
     };
+    currentUtterance = utterance;
     speech.speak(utterance);
     resultVoiceStatus.textContent = 'يُقرأ ملخص النتيجة بصوت محلي.';
   }
 
   function stopSpeaking() {
+    currentUtterance = undefined;
     speech?.cancel();
     resultVoiceStatus.textContent = 'توقفت القراءة.';
   }
+
+  stopButton.disabled = !speech && !Recognition;
+  stopButton.addEventListener('click', () => {
+    cancelListening('توقف الاستماع.');
+    stopSpeaking();
+  });
 
   if (speech) {
     speech.getVoices();
     readButton.addEventListener('click', speakResult);
     repeatButton.addEventListener('click', speakResult);
-    stopButton.addEventListener('click', stopSpeaking);
   } else {
-    [readButton, repeatButton, stopButton, speed].forEach((control) => { control.disabled = true; });
+    [readButton, repeatButton, speed].forEach((control) => { control.disabled = true; });
     resultVoiceStatus.textContent = 'قراءة النتيجة غير متاحة في هذا المتصفح.';
   }
 
@@ -167,7 +220,7 @@
     if (listening !== session) return false;
     listening = undefined;
     clearTimeout(listenTimer);
-    voiceButton.textContent = listenLabel;
+    voiceButton.replaceChildren(...listenLabel.map((node) => node.cloneNode(true)));
     voiceStatus.textContent = message;
     return true;
   }
@@ -188,14 +241,20 @@
         scan(simpleInput.value.trim() ? simpleInput.value : mainInput.value);
         return 'نُفّذ أمر فحص الرابط.';
       case 'اقرا النتيجة':
+      case 'اسمع النتيجة':
       case 'اعد القراءة':
         speakResult();
         return 'نُفّذ أمر قراءة النتيجة.';
       case 'ساعدني':
       case 'مساعدة':
-        window.location.hash = 'what-to-do';
-        get('response-title')?.focus({preventScroll: true});
-        return 'فتحت خطوات المساعدة والإبلاغ.';
+        if (help) {
+          help.open = true;
+          help.querySelector('summary').focus();
+        } else {
+          window.location.hash = 'what-to-do';
+        }
+        return 'ظهرت خطوات المساعدة.';
+      case 'اوقف الصوت':
       case 'اوقف القراءة':
       case 'وقف القراءة':
         stopSpeaking();
@@ -245,9 +304,13 @@
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) cancelListening('توقف الاستماع عند مغادرة الصفحة.');
     });
-    window.addEventListener('pagehide', () => cancelListening('توقف الاستماع.'));
   } else {
     voiceButton.disabled = true;
-    voiceStatus.textContent = 'الأوامر الصوتية غير متاحة في هذا المتصفح. يمكنك استخدام الأزرار.';
+    voiceStatus.textContent = 'الأوامر الصوتية غير متاحة. يمكنك استخدام الأزرار.';
   }
+
+  window.addEventListener('pagehide', () => {
+    cancelListening('توقف الاستماع.');
+    speech?.cancel();
+  });
 })();

@@ -41,8 +41,9 @@ class ImpactStudyTests(unittest.TestCase):
     def synthetic_code(participant):
         return f"{participant:032x}"
 
-    def code_hash(self, participant):
-        return hashlib.sha256(self.synthetic_code(participant).encode()).hexdigest()
+    def code_hash(self, participant, purpose="stages"):
+        material = f"la-tankhade-impact:{purpose}:v1:{self.synthetic_code(participant)}"
+        return hashlib.sha256(material.encode()).hexdigest()
 
     def stage(self, participant, phase, *, day=BASE_DAY, headers=None, **overrides):
         payload = {
@@ -56,20 +57,27 @@ class ImpactStudyTests(unittest.TestCase):
         with patch("impact.current_day", return_value=day):
             return self.client.post("/api/impact/stage", json=payload, headers=headers)
 
-    def survey(self, participant, *, headers=None, **overrides):
-        return self.client.post("/api/impact/needs", json={
-            "codeHash": self.code_hash(participant),
-            "topic": "banking",
-            "barrier": "verify",
-            "format": "examples",
-            "exposure": "none",
-            "consent": True,
-            **overrides,
-        }, headers=headers)
+    def survey(self, participant, *, day=BASE_DAY, headers=None, **overrides):
+        with patch("impact.current_day", return_value=day):
+            return self.client.post("/api/impact/needs", json={
+                "codeHash": self.code_hash(participant, "needs"),
+                "topic": "banking",
+                "barrier": "verify",
+                "format": "examples",
+                "exposure": "none",
+                "consent": True,
+                **overrides,
+            }, headers=headers)
+
+    def release(self, day=BASE_DAY, *, now=None, confirmation="y\n"):
+        through = (date(1970, 1, 1) + timedelta(days=day)).isoformat()
+        with patch("impact.current_day", return_value=day + 1 if now is None else now):
+            return self.app.test_cli_runner().invoke(args=["impact", "release-report", "--through", through], input=confirmation)
 
     def public_metrics(self, day=BASE_DAY):
-        with patch("impact.current_day", return_value=day):
-            response = self.client.get("/api/impact/metrics")
+        result = self.release(day)
+        self.assertEqual(result.exit_code, 0, result.output)
+        response = self.client.get("/api/impact/metrics")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.headers["Cache-Control"], "private, no-store")
         return response.get_json()
@@ -163,9 +171,9 @@ class ImpactStudyTests(unittest.TestCase):
     def test_storage_keeps_only_domain_separated_keyed_identifiers(self):
         self.assertEqual(self.stage(1, "pre").status_code, 201)
         self.assertEqual(self.survey(1).status_code, 201)
-        digest = self.code_hash(1)
         expected = []
         for purpose in ("stages", "needs"):
+            digest = self.code_hash(1, purpose)
             message = f"la-tankhade-impact:{purpose}:v1:{digest}".encode()
             expected.append(hmac.new(TEST_SECRET.encode(), message, hashlib.sha256).hexdigest())
         with closing(sqlite3.connect(self.database)) as db:
@@ -176,7 +184,7 @@ class ImpactStudyTests(unittest.TestCase):
         self.assertNotEqual(stored_participant, stored_respondent)
         self.assertEqual(columns, ["participant", "phase", "day", "score", "two_factor"])
         stored_bytes = self.database.read_bytes()
-        for secret in (self.synthetic_code(1), digest, TEST_SECRET):
+        for secret in (self.synthetic_code(1), self.code_hash(1), self.code_hash(1, "needs"), TEST_SECRET):
             self.assertNotIn(secret.encode(), stored_bytes)
         self.assertEqual(self.client.get("/instance/impact.db").status_code, 404)
 
@@ -212,6 +220,58 @@ class ImpactStudyTests(unittest.TestCase):
         self.assertEqual(results["postPair"], {"n": 12, "pre": 1.0, "post": 3.0})
         self.assertEqual(results["followupPair"], {"n": 5, "pre": 1.0, "post": 3.0, "followup": 2.0})
         self.assertEqual(results["twoFactor"], {"post": {"n": 10, "activated": 5}, "followup": None})
+
+    def test_public_snapshot_requires_closed_date_and_does_not_change_with_writes(self):
+        for participant in range(1, 6):
+            self.assertEqual(self.stage(participant, "pre").status_code, 201)
+            self.assertEqual(self.stage(participant, "post").status_code, 201)
+        empty = self.client.get("/api/impact/metrics").get_json()
+        self.assertIsNone(empty["asOf"])
+        self.assertIsNone(empty["postPair"])
+        self.assertNotEqual(self.release(now=BASE_DAY).exit_code, 0)
+        self.assertNotEqual(self.release(confirmation="n\n").exit_code, 0)
+
+        released = self.public_metrics()
+        self.assertEqual(released["postPair"]["n"], 5)
+        self.assertEqual(self.stage(6, "pre", day=BASE_DAY + 1).status_code, 201)
+        self.assertEqual(self.stage(6, "post", day=BASE_DAY + 1).status_code, 201)
+        self.assertEqual(self.client.get("/api/impact/metrics").get_json(), released)
+        blocked = self.release(BASE_DAY + 1)
+        self.assertNotEqual(blocked.exit_code, 0)
+        self.assertIn("fewer than the minimum", blocked.output)
+        self.assertEqual(self.client.get("/api/impact/metrics").get_json(), released)
+
+    def test_complementary_pair_and_future_rows_are_not_released(self):
+        for participant in range(1, 8):
+            self.assertEqual(self.stage(participant, "pre").status_code, 201)
+            self.assertEqual(self.stage(participant, "post", day=BASE_DAY + (24 if participant == 7 else 0)).status_code, 201)
+            if participant <= 5:
+                self.assertEqual(self.stage(participant, "followup", day=BASE_DAY + 21).status_code, 201)
+        results = self.public_metrics(day=BASE_DAY + 21)
+        self.assertIsNone(results["postPair"])
+        self.assertEqual(results["phases"], {"pre": 7, "post": 6, "followup": 5})
+        self.assertEqual(results["followupPair"]["n"], 5)
+
+    def test_authorized_withdrawal_removes_only_private_source_records(self):
+        for participant in (1, 2):
+            self.assertEqual(self.stage(participant, "pre").status_code, 201)
+            self.assertEqual(self.survey(participant).status_code, 201)
+        released = self.public_metrics()
+        code = self.synthetic_code(1)
+        runner = self.app.test_cli_runner()
+        canceled = runner.invoke(args=["impact", "withdraw-participation"], input=f"{code}\nn\n")
+        self.assertNotEqual(canceled.exit_code, 0)
+        with closing(sqlite3.connect(self.database)) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM impact_stages").fetchone()[0], 2)
+        result = runner.invoke(args=["impact", "withdraw-participation"], input=f"{code}\ny\n")
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertNotIn(code, result.output)
+        with closing(sqlite3.connect(self.database)) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM impact_stages").fetchone()[0], 1)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM impact_needs").fetchone()[0], 1)
+        self.assertEqual(self.client.get("/api/impact/metrics").get_json(), released)
+        self.assertEqual(self.stage(2, "post").status_code, 201)
+        self.assertEqual(self.stage(1, "post").status_code, 409)
 
     def test_needs_aggregation_hides_dimensions_with_rare_responses(self):
         for participant in range(1, 11):

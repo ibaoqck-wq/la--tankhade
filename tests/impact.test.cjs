@@ -1,6 +1,8 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { normalizeCode, codeDigest, addStage, addNeeds, collectMetrics } = require('../impact.js');
+const {
+  normalizeCode, codeDigest, addStage, addNeeds, collectMetrics, parseStoredStudy, checkedReceipt, validPublicMetrics
+} = require('../impact.js');
 
 const DAY = 20500;
 const correct = ['b', 'c', 'a'];
@@ -55,4 +57,47 @@ test('local aggregates pair phases and suppress small or revealing groups', () =
   assert.equal(result.needs.format, null);
   assert.equal(result.needs.exposure, null);
   assert.equal(addNeeds(state, digest(100), { ...needs, format: 'guide' }).error, 'already_recorded');
+});
+
+
+test('malformed storage containers and coerced values are rejected', () => {
+  assert.deepEqual(parseStoredStudy(null), sample());
+  const invalid = [
+    { stages: [], needs: [] },
+    { stages: {}, needs: { [digest(1)]: { ...needs, topic: ['impersonation'] } } },
+    { stages: { [digest(1)]: { pre: { day: DAY, score: 0, twoFactor: null, extra: 'example' } } }, needs: {} },
+  ];
+  for (const store of invalid) assert.throws(() => parseStoredStudy(JSON.stringify(store)), /storage/);
+});
+
+test('only verified write receipts and valid calendar windows confirm a save', () => {
+  assert.deepEqual(checkedReceipt(201, { status: 'recorded' }, null), {});
+  assert.deepEqual(checkedReceipt(429, { error: 'rate' }, null), { error: 'rate' });
+  for (const [status, payload, phase] of [
+    [503, { status: 'recorded' }, null],
+    [201, {}, null],
+    [201, { status: 'recorded', score: 4, followup: null }, 'pre'],
+    [201, { status: 'recorded', score: 2, followup: null }, 'post'],
+    [201, { status: 'recorded', score: 2, followup: { start: '2028-02-30', end: '2028-03-08' } }, 'post'],
+  ]) assert.throws(() => checkedReceipt(status, payload, phase), /connection/);
+  const leapPeriod = { start: '2028-02-27', end: '2028-03-05' };
+  assert.deepEqual(checkedReceipt(201, { status: 'recorded', score: 2, followup: leapPeriod }, 'post').followup, leapPeriod);
+});
+
+test('metrics validation rejects small complements and malformed public export values', () => {
+  const state = sample();
+  for (let index = 0; index < 6; index += 1) {
+    const code = digest(index);
+    addStage(state, code, 'pre', mixed, null, DAY);
+    addStage(state, code, 'post', correct, 'activated', DAY);
+    if (index < 5) addStage(state, code, 'followup', mixed, 'activated', DAY + 21);
+  }
+  const summary = collectMetrics(state, DAY + 28);
+  assert.equal(summary.postPair, null);
+  assert.equal(summary.followupPair.n, 5);
+  assert.equal(validPublicMetrics(summary), true);
+  assert.equal(validPublicMetrics({ ...summary, asOf: '=example' }), false);
+  assert.equal(validPublicMetrics({ ...summary, asOf: null }), false);
+  assert.equal(validPublicMetrics({ ...summary, postPair: { n: 6, pre: 1, post: 3 } }), false);
+  assert.equal(validPublicMetrics({ ...summary, twoFactor: { post: { n: 6, activated: 5 }, followup: null } }), false);
 });

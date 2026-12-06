@@ -91,6 +91,8 @@ class WhatsAppWebhookTests(unittest.TestCase):
         valid = self.client.get(WEBHOOK_PATH, query_string=args)
         self.assertEqual((valid.status_code, valid.data, valid.mimetype), (200, b"12345", "text/plain"))
         self.assertEqual(valid.headers["Cache-Control"], "no-store")
+        repeated = self.client.get(WEBHOOK_PATH, query_string=[*args.items(), ("hub.verify_token", SETTINGS.verify_token)])
+        self.assertEqual(repeated.status_code, 403)
         for field, value in (
             ("hub.mode", "unsubscribe"), ("hub.verify_token", "not-same-token"), ("hub.challenge", "hello"),
         ):
@@ -184,12 +186,28 @@ class WhatsAppWebhookTests(unittest.TestCase):
 
     def test_forward_permission_expires_without_storing_the_sender_in_clear(self):
         limiter = ReplyLimits()
+        requested_at = int(time.time())
         with patch("whatsapp_bot.time.monotonic", return_value=1):
-            limiter.allow_forward(SENDER)
+            limiter.allow_forward(SENDER, requested_at)
         self.assertTrue(all(isinstance(key, bytes) for key in limiter.forward_permission))
         with patch("whatsapp_bot.time.monotonic", return_value=1 + ReplyLimits.FORWARD_SECONDS):
-            self.assertFalse(limiter.accept(SENDER, "wamid.fixture", forwarded=True))
+            self.assertFalse(limiter.accept(SENDER, "wamid.fixture", requested_at, forwarded=True))
             self.assertEqual(len(limiter.forward_permission), 0)
+
+    def test_forward_requires_opt_in_before_provider_message_timestamp(self):
+        now = int(time.time())
+        expired = self.event("افحص رسالة", id="wamid.expired", timestamp=str(now - ReplyLimits.FORWARD_SECONDS - 1))
+        self.assertEqual(self.post(expired).status_code, 200)
+        self.assertEqual(self.submitted, [])
+        prompt = self.event("افحص رسالة", id="wamid.prompt", timestamp=str(now))
+        self.assertEqual(self.post(prompt).status_code, 200)
+        self.assertEqual(len(self.submitted), 1)
+        older = self.event("رسالة تدريبية", id="wamid.delayed", timestamp=str(now - 1), context={"forwarded": True})
+        self.assertEqual(self.post(older).status_code, 200)
+        self.assertEqual(len(self.submitted), 1)
+        recent = self.event("رسالة تدريبية", id="wamid.current", timestamp=str(now), context={"forwarded": True})
+        self.assertEqual(self.post(recent).status_code, 200)
+        self.assertEqual(len(self.submitted), 2)
 
     def test_message_safety_warning_and_neutral_text_do_not_flag_by_keyword_alone(self):
         self.assertEqual(inspect_message("تنبيه: لا تشارك رمز التحقق مع أحد.")[0], "low")

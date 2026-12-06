@@ -7,16 +7,20 @@ import time
 from pathlib import Path
 
 from flask import Blueprint, Flask, abort, current_app, g, jsonify, redirect, request, send_from_directory
+from flask.json.provider import DefaultJSONProvider
 
 from impact import register_impact
-from whatsapp_bot import create_whatsapp_blueprint
+from whatsapp_bot import create_whatsapp_blueprint, reject_nonfinite, unique_object
 
 BASE_DIR = Path(__file__).resolve().parent
 PUBLIC_ASSETS = frozenset({
     "app.js",
     "link-scanner.js",
     "platform.css",
+    "experience.css",
+    "experience.js",
     "fraud-analyzer.js",
+    "analysis-worker.js",
     "accessibility.css",
     "accessibility.js",
     "pwa.js",
@@ -28,6 +32,9 @@ PUBLIC_ASSETS = frozenset({
     "training.css",
     "training.js",
     "assets/training/call.mp3",
+    "assets/training/call-applied.mp3",
+    "assets/training/call-expert.mp3",
+    "assets/training/call-expert-followup.mp3",
     "community.css",
     "community.js",
     "assets/community/qr-stop.png",
@@ -61,7 +68,6 @@ CONTENT_SECURITY_POLICY = (
 ASSESSMENT_FIELDS = frozenset({
     "pre_score", "post_score", "retention_score", "challenge_score", "senior_mode",
 })
-INSERT_COLUMNS = "pre_score, post_score, retention_score, challenge_score, senior_mode"
 SAMPLE_ASSESSMENTS = (
     (60, 75, 74, 80, 0),
     (55, 75, 72, 80, 0),
@@ -70,6 +76,13 @@ SAMPLE_ASSESSMENTS = (
     (60, 75, 73, 60, 1),
 )
 site = Blueprint("site", __name__)
+
+
+class APIJSONProvider(DefaultJSONProvider):
+    def loads(self, data, **kwargs):
+        kwargs.setdefault("object_pairs_hook", unique_object)
+        kwargs.setdefault("parse_constant", reject_nonfinite)
+        return super().loads(data, **kwargs)
 
 
 class AssessmentRateLimiter:
@@ -102,6 +115,7 @@ class AssessmentRateLimiter:
 
 def create_app(config=None):
     app = Flask(__name__, static_folder=None)
+    app.json = APIJSONProvider(app)
     legacy_database = BASE_DIR / "assessment.db"
     default_database = Path(app.instance_path) / "assessment.db"
     if legacy_database.is_file():
@@ -115,7 +129,7 @@ def create_app(config=None):
     )
     if config:
         app.config.update(config)
-    app.extensions["assessment_database"] = {"lock": threading.Lock(), "insert_sql": None}
+    app.extensions["assessment_database"] = {"lock": threading.Lock(), "initialized": False}
     app.extensions["assessment_rate_limiter"] = AssessmentRateLimiter(
         app.config["ASSESSMENT_REQUESTS_PER_ADDRESS"], app.config["ASSESSMENT_REQUESTS_TOTAL"],
     )
@@ -138,7 +152,7 @@ def get_db():
         database_path = Path(current_app.config["ASSESSMENT_DATABASE"])
         state = current_app.extensions["assessment_database"]
         with state["lock"]:
-            if state["insert_sql"] is None:
+            if not state["initialized"]:
                 database_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
                 try:
                     fd = os.open(database_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
@@ -148,44 +162,54 @@ def get_db():
                     os.close(fd)
             g.db = sqlite3.connect(database_path.resolve().as_uri() + "?mode=rw", uri=True)
             g.db.row_factory = sqlite3.Row
-            if state["insert_sql"] is None:
-                state["insert_sql"] = init_db(g.db)
+            if not state["initialized"]:
+                init_db(g.db)
+                state["initialized"] = True
     return g.db
 
 
 def init_db(db):
     with db:
-        # Serialize schema checks and initial sample insertion across workers.
         db.execute("BEGIN IMMEDIATE")
         db.execute(
             """
-            CREATE TABLE IF NOT EXISTS assessments (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                pre_score INTEGER NOT NULL CHECK(pre_score BETWEEN 0 AND 100),
-                post_score INTEGER NOT NULL CHECK(post_score BETWEEN 0 AND 100),
-                retention_score INTEGER NOT NULL DEFAULT 75 CHECK(retention_score BETWEEN 0 AND 100),
-                challenge_score INTEGER NOT NULL CHECK(challenge_score BETWEEN 0 AND 100),
-                senior_mode INTEGER NOT NULL CHECK(senior_mode IN (0, 1))
+            CREATE TABLE IF NOT EXISTS assessment_totals (
+                id INTEGER PRIMARY KEY CHECK(id = 1),
+                submissions INTEGER NOT NULL,
+                pre_total INTEGER NOT NULL,
+                post_total INTEGER NOT NULL,
+                retention_total INTEGER NOT NULL,
+                challenge_total INTEGER NOT NULL,
+                senior_total INTEGER NOT NULL
             )
             """
         )
-        columns = {row["name"]: row for row in db.execute("PRAGMA table_info(assessments)")}
-        if "retention_score" not in columns:
-            db.execute(
-                "ALTER TABLE assessments ADD COLUMN retention_score INTEGER NOT NULL DEFAULT 75 "
-                "CHECK(retention_score BETWEEN 0 AND 100)"
-            )
+        if db.execute("SELECT 1 FROM assessment_totals LIMIT 1").fetchone() is not None:
+            return
 
-        # Older databases may have a timestamp with a default. Preserve old records,
-        # but leave this nullable field empty for new anonymous assessments.
-        legacy_timestamp = columns.get("created_at")
-        if legacy_timestamp is not None and not legacy_timestamp["notnull"]:
-            insert_sql = f"INSERT INTO assessments ({INSERT_COLUMNS}, created_at) VALUES (?, ?, ?, ?, ?, NULL)"
-        else:
-            insert_sql = f"INSERT INTO assessments ({INSERT_COLUMNS}) VALUES (?, ?, ?, ?, ?)"
-        if db.execute("SELECT 1 FROM assessments LIMIT 1").fetchone() is None:
-            db.executemany(insert_sql, SAMPLE_ASSESSMENTS)
-    return insert_sql
+        totals = None
+        legacy_table = db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'assessments'"
+        ).fetchone()
+        if legacy_table is not None:
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(assessments)")}
+            if "retention_score" not in columns:
+                db.execute(
+                    "ALTER TABLE assessments ADD COLUMN retention_score INTEGER NOT NULL DEFAULT 75 "
+                    "CHECK(retention_score BETWEEN 0 AND 100)"
+                )
+            old = db.execute(
+                """
+                SELECT COUNT(*), SUM(pre_score), SUM(post_score), SUM(retention_score),
+                    SUM(challenge_score), SUM(senior_mode)
+                FROM assessments
+                """
+            ).fetchone()
+            if old[0]:
+                totals = tuple(old)
+        if totals is None:
+            totals = (len(SAMPLE_ASSESSMENTS), *(sum(column) for column in zip(*SAMPLE_ASSESSMENTS)))
+        db.execute("INSERT INTO assessment_totals VALUES (1, ?, ?, ?, ?, ?, ?)", totals)
 
 
 @site.after_app_request
@@ -227,6 +251,12 @@ def share_target():
 def public_asset(asset):
     if asset not in PUBLIC_ASSETS:
         abort(404)
+    path = BASE_DIR / asset
+    try:
+        if path.resolve() != path:
+            abort(404)
+    except (OSError, RuntimeError):
+        abort(404)
     if asset == "sw.js":
         return send_from_directory(BASE_DIR, asset, max_age=0)
     if asset == "manifest.webmanifest":
@@ -239,13 +269,13 @@ def get_metrics():
     row = get_db().execute(
         """
         SELECT
-            COUNT(*) AS total_participants,
-            COALESCE(ROUND(AVG(pre_score), 1), 0) AS avg_pre,
-            COALESCE(ROUND(AVG(post_score), 1), 0) AS avg_post,
-            COALESCE(ROUND(AVG(retention_score), 1), 0) AS avg_retention,
-            COALESCE(ROUND(AVG(challenge_score), 1), 0) AS avg_challenge,
-            COALESCE(SUM(senior_mode), 0) AS senior_sessions
-        FROM assessments
+            submissions AS total_participants,
+            ROUND(1.0 * pre_total / submissions, 1) AS avg_pre,
+            ROUND(1.0 * post_total / submissions, 1) AS avg_post,
+            ROUND(1.0 * retention_total / submissions, 1) AS avg_retention,
+            ROUND(1.0 * challenge_total / submissions, 1) AS avg_challenge,
+            senior_total AS senior_sessions
+        FROM assessment_totals WHERE id = 1
         """
     ).fetchone()
 
@@ -310,7 +340,15 @@ def save_assessment():
 
     db = get_db()
     with db:
-        db.execute(current_app.extensions["assessment_database"]["insert_sql"], (*scores, int(senior_mode)))
+        db.execute(
+            """
+            UPDATE assessment_totals SET submissions = submissions + 1, pre_total = pre_total + ?,
+                post_total = post_total + ?, retention_total = retention_total + ?,
+                challenge_total = challenge_total + ?, senior_total = senior_total + ?
+            WHERE id = 1
+            """,
+            (*scores, int(senior_mode)),
+        )
     return jsonify(status="saved", anonymous=True), 201
 
 

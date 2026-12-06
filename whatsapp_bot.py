@@ -240,27 +240,34 @@ class ReplyLimits:
     def sender_key(self, sender):
         return hmac.digest(self.salt, b"sender:" + sender.encode("ascii"), "sha256")
 
-    def allow_forward(self, sender):
+    def allow_forward(self, sender, requested_at):
+        remaining = min(self.FORWARD_SECONDS, requested_at + self.FORWARD_SECONDS - time.time())
+        if remaining <= 0:
+            return False
         sender_key = self.sender_key(sender)
         with self.lock:
             self.forward_permission.pop(sender_key, None)
             if len(self.forward_permission) >= self.MAX_PENDING_FORWARDS:
                 self.forward_permission.popitem(last=False)
-            self.forward_permission[sender_key] = time.monotonic() + self.FORWARD_SECONDS
+            self.forward_permission[sender_key] = (time.monotonic() + remaining, requested_at)
+        return True
 
-    def accept(self, sender, message_id, *, forwarded=False):
+    def accept(self, sender, message_id, timestamp, *, forwarded=False):
         sender_key = self.sender_key(sender)
         message_key = hmac.digest(self.salt, b"message:" + message_id.encode("ascii"), "sha256")
         with self.lock:
             now = time.monotonic()
             while self.seen and next(iter(self.seen.values())) <= now:
                 self.seen.popitem(last=False)
-            while self.forward_permission and next(iter(self.forward_permission.values())) <= now:
-                self.forward_permission.popitem(last=False)
+            expired = [key for key, (expires, _) in self.forward_permission.items() if expires <= now]
+            for key in expired:
+                del self.forward_permission[key]
             if message_key in self.seen:
                 return False
-            if forwarded and sender_key not in self.forward_permission:
-                return False
+            if forwarded:
+                permission = self.forward_permission.get(sender_key)
+                if permission is None or not permission[1] <= timestamp < permission[1] + self.FORWARD_SECONDS:
+                    return False
             if now >= self.window_end:
                 self.window_end = now + self.WINDOW_SECONDS
                 self.sends = 0
@@ -466,6 +473,9 @@ def create_whatsapp_blueprint(settings=None, *, submit=None):
 
     @blueprint.get(WEBHOOK_PATH)
     def verify():
+        fields = ("hub.mode", "hub.verify_token", "hub.challenge")
+        if len(request.query_string) > 2048 or any(len(request.args.getlist(key)) != 1 for key in fields):
+            return Response(status=403)
         token = request.args.get("hub.verify_token", "")
         challenge = request.args.get("hub.challenge", "")
         if (
@@ -498,11 +508,11 @@ def create_whatsapp_blueprint(settings=None, *, submit=None):
             return Response(status=400)
         for message_id, recipient, timestamp, body, forwarded in messages:
             mode, content = ("message", body) if forwarded else selected_input(body)
-            if mode is None or not limits.accept(recipient, message_id, forwarded=forwarded):
+            if mode is None or not limits.accept(recipient, message_id, timestamp, forwarded=forwarded):
                 continue
             if mode == "permission":
-                limits.allow_forward(recipient)
-                submit(Reply(recipient, timestamp, "prompt", FORWARD_PROMPT))
+                if limits.allow_forward(recipient, timestamp):
+                    submit(Reply(recipient, timestamp, "prompt", FORWARD_PROMPT))
                 continue
             level, findings = inspect_message(content) if mode == "message" else inspect_link(content)
             response = VOICE_LINES[level]

@@ -1,12 +1,13 @@
 """Opt-in impact study. Flask installations can enable shared anonymous aggregates.
 
 Study rows use a keyed digest of a browser-generated code digest. The public
-API returns only thresholded statistics. Operators should restrict server and
-backup access and choose a retention schedule before enabling collection.
+API returns only explicitly released, thresholded snapshots. Operators should
+restrict server and backup access and approve retention before enabling collection.
 """
 
 import hashlib
 import hmac
+import json
 import os
 import re
 import sqlite3
@@ -14,6 +15,7 @@ import threading
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+import click
 from flask import Blueprint, current_app, g, jsonify, request
 
 impact = Blueprint("impact", __name__, url_prefix="/api/impact")
@@ -73,27 +75,43 @@ def impact_database():
             g.impact_db = sqlite3.connect(path.resolve().as_uri() + "?mode=rw", uri=True)
             g.impact_db.row_factory = sqlite3.Row
             if not state["initialized"]:
-                g.impact_db.executescript(
-                    """
-                    CREATE TABLE IF NOT EXISTS impact_stages (
-                        participant TEXT NOT NULL,
-                        phase TEXT NOT NULL CHECK(phase IN ('pre', 'post', 'followup')),
-                        day INTEGER NOT NULL,
-                        score INTEGER NOT NULL CHECK(score BETWEEN 0 AND 3),
-                        two_factor TEXT,
-                        PRIMARY KEY(participant, phase)
-                    );
-                    CREATE TABLE IF NOT EXISTS impact_needs (
-                        respondent TEXT PRIMARY KEY,
-                        topic TEXT NOT NULL,
-                        barrier TEXT NOT NULL,
-                        format TEXT NOT NULL,
-                        exposure TEXT NOT NULL
-                    );
-                    """
-                )
+                initialize_impact_database(g.impact_db)
                 state["initialized"] = True
     return g.impact_db
+
+
+def initialize_impact_database(db):
+    with db:
+        db.executescript(
+            """
+            BEGIN IMMEDIATE;
+            CREATE TABLE IF NOT EXISTS impact_stages (
+                participant TEXT NOT NULL,
+                phase TEXT NOT NULL CHECK(phase IN ('pre', 'post', 'followup')),
+                day INTEGER NOT NULL,
+                score INTEGER NOT NULL CHECK(score BETWEEN 0 AND 3),
+                two_factor TEXT,
+                PRIMARY KEY(participant, phase)
+            );
+            CREATE TABLE IF NOT EXISTS impact_needs (
+                respondent TEXT PRIMARY KEY,
+                topic TEXT NOT NULL,
+                barrier TEXT NOT NULL,
+                format TEXT NOT NULL,
+                exposure TEXT NOT NULL,
+                day INTEGER
+            );
+            CREATE TABLE IF NOT EXISTS impact_public_report (
+                id INTEGER PRIMARY KEY CHECK(id = 1),
+                cutoff INTEGER NOT NULL,
+                payload TEXT NOT NULL
+            );
+            """
+        )
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(impact_needs)")}
+        if "day" not in columns:
+            # Keep earlier survey rows without inventing dates for publication.
+            db.execute("ALTER TABLE impact_needs ADD COLUMN day INTEGER")
 
 
 def current_day():
@@ -158,10 +176,10 @@ def save_stage():
     if (phase == "pre" and two_factor is not None) or (phase != "pre" and two_factor not in TWO_FACTOR):
         return jsonify(error="invalid"), 400
     score = sum(choice == correct for choice, correct in zip(choices, RIGHT_CHOICES))
-    today = current_day()
     db = impact_database()
     with db:
         db.execute("BEGIN IMMEDIATE")
+        today = current_day()
         prior = {row["phase"]: row for row in db.execute(
             "SELECT phase, day, score, two_factor FROM impact_stages WHERE participant = ?", (participant,),
         )}
@@ -210,8 +228,8 @@ def save_needs():
                 return jsonify(status="recorded"), 200
             return jsonify(error="already_recorded"), 409
         db.execute(
-            "INSERT INTO impact_needs (respondent, topic, barrier, format, exposure) VALUES (?, ?, ?, ?, ?)",
-            (respondent, *values),
+            "INSERT INTO impact_needs (respondent, topic, barrier, format, exposure, day) VALUES (?, ?, ?, ?, ?, ?)",
+            (respondent, *values, current_day()),
         )
     return jsonify(status="recorded"), 201
 
@@ -220,7 +238,7 @@ def public_count(count):
     return count if count >= MIN_COHORT else None
 
 
-def summarize_pair(db, followup=False):
+def summarize_pair(db, cutoff, followup=False):
     if followup:
         row = db.execute(
             """
@@ -228,8 +246,9 @@ def summarize_pair(db, followup=False):
             FROM impact_stages AS pre
             JOIN impact_stages AS post ON post.participant = pre.participant AND post.phase = 'post'
             JOIN impact_stages AS later ON later.participant = pre.participant AND later.phase = 'followup'
-            WHERE pre.phase = 'pre'
-            """
+            WHERE pre.phase = 'pre' AND pre.day <= ? AND post.day <= ? AND later.day <= ?
+            """,
+            (cutoff, cutoff, cutoff),
         ).fetchone()
     else:
         row = db.execute(
@@ -237,22 +256,23 @@ def summarize_pair(db, followup=False):
             SELECT COUNT(*) AS n, AVG(pre.score) AS pre, AVG(post.score) AS post
             FROM impact_stages AS pre
             JOIN impact_stages AS post ON post.participant = pre.participant AND post.phase = 'post'
-            WHERE pre.phase = 'pre'
-            """
+            WHERE pre.phase = 'pre' AND pre.day <= ? AND post.day <= ?
+            """,
+            (cutoff, cutoff),
         ).fetchone()
     if not public_count(row["n"]):
         return None
     return {"n": row["n"], **{key: round(row[key], 2) for key in row.keys() if key != "n"}}
 
 
-def summarize_two_factor(db, phase):
+def summarize_two_factor(db, cutoff, phase):
     row = db.execute(
         """
         SELECT COUNT(*) AS n, SUM(two_factor = 'activated') AS activated
         FROM impact_stages
-        WHERE phase = ? AND two_factor IN ('activated', 'already-active', 'inactive')
+        WHERE phase = ? AND day <= ? AND two_factor IN ('activated', 'already-active', 'inactive')
         """,
-        (phase,),
+        (phase, cutoff),
     ).fetchone()
     activated = row["activated"] or 0
     if not public_count(activated) or not public_count(row["n"] - activated):
@@ -260,14 +280,16 @@ def summarize_two_factor(db, phase):
     return {"n": row["n"], "activated": activated}
 
 
-def summarize_needs(db):
-    count = db.execute("SELECT COUNT(*) FROM impact_needs").fetchone()[0]
+def summarize_needs(db, cutoff):
+    count = db.execute("SELECT COUNT(*) FROM impact_needs WHERE day <= ?", (cutoff,)).fetchone()[0]
     if not public_count(count):
         return None
     summary = {"n": count}
     for field, options in NEEDS_OPTIONS.items():
         # The SQL identifier comes exclusively from the fixed in-module schema.
-        counts = dict(db.execute(f"SELECT {field}, COUNT(*) FROM impact_needs GROUP BY {field}"))
+        counts = dict(db.execute(
+            f"SELECT {field}, COUNT(*) FROM impact_needs WHERE day <= ? GROUP BY {field}", (cutoff,),
+        ))
         if len(counts) < 2 or any(count < MIN_COHORT for count in counts.values()):
             summary[field] = None
         else:
@@ -275,19 +297,110 @@ def summarize_needs(db):
     return summary
 
 
+def empty_report():
+    return {
+        "asOf": None,
+        "minimumGroup": MIN_COHORT,
+        "phases": dict.fromkeys(PHASES),
+        "postPair": None,
+        "followupPair": None,
+        "twoFactor": {"post": None, "followup": None},
+        "needs": None,
+    }
+
+
+def build_report(db, cutoff):
+    counts = dict(db.execute(
+        "SELECT phase, COUNT(*) FROM impact_stages WHERE day <= ? GROUP BY phase", (cutoff,),
+    ))
+    post_pair = summarize_pair(db, cutoff)
+    followup_pair = summarize_pair(db, cutoff, followup=True)
+    # Publishing both means would reveal the mean of a small complementary group.
+    if post_pair and followup_pair and 0 < post_pair["n"] - followup_pair["n"] < MIN_COHORT:
+        post_pair = None
+    return {
+        "asOf": date_label(cutoff),
+        "minimumGroup": MIN_COHORT,
+        "phases": {phase: public_count(counts.get(phase, 0)) for phase in PHASES},
+        "postPair": post_pair,
+        "followupPair": followup_pair,
+        "twoFactor": {phase: summarize_two_factor(db, cutoff, phase) for phase in ("post", "followup")},
+        "needs": summarize_needs(db, cutoff),
+    }
+
+
+def report_change_is_large_enough(previous, replacement):
+    def cohort_change_ok(old, new):
+        if old is None or new == old:
+            return True
+        return new is not None and abs(new["n"] - old["n"]) >= MIN_COHORT
+
+    for phase in PHASES:
+        old, new = previous["phases"][phase], replacement["phases"][phase]
+        if old is not None and new != old and (new is None or abs(new - old) < MIN_COHORT):
+            return False
+    for field in ("postPair", "followupPair", "needs"):
+        if not cohort_change_ok(previous[field], replacement[field]):
+            return False
+    return all(cohort_change_ok(previous["twoFactor"][phase], replacement["twoFactor"][phase])
+               for phase in ("post", "followup"))
+
+
 @impact.get("/metrics")
 def public_metrics():
+    snapshot = impact_database().execute("SELECT payload FROM impact_public_report WHERE id = 1").fetchone()
+    return jsonify(json.loads(snapshot["payload"]) if snapshot is not None else empty_report())
+
+
+@impact.cli.command("release-report")
+@click.option("--through", required=True, help="Last closed Riyadh calendar date (YYYY-MM-DD).")
+def release_report(through):
+    """Replace the public snapshot after an authorized privacy review."""
+    try:
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", through):
+            raise ValueError
+        cutoff = (date.fromisoformat(through) - EPOCH).days
+    except ValueError:
+        raise click.ClickException("Use a valid date in YYYY-MM-DD format.") from None
+    if not click.confirm("Release this reviewed aggregate report?", default=False):
+        raise click.Abort()
     db = impact_database()
     with db:
-        db.execute("BEGIN")
-        counts = dict(db.execute("SELECT phase, COUNT(*) FROM impact_stages GROUP BY phase"))
-        result = {
-            "asOf": date_label(current_day()),
-            "minimumGroup": MIN_COHORT,
-            "phases": {phase: public_count(counts.get(phase, 0)) for phase in PHASES},
-            "postPair": summarize_pair(db),
-            "followupPair": summarize_pair(db, followup=True),
-            "twoFactor": {phase: summarize_two_factor(db, phase) for phase in ("post", "followup")},
-            "needs": summarize_needs(db),
-        }
-    return jsonify(result)
+        db.execute("BEGIN IMMEDIATE")
+        if not 0 <= cutoff < current_day():
+            raise click.ClickException("The release cutoff must be a closed Riyadh calendar date.")
+        old = db.execute("SELECT cutoff, payload FROM impact_public_report WHERE id = 1").fetchone()
+        if old is not None and cutoff <= old["cutoff"]:
+            raise click.ClickException("A replacement needs a later cutoff than the published report.")
+        new = build_report(db, cutoff)
+        if old is not None and not report_change_is_large_enough(json.loads(old["payload"]), new):
+            raise click.ClickException("A published cohort changed by fewer than the minimum group size.")
+        db.execute(
+            "INSERT INTO impact_public_report VALUES(1, ?, ?) "
+            "ON CONFLICT(id) DO UPDATE SET cutoff = excluded.cutoff, payload = excluded.payload",
+            (cutoff, json.dumps(new, separators=(",", ":"))),
+        )
+    click.echo(f"Released the aggregate snapshot through {through}.")
+
+
+@impact.cli.command("withdraw-participation")
+def withdraw_participation():
+    """Delete study records identified by a participant's private code."""
+    code = click.prompt("Participation code", hide_input=True)
+    code = re.sub(r"[\s-]", "", code).lower()
+    if re.fullmatch(r"[a-f0-9]{32}", code) is None:
+        raise click.ClickException("Invalid participation code format.")
+    if not click.confirm("Remove both linked study records from the active database?", default=False):
+        raise click.Abort()
+
+    def identifier(purpose):
+        digest = hashlib.sha256(f"la-tankhade-impact:{purpose}:v1:{code}".encode()).hexdigest()
+        return pseudonym(digest, purpose)
+
+    participant, respondent = identifier("stages"), identifier("needs")
+    db = impact_database()
+    db.execute("PRAGMA secure_delete = ON")
+    with db:
+        db.execute("DELETE FROM impact_stages WHERE participant = ?", (participant,))
+        db.execute("DELETE FROM impact_needs WHERE respondent = ?", (respondent,))
+    click.echo("Completed removal from active study records. Published aggregates remain unchanged.")

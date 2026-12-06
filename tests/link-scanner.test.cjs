@@ -51,6 +51,16 @@ test('handles the documented maximum without truncating an overlong URL', () => 
   assert.equal(inspectUrl(`${maxLengthUrl}a`).valid, false);
 });
 
+test('recognizes masked web syntax without recovering a navigable URL', () => {
+  for (const input of ['hxxps://portal.example/path', 'https:/ /portal.example', 'portal [dot] example']) {
+    const result = inspectUrl(input);
+    assert.equal(result.valid, false);
+    assert.equal(result.hostname, '');
+    assert.equal(result.shareableUrl, '');
+    assert.match(result.findings[0], /مموّهة/);
+  }
+});
+
 test('distinguishes account info in the authority from an at sign in a path or query', () => {
   const address = inspectUrl('https://42:sample@portal.example/path');
   assert.equal(address.hostname, 'portal.example');
@@ -144,4 +154,51 @@ test('loads as a classic browser script and analyzes links without network acces
   assert.equal(result.valid, true);
   assert.ok(result.riskScore > 0);
   assert.deepEqual(networkCalls, []);
+});
+
+test('punycode transport preserves mixed-script and reference-lookalike findings', () => {
+  const original = 'https://s\u0430ma.portal.example/verify';
+  const ascii = new URL(original).href;
+  const first = inspectUrl(original);
+  const second = inspectUrl(ascii);
+  assert.equal(first.hostname, second.hostname);
+  assert.equal(first.riskLevel, 'high');
+  assert.equal(first.riskScore, second.riskScore);
+  assert.ok(first.findings.some((statement) => statement.includes('مرجعية')));
+  assert.equal(inspectUrl('https://portal.example/services/sama').riskLevel, 'low');
+});
+
+test('flags an off-host authority claim and does not bless the reference domain', () => {
+  assert.notEqual(inspectUrl('https://haseen-account.portal.example/').riskLevel, 'low');
+  assert.notEqual(inspectUrl('https://dept.gov-sa.portal.example/').riskLevel, 'low');
+  assert.equal(inspectUrl('https://portal.example/sdaia.gov.sa').riskLevel, 'low');
+  const canonical = inspectUrl('https://service.sdaia.gov.sa/');
+  assert.equal(canonical.riskLevel, 'low');
+  assert.ok(canonical.notes.some((statement) => statement.includes('تحقق')));
+  assert.equal(inspectUrl('https://known-service.example/?next=/normal').riskLevel, 'low');
+});
+
+test('detects bounded encoded redirects but keeps common OAuth parameters contextual', () => {
+  const destination = encodeURIComponent(encodeURIComponent('https://landing.example/step'));
+  const obscured = inspectUrl(`https://portal.example/verify?redirect=${destination}`);
+  assert.equal(obscured.riskLevel, 'medium');
+  assert.match(obscured.findings.join(' '), /فك ترميز إضافي/);
+  const oauth = inspectUrl('https://portal.example/auth?redirect_uri=https%3A%2F%2Fclient.example%2Fcallback&client_id=test');
+  assert.equal(oauth.riskLevel, 'low');
+  assert.ok(oauth.findings.some((statement) => statement.includes('أصل آخر')));
+});
+
+test('abstains on ambiguous syntax and distinguishes actionable concealment from empty input', () => {
+  for (const [value, warning] of [
+    ['https://portal [.] example', true],
+    ['https://portal.example/\u202e', true],
+    ['empty', false],
+    ['', false]
+  ]) {
+    const result = inspectUrl(value);
+    assert.equal(result.riskLevel, 'unassessable');
+    assert.equal(result.riskScore, null);
+    assert.equal(result.suspiciousFormat, warning);
+    assert.equal(result.shareableUrl, '');
+  }
 });

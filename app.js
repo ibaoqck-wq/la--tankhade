@@ -3,7 +3,7 @@ const OFFICIAL_WA_BASE = 'https://wa.me/966118136644';
 const LOCAL_STORAGE_KEY = 'la_tankhade_anon_records_v1';
 const MAX_LOCAL_RECORDS = 250;
 const MAX_STORED_RECORDS_LENGTH = 250_000;
-const MAX_MESSAGE_LENGTH = FraudAnalyzer.MAX_MESSAGE_LENGTH;
+const MAX_MESSAGE_LENGTH = document.getElementById('messageInput').maxLength;
 const SCORE_FIELDS = ['pre_score', 'post_score', 'retention_score', 'challenge_score'];
 
 const defaultLocalRecords = [
@@ -15,7 +15,12 @@ const defaultLocalRecords = [
 ];
 
 let impactChart = null;
+let latestMetrics = null;
+let chartLoading = false;
 let metricsGeneration = 0;
+let messageGeneration = 0;
+let localAnalyzerScript;
+let cancelMessageWorker;
 let roundIdx = 0;
 let score = 0;
 let activeScenarios = [];
@@ -103,16 +108,74 @@ function resultMessage(box, label, message) {
   box.replaceChildren(textElement('strong', label), ` ${message}`);
 }
 
-function renderRisk(box, score, label, summary, analysisLevel) {
-  const band = analysisLevel || (score >= 60 ? 'high' : score >= 30 ? 'medium' : 'low');
+const RISK_STATES = {
+  high: {
+    label: 'اشتباه مرتفع',
+    symbol: '!',
+    advice: 'انتبه. توجد مؤشرات خطورة. لا تفتح الرابط ولا تشارك بياناتك.'
+  },
+  medium: {
+    label: 'يحتاج إلى تحقق',
+    symbol: '؟',
+    advice: 'توجد مؤشرات تستدعي الحذر. تحقّق من الجهة من خلال قناتها الرسمية.'
+  },
+  low: {
+    label: 'مؤشرات اشتباه منخفضة',
+    symbol: '◌',
+    advice: 'قد يفوّت الفحص حالات احتيال. تحقّق من المصدر قبل المتابعة.'
+  }
+};
+
+function renderRisk(box, score, band) {
+  const state = RISK_STATES[band];
   const level = { high: 'risk-high', medium: 'risk-med', low: 'risk-low' }[band];
-  const badge = textElement('span', label, `badge-risk ${level}`);
+  const badge = textElement('span', '', `badge-risk ${level}`);
+  badge.dataset.spokenLabel = state.label;
+  const icon = textElement('span', state.symbol, 'risk-symbol');
+  icon.setAttribute('aria-hidden', 'true');
+  badge.append(icon, state.label);
+
+  const summary = `درجة الاشتباه الإرشادية ${score} من 100`;
   const meter = document.createElement('progress');
   meter.className = `meter-bar ${level}`;
   meter.max = 100;
   meter.value = score;
   meter.setAttribute('aria-label', summary);
-  box.replaceChildren(badge, textElement('div', summary, 'risk-summary'), meter);
+  box.replaceChildren(badge, textElement('p', state.advice, 'risk-advice'),
+    textElement('div', summary, 'risk-summary'), meter);
+  return `${state.label}. ${state.advice}`;
+}
+
+function resultActions(box, summary, resetId, inputId) {
+  const actions = textElement('div', '', 'result-actions');
+  const listen = textElement('button', 'اسمع النتيجة', 'btn btn-outline btn-sm');
+  const stop = textElement('button', 'أوقف القراءة', 'btn btn-outline btn-sm');
+  const reset = textElement('button', 'افحص من جديد', 'btn btn-outline btn-sm');
+  const help = textElement('a', 'خطوات التحقق', 'btn btn-outline btn-sm');
+  const status = textElement('p', '', 'scan-status');
+  const voice = window.speechSynthesis;
+  status.setAttribute('role', 'status');
+  help.href = '#what-to-do';
+  for (const control of [listen, stop, reset]) control.type = 'button';
+  stop.hidden = true;
+  listen.addEventListener('click', () => {
+    const playing = speakArabicText(summary, true);
+    stop.hidden = !playing;
+    status.textContent = playing ? 'تُقرأ النتيجة بصوت محلي.' : 'يمكنك قراءة النص عند عدم توفر صوت عربي محلي.';
+  });
+  stop.addEventListener('click', () => {
+    voice?.cancel();
+    stop.hidden = true;
+    status.textContent = 'توقفت القراءة.';
+    listen.focus();
+  });
+  reset.addEventListener('click', () => {
+    voice?.cancel();
+    document.getElementById(resetId)?.click();
+    document.getElementById(inputId)?.focus();
+  });
+  actions.append(listen, stop, reset, help);
+  box.append(actions, status);
 }
 
 function renderReasons(points) {
@@ -131,7 +194,8 @@ function verificationNote() {
 }
 
 function isSeniorActive() {
-  return document.body.classList.contains('senior-mode');
+  return document.body.classList.contains('senior-mode') ||
+    document.documentElement.classList.contains('senior-experience');
 }
 
 function toggleSeniorMode() {
@@ -176,22 +240,26 @@ function handleUrlAnalysis(share = false) {
   document.getElementById('metaParams').textContent = result.valid ? String(result.paramCount) : '—';
 
   if (!result.valid) {
-    resultMessage(box, 'تعذّر الفحص', result.findings[0]);
+    resultMessage(box, 'تعذّر التقييم', result.findings[0]);
+    resultActions(box, `تعذّر تقييم الرابط. ${result.findings[0]}`, 'clearLinkBtn', 'urlInput');
     return;
   }
 
-  const label = result.riskScore >= 60
-    ? 'مؤشرات اشتباه مرتفعة. تجنّب فتح الرابط'
-    : result.riskScore >= 30
-      ? 'مؤشرات اشتباه متوسطة. تحقّق أولاً'
-      : 'مؤشرات اشتباه منخفضة. تحقّق من المصدر';
-  renderRisk(box, result.riskScore, label, `درجة الاشتباه الإرشادية ${result.riskScore} من 100`);
+  const spokenResult = renderRisk(box, result.riskScore, result.riskLevel);
 
   const hostLine = textElement('div', 'النطاق المضيف ', 'link-host');
   const host = textElement('bdi', result.hostname);
   host.dir = 'ltr';
   hostLine.append(host);
-  box.append(hostLine, renderReasons([...result.findings, ...result.notes]), verificationNote());
+  const details = document.createElement('details');
+  details.className = 'risk-disclosure';
+  details.append(textElement('summary', 'عرض أسباب النتيجة واسم النطاق'), hostLine,
+    renderReasons([...result.findings, ...result.notes]), verificationNote());
+  if (result.findings[0]) {
+    box.append(textElement('p', result.findings[0], 'result-note'));
+  }
+  box.append(details);
+  resultActions(box, spokenResult, 'clearLinkBtn', 'urlInput');
 
   if (!result.shareableUrl) {
     if (share) box.append(textElement('p', 'المشاركة متاحة لنطاقات المواقع العامة.', 'result-note'));
@@ -206,7 +274,7 @@ function handleUrlAnalysis(share = false) {
   chat.target = '_blank';
   chat.rel = 'noopener noreferrer';
   controls.append(chat);
-  box.append(controls);
+  details.append(controls);
   if (share) window.open(waUrl, '_blank', 'noopener,noreferrer');
 }
 
@@ -222,32 +290,89 @@ function renderHighlightedText(text, matches) {
   return preview;
 }
 
-function analyzeMessageDynamically() {
+function analyzeInWorker(text) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker('analysis-worker.js');
+    const finish = (callback, value) => {
+      clearTimeout(timer);
+      if (cancelMessageWorker === cancel) cancelMessageWorker = undefined;
+      worker.terminate();
+      callback(value);
+    };
+    const cancel = () => finish(reject, new Error('Local analysis cancelled'));
+    const timer = setTimeout(() => finish(reject, new Error('Local analysis timed out')), 5_000);
+    worker.addEventListener('message', (event) => finish(resolve, event.data), {once: true});
+    worker.addEventListener('error', (event) => {
+      event.preventDefault();
+      finish(reject, new Error('Local worker unavailable'));
+    }, {once: true});
+    cancelMessageWorker = cancel;
+    worker.postMessage(text);
+  });
+}
+
+function loadLocalAnalyzer() {
+  if (typeof FraudAnalyzer !== 'undefined') return Promise.resolve();
+  if (!localAnalyzerScript) {
+    localAnalyzerScript = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'fraud-analyzer.js';
+      script.addEventListener('load', resolve, {once: true});
+      script.addEventListener('error', () => {
+        script.remove();
+        localAnalyzerScript = undefined;
+        reject(new Error('Local analyzer unavailable'));
+      }, {once: true});
+      document.head.append(script);
+    });
+  }
+  return localAnalyzerScript;
+}
+
+async function analyzeMessageDynamically() {
   const text = document.getElementById('messageInput').value;
   const box = document.getElementById('msgResult');
-  const result = FraudAnalyzer.analyzeMessage(text);
-  box.setAttribute('data-checked', '');
+  const button = document.getElementById('analyzeMsgBtn');
+  const generation = ++messageGeneration;
+  box.removeAttribute('data-checked');
+  resultMessage(box, 'جارٍ التحليل', 'يجري فحص الرسالة على جهازك.');
+  button.disabled = true;
 
+  let result;
+  try {
+    try {
+      result = await analyzeInWorker(text);
+    } catch (_) {
+      if (generation !== messageGeneration) return;
+      await loadLocalAnalyzer();
+      if (generation !== messageGeneration) return;
+      result = FraudAnalyzer.analyzeMessage(text);
+    }
+  } catch (_) {
+    result = {valid: false, error: 'تعذّر تحميل الفاحص. تحقق من الاتصال ثم أعد المحاولة.'};
+  } finally {
+    if (generation === messageGeneration) button.disabled = false;
+  }
+  if (generation !== messageGeneration) return;
+
+  box.setAttribute('data-checked', '');
   if (!result.valid) {
-    resultMessage(box, 'تعذّر التحليل', result.error);
+    resultMessage(box, 'تعذّر التقييم', result.error);
+    resultActions(box, `تعذّر تقييم الرسالة. ${result.error}`, 'clearMsgBtn', 'messageInput');
     return;
   }
 
-  const labels = {
-    high: 'مؤشرات اشتباه مرتفعة. تجنّب مشاركة بياناتك',
-    medium: 'مؤشرات اشتباه متوسطة. تحقّق قبل الاستجابة',
-    low: 'مؤشرات اشتباه منخفضة. تحقّق من المصدر',
-    insufficient: 'مؤشرات غير كافية للحكم. تحقّق من المصدر'
-  };
   const reasons = result.indicators.map(({ label, explanation }) => `${label}. ${explanation}`);
-  if (!reasons.length) reasons.push('لم ترصد القواعد المحلية علامات واضحة. تحقّق من المصدر لأن الفحص قد يفوّت رسائل احتيالية.');
-  if (result.truncated) reasons.push('بعض النص يتجاوز حد الفحص المحلي.');
-  if (!result.indicators.length) {
-    resultMessage(box, 'تعذّر الجزم من النص', 'تحقّق من المصدر قبل الاستجابة.');
-  } else {
-    renderRisk(box, result.score, labels[result.level], `درجة الاشتباه الإرشادية ${result.score} من 100`, result.level);
+  if (!reasons.length) reasons.push('لم ترصد القواعد المحلية علامات واضحة في هذه الصياغة.');
+  const spokenResult = renderRisk(box, result.score, result.level);
+
+  const details = textElement('details', '', 'risk-disclosure');
+  details.append(textElement('summary', 'عرض أسباب النتيجة'), renderReasons(reasons), verificationNote());
+  if (result.indicators.length) {
+    box.append(textElement('p', result.indicators[0].label, 'result-note'));
   }
-  box.append(renderHighlightedText(text.slice(0, MAX_MESSAGE_LENGTH), result.matches), renderReasons(reasons), verificationNote());
+  box.append(renderHighlightedText(text.slice(0, MAX_MESSAGE_LENGTH), result.matches), details);
+  resultActions(box, spokenResult, 'clearMsgBtn', 'messageInput');
 }
 
 function speakArabicText(text, localOnly = false) {
@@ -336,6 +461,7 @@ function computeMetricsFromRecords(records) {
 }
 
 function applyMetricsToUI(m) {
+  latestMetrics = m;
   document.getElementById('statParticipants').textContent = m.total_participants;
   document.getElementById('statPreScore').textContent = `${m.avg_pre}%`;
   document.getElementById('statPostScore').textContent = `${m.avg_post}%`;
@@ -463,9 +589,47 @@ async function answerScenario(userSaidScam) {
   }, 2000);
 }
 
+function loadImpactChartWhenNear() {
+  const canvas = document.getElementById('impactChart');
+  if (!canvas) return;
+  document.getElementById('retryImpactChart').addEventListener('click', requestImpactChart);
+  if (!('IntersectionObserver' in window)) {
+    requestImpactChart();
+    return;
+  }
+  const observer = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
+    requestImpactChart();
+  }, {rootMargin: '240px'});
+  observer.observe(canvas);
+}
+
+function requestImpactChart() {
+  if (impactChart || chartLoading) return;
+  chartLoading = true;
+  const retry = document.getElementById('retryImpactChart');
+  retry.hidden = true;
+  const script = document.createElement('script');
+  script.src = 'assets/vendor/chart.umd-4.6.2.min.js';
+  script.integrity = 'sha384-wFIO1nJgUOP2XDesMi2Xqyej8+jLnzOfBrJbdvz7Pp+UI88xOiL08fKFupi2KqR0';
+  script.addEventListener('load', initChart, {once: true});
+  script.addEventListener('error', () => {
+    chartLoading = false;
+    script.remove();
+    retry.hidden = false;
+    const status = document.getElementById('chartLoadStatus');
+    status.textContent = 'تعذّر تحميل الرسم. تبقى الأرقام متاحة في البطاقات أعلاه.';
+    status.hidden = false;
+  }, {once: true});
+  document.head.append(script);
+}
+
 function initChart() {
   const canvas = document.getElementById('impactChart');
-  if (!canvas || typeof Chart === 'undefined') return;
+  if (impactChart || !canvas || typeof Chart === 'undefined') return;
+  const status = document.getElementById('chartLoadStatus');
+  if (status) status.hidden = true;
   const ctx = canvas.getContext('2d');
   impactChart = new Chart(ctx, {
     type: 'bar',
@@ -474,7 +638,9 @@ function initChart() {
       datasets: [
         {
           label: 'متوسط الدرجات (%)',
-          data: [60, 77, 75, 80],
+          data: latestMetrics
+            ? [latestMetrics.avg_pre, latestMetrics.avg_post, latestMetrics.avg_retention, latestMetrics.avg_challenge]
+            : [],
           backgroundColor: ['#94a3b8', '#0f5c4c', '#0284c7', '#b48a3c'],
           borderRadius: 8
         }
@@ -499,6 +665,7 @@ function initChart() {
       }
     }
   });
+  canvas.dataset.ready = 'true';
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -508,25 +675,68 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const urlInput = document.getElementById('urlInput');
-  urlInput.addEventListener('input', () => {
-    const box = document.getElementById('linkResult');
-    if (!box.hasAttribute('data-checked')) return;
-    box.removeAttribute('data-checked');
+  const linkResult = document.getElementById('linkResult');
+  const clearLink = document.getElementById('clearLinkBtn');
+  const paste = document.getElementById('primaryPasteBtn');
+  const pasteStatus = document.getElementById('primaryPasteStatus');
+
+  function clearLinkDetails() {
+    window.speechSynthesis?.cancel();
+    linkResult.removeAttribute('data-checked');
     for (const id of ['metaProto', 'metaHost', 'metaParams']) {
       document.getElementById(id).textContent = '—';
     }
-    resultMessage(box, 'بانتظار الفحص', 'حلّل الرابط المحدّث لعرض مؤشرات الاشتباه.');
+    resultMessage(linkResult, 'النتيجة', 'تظهر هنا بعد الفحص.');
+  }
+
+  urlInput.addEventListener('input', () => {
+    clearLink.disabled = !urlInput.value;
+    clearLink.hidden = !urlInput.value;
+    pasteStatus.textContent = '';
+    if (linkResult.hasAttribute('data-checked')) clearLinkDetails();
   });
   urlInput.addEventListener('paste', () => setTimeout(handleUrlAnalysis, 0));
   urlInput.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') handleUrlAnalysis();
+    if (event.key === 'Enter' && !event.isComposing) handleUrlAnalysis();
+  });
+
+  clearLink.addEventListener('click', () => {
+    urlInput.value = '';
+    urlInput.dispatchEvent(new Event('input', {bubbles: true}));
+    clearLinkDetails();
+    pasteStatus.textContent = 'مُسح الرابط والنتيجة.';
+    urlInput.focus();
+  });
+  paste.addEventListener('click', async () => {
+    paste.disabled = true;
+    pasteStatus.textContent = 'جارٍ قراءة الحافظة…';
+    try {
+      const value = await navigator.clipboard.readText();
+      if (!value.trim()) {
+        pasteStatus.textContent = 'الحافظة فارغة. انسخ الرابط أولاً.';
+        return;
+      }
+      if (value.length > LinkScanner.MAX_URL_LENGTH) {
+        pasteStatus.textContent = 'الرابط في الحافظة أطول من الحد المسموح.';
+        return;
+      }
+      urlInput.value = value;
+      urlInput.dispatchEvent(new Event('input', {bubbles: true}));
+      handleUrlAnalysis();
+    } catch (_) {
+      pasteStatus.textContent = 'الصق الرابط يدوياً في الحقل، ثم اضغط «افحص الرابط».';
+      urlInput.focus();
+    } finally {
+      paste.disabled = false;
+    }
   });
 
   document.getElementById('checkLinkBtn').addEventListener('click', () => handleUrlAnalysis());
   document.getElementById('sendToWaBtn').addEventListener('click', () => handleUrlAnalysis(true));
   document.getElementById('copyHotlineBtn')?.addEventListener('click', copyHotlineNumber);
 
-  document.getElementById('analyzeMsgBtn')?.addEventListener('click', analyzeMessageDynamically);
+  const analyzeMessageButton = document.getElementById('analyzeMsgBtn');
+  analyzeMessageButton.addEventListener('click', analyzeMessageDynamically);
   const messageInput = document.getElementById('messageInput');
   const speechStatus = document.getElementById('messageSpeakStatus');
   if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
@@ -539,12 +749,19 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   const messageResult = document.getElementById('msgResult');
   messageInput.addEventListener('input', () => {
-    if (!messageResult.hasAttribute('data-checked')) return;
+    const wasBusy = analyzeMessageButton.disabled;
+    messageGeneration += 1;
+    cancelMessageWorker?.();
+    analyzeMessageButton.disabled = false;
+    if (!messageResult.hasAttribute('data-checked') && !wasBusy) return;
     messageResult.removeAttribute('data-checked');
     resultMessage(messageResult, 'بانتظار التحليل', 'حلّل النص المحدّث لعرض مؤشرات الاشتباه.');
   });
   document.getElementById('clearMsgBtn').addEventListener('click', () => {
     messageInput.value = '';
+    messageGeneration += 1;
+    cancelMessageWorker?.();
+    analyzeMessageButton.disabled = false;
     speechStatus.hidden = true;
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     messageResult.removeAttribute('data-checked');
@@ -600,6 +817,6 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   loadScenarioSet('mixed');
-  initChart();
+  loadImpactChartWhenNear();
   refreshMetrics();
 });

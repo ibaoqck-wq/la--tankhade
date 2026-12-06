@@ -103,6 +103,67 @@ def check_training(page):
     expect(page.locator("#training-choices button")).to_have_count(3)
 
 
+def check_first_visit(page):
+    assert page.evaluate("typeof Chart === 'undefined'")
+    expect(page.locator("#link-check")).to_be_in_viewport(ratio=0.2)
+    expect(page.locator("#checkLinkBtn")).to_be_enabled()
+    assert page.locator("#link-check").count() == 1
+
+    menu = page.locator("#site-menu-toggle")
+    if menu.is_visible():
+        expect(page.locator("#site-navigation")).to_be_hidden()
+        menu.click()
+        expect(menu).to_have_attribute("aria-expanded", "true")
+        expect(page.locator("#site-navigation")).to_be_visible()
+        menu.press("Escape")
+        expect(menu).to_be_focused()
+        expect(page.locator("#site-navigation")).to_be_hidden()
+
+    page.locator("#start-tour").click()
+    expect(page.locator("#welcome-tour")).to_be_visible()
+    expect(page.locator("#tour-title")).to_be_focused()
+    page.locator("#tour-next").click()
+    page.locator("#tour-back").click()
+    expect(page.locator("#tour-position")).to_contain_text("1 من 3")
+    page.locator("#tour-next").click()
+    page.locator("#tour-next").click()
+    page.locator("#tour-next").click()
+    expect(page.locator("#welcome-tour")).to_be_hidden()
+    expect(page.locator("#urlInput")).to_be_focused()
+
+    page.evaluate("""Object.defineProperty(navigator, 'clipboard', {
+        configurable: true, value: {readText: () => Promise.reject(new Error('not allowed'))}
+    })""")
+    page.locator("#primaryPasteBtn").click()
+    expect(page.locator("#primaryPasteStatus")).to_contain_text("الصق الرابط يدوياً")
+    expect(page.locator("#urlInput")).to_be_focused()
+    page.locator("#urlInput").fill("https://example.org/info")
+    page.locator("#checkLinkBtn").click()
+    expect(page.locator("#linkResult")).to_contain_text("قد يفوّت الفحص")
+    expect(page.locator("#linkResult .badge-risk")).to_have_class("badge-risk risk-low")
+    expect(page.locator("#linkResult").get_by_role("button", name="اسمع النتيجة")).to_be_visible()
+    expect(page.locator("#linkResult").get_by_role("link", name="خطوات التحقق")).to_have_attribute("href", "#what-to-do")
+    details = page.locator("#linkResult .risk-disclosure")
+    assert details.get_attribute("open") is None
+    details.locator("summary").click()
+    expect(details.get_by_text("example.org")).to_be_visible()
+    page.locator("#clearLinkBtn").click()
+    expect(page.locator("#urlInput")).to_have_value("")
+    expect(page.locator("#linkResult")).not_to_contain_text("example.org")
+    expect(page.locator("#clearLinkBtn")).to_be_disabled()
+
+    for url, band in [("https://192.0.2.8/", "risk-med"), ("https://fixture@portal.example/", "risk-high")]:
+        page.locator("#urlInput").fill(url)
+        page.locator("#checkLinkBtn").click()
+        expect(page.locator("#linkResult .badge-risk")).to_have_class(f"badge-risk {band}")
+        expect(page.locator("#linkResult")).not_to_contain_text("fixture")
+
+    page.locator("#urlInput").fill("hxxps://example.org/")
+    page.locator("#checkLinkBtn").click()
+    expect(page.locator("#linkResult")).to_contain_text("تعذّر التقييم")
+    expect(page.locator("#linkResult progress")).to_have_count(0)
+
+
 def check_study(page):
     expect(page.locator("#impact-context")).to_contain_text("هذا المتصفح")
     page.locator("#impact-new-code").click()
@@ -150,6 +211,7 @@ def check_page(browser, site, profile, use_flask, axe_path):
         expect(page.get_by_role("link", name="انتقل إلى المحتوى")).to_be_focused()
         page.keyboard.press("Enter")
         expect(page.locator("main")).to_be_focused()
+        check_first_visit(page)
         page.locator("#seniorToggle").click()
         expect(page.locator("#seniorToggle")).to_have_attribute("aria-pressed", "true")
         page.locator("#highContrastBtn").click()
@@ -168,11 +230,20 @@ def check_page(browser, site, profile, use_flask, axe_path):
         page.locator("#checkLinkBtn").click()
         expect(page.locator("#linkResult")).to_contain_text("تعذّر")
 
-        page.locator("#messageInput").fill("طلب عاجل لتحديث بيانات الحساب وإرسال رمز التحقق.")
+        page.locator("#messageInput").fill("<b>نص تدريبي</b> طلب عاجل لتحديث بيانات الحساب وإرسال رمز التحقق.")
         page.locator("#analyzeMsgBtn").click()
         expect(page.locator("#msgResult mark").first).to_be_visible()
+        expect(page.locator("#msgResult .highlighted-preview b")).to_have_count(0)
+        expect(page.locator("#msgResult .highlighted-preview")).to_contain_text("<b>نص تدريبي</b>")
         page.locator("#clearMsgBtn").click()
         expect(page.locator("#messageInput")).to_have_value("")
+
+        page.evaluate("Object.defineProperty(window, 'Worker', {value: undefined, configurable: true})")
+        page.locator("#messageInput").fill("تذكير بموعدك في المكان المعتاد.")
+        page.locator("#analyzeMsgBtn").click()
+        expect(page.locator("#msgResult .badge-risk")).to_have_class("badge-risk risk-low")
+        expect(page.locator("#msgResult")).to_contain_text("تحقّق من المصدر")
+        page.locator("#clearMsgBtn").click()
 
         page.locator("#btnScam").click()
         expect(page.locator("#roundLabel")).to_contain_text("2 من")
@@ -191,7 +262,8 @@ def check_page(browser, site, profile, use_flask, axe_path):
         else:
             save_button.click()
         expect(page.locator("#saveStatus")).to_contain_text("بنجاح")
-        assert page.evaluate("Boolean(Chart.getChart(document.getElementById('impactChart')))")
+        page.locator("#impactChart").scroll_into_view_if_needed()
+        expect(page.locator("#impactChart")).to_have_attribute("data-ready", "true", timeout=15_000)
         assert bool(api_requests) == use_flask
 
         page.locator("#ambassador-passport").check()
@@ -209,7 +281,7 @@ def check_page(browser, site, profile, use_flask, axe_path):
                     const result = await axe.run({runOnly: {
                         type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
                     }});
-                    return result.violations.map(({id, nodes}) => [id, nodes.map(node => node.target)]);
+                    return result.violations.map(({id, nodes}) => [id, nodes.map(({target, failureSummary}) => ({target, failureSummary}))]);
                 }"""
             )
             assert not findings, findings

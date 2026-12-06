@@ -35,6 +35,8 @@ jobs:
         run: |
           node --test
           node scripts/evaluate-fraud.cjs
+          node scripts/evaluate-fraud.cjs --blind=data/fraud-blind-v4.json blind
+          node scripts/evaluate-links.cjs
       - name: Install pinned Python dependencies
         run: |
           python -m pip install --only-binary=:all: -r requirements.txt

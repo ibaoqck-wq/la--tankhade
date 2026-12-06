@@ -76,7 +76,7 @@ class FlaskSecurityTests(unittest.TestCase):
         self.assertNotIn(b"example.invalid", response.data)
         self.assertFalse(self.database.exists())
 
-    def test_valid_scores_retain_zero_and_only_stored_fields(self):
+    def test_valid_scores_retain_zero_and_store_only_aggregates(self):
         response = self.client.post(
             "/api/assessments",
             json={"pre_score": 0, "post_score": 0, "retention_score": 0, "challenge_score": 0, "senior_mode": 1},
@@ -86,8 +86,9 @@ class FlaskSecurityTests(unittest.TestCase):
         self.assertTrue(response.get_json()["anonymous"])
         self.assertEqual(response.headers["Cache-Control"], "private, no-store")
         with closing(sqlite3.connect(self.database)) as db:
-            row = db.execute("SELECT * FROM assessments ORDER BY id DESC LIMIT 1").fetchone()
-        self.assertEqual(row, (6, 0, 0, 0, 0, 1))
+            self.assertIsNone(db.execute("SELECT name FROM sqlite_master WHERE name = 'assessments'").fetchone())
+            totals = db.execute("SELECT * FROM assessment_totals").fetchone()
+        self.assertEqual(totals, (1, 6, 300, 385, 374, 400, 3))
         self.assertEqual(self.client.get("/api/metrics").get_json()["total_participants"], 6)
 
     @unittest.skipIf(os.name == "nt", "POSIX permission modes are unavailable on Windows")
@@ -110,13 +111,28 @@ class FlaskSecurityTests(unittest.TestCase):
         for body, content_type, expected in (
             ("sample", "text/plain", 415),
             ("{", "application/json", 400),
-            ("x" * 1025, "application/json", 413),
+            ('{"pre_score":50,"pre_score":51,"post_score":70}', "application/json", 400),
+            ('{"pre_score":NaN,"post_score":70}', "application/json", 400),
         ):
             with self.subTest(content_type=content_type, status=expected):
                 response = self.client.post("/api/assessments", data=body, content_type=content_type)
                 self.assertEqual(response.status_code, expected)
                 self.assertEqual(response.headers["Cache-Control"], "private, no-store")
+        oversized = self.make_app().test_client().post(
+            "/api/assessments", data="x" * 1025, content_type="application/json",
+        )
+        self.assertEqual(oversized.status_code, 413)
         self.assertEqual(self.client.get("/api/metrics").get_json(), baseline)
+
+    @unittest.skipIf(os.name == "nt", "Symlinks can require extra privileges on Windows")
+    def test_public_allowlist_rejects_asset_symlinks(self):
+        target = self.database.parent.parent / "private-fixture.txt"
+        target.write_text("private fixture", encoding="utf-8")
+        assets = target.parent / "public"
+        assets.mkdir()
+        (assets / "styles.css").symlink_to(target)
+        with patch("app.BASE_DIR", assets):
+            self.assertEqual(self.client.get("/styles.css").status_code, 404)
 
     def test_browser_submission_is_scoped_to_same_origin(self):
         data = {"pre_score": 60, "post_score": 75}
@@ -176,7 +192,10 @@ class FlaskSecurityTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201)
         with closing(sqlite3.connect(self.database)) as db:
             rows = db.execute("SELECT retention_score, created_at FROM assessments ORDER BY id").fetchall()
-        self.assertEqual(rows, [(75, "2000-01-01 00:00:00"), (90, None)])
+        self.assertEqual(rows, [(75, "2000-01-01 00:00:00")])
+        restarted_metrics = self.make_app().test_client().get("/api/metrics").get_json()
+        self.assertEqual(restarted_metrics["total_participants"], 2)
+        self.assertEqual(restarted_metrics["avg_retention"], 82.5)
 
     def test_two_app_workers_initialize_samples_once(self):
         clients = [self.make_app().test_client(), self.make_app().test_client()]

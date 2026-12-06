@@ -1,15 +1,22 @@
 const scope = new URL(self.registration.scope);
 const shellPage = new URL('index.html', scope);
 const sharePage = new URL('share-target', scope);
+const workerScript = new URL('sw.js', scope);
+const trainingAssets = new URL('assets/training/', scope);
 const cachePrefix = `la-tankhade-shell:${scope.href}:`;
-const cacheName = `${cachePrefix}1`;
+// Increment the version when releasing any of the cached shell files.
+const shellVersion = 3;
+const cacheName = `${cachePrefix}${shellVersion}`;
 const shellFiles = [
   'index.html',
   'styles.css',
   'platform.css',
+  'experience.css',
+  'experience.js',
   'app.js',
   'link-scanner.js',
   'fraud-analyzer.js',
+  'analysis-worker.js',
   'training.css',
   'training.js',
   'community.css',
@@ -37,46 +44,115 @@ const shellFiles = [
   'assets/community/qr-stop.png',
   'assets/community/qr-code.png',
   'assets/community/qr-family.png',
-  'assets/training/call.mp3'
+  'assets/training/call.mp3',
+  'assets/training/call-applied.mp3',
+  'assets/training/call-expert.mp3',
+  'assets/training/call-expert-followup.mp3'
 ].map((path) => new URL(path, scope).href);
 const cacheableFiles = new Set(shellFiles);
 const pendingShares = new Map();
 const maxPendingShares = 8;
 const maxShareBytes = 128 * 1024;
 const maxLinkCharacters = 8192;
+let pendingRepair;
 
-self.addEventListener('install', (event) => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(cacheName);
-    const requests = shellFiles.map((url) => new Request(url, {
-      cache: 'reload',
-      credentials: 'omit',
-      redirect: 'error'
-    }));
-    await cache.addAll(requests);
-  })());
-});
+async function precacheShell() {
+  const cache = await caches.open(cacheName);
+  const requests = shellFiles.map((url) => new Request(url, {
+    cache: 'reload',
+    credentials: 'omit',
+    redirect: 'error'
+  }));
+  await cache.addAll(requests);
+}
+
+self.addEventListener('install', (event) => event.waitUntil(precacheShell()));
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const names = await caches.keys();
-    const oldCaches = names.filter((name) => name.startsWith(cachePrefix) && name !== cacheName);
+    const oldCaches = names.filter((name) => {
+      const revision = name.slice(cachePrefix.length);
+      return name.startsWith(cachePrefix) && /^\d+$/.test(revision) && Number(revision) < shellVersion;
+    });
     await Promise.all(oldCaches.map((name) => caches.delete(name)));
     await self.clients.claim();
   })());
 });
 
+function repairShell() {
+  if (!pendingRepair) {
+    pendingRepair = (async () => {
+      const deployedWorker = await fetch(new Request(workerScript, {
+        cache: 'no-store',
+        credentials: 'omit',
+        redirect: 'error'
+      }));
+      if (!deployedWorker.ok) return false;
+      const version = /^const shellVersion = (\d+);$/m.exec(await deployedWorker.text())?.[1];
+      if (Number(version) !== shellVersion) return false;
+      await precacheShell();
+      return true;
+    })().catch(() => false).finally(() => { pendingRepair = undefined; });
+  }
+  return pendingRepair;
+}
+
 async function cachedFile(url) {
   const cache = await caches.open(cacheName);
+  const current = await cache.match(url);
+  if (current || !await repairShell()) return current;
   return cache.match(url);
 }
 
-async function fetchShell(request, key) {
-  try {
-    return await fetch(request);
-  } catch (_) {
-    return await cachedFile(key) || Response.error();
+async function audioRange(response, range) {
+  const file = await response.blob();
+  const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+  const headers = new Headers(response.headers);
+  headers.delete('content-encoding');
+  headers.delete('content-length');
+  headers.set('Accept-Ranges', 'bytes');
+  let start;
+  let end;
+  if (match && (match[1] || match[2])) {
+    start = match[1] ? Number(match[1]) : Math.max(0, file.size - Number(match[2]));
+    end = match[1] && match[2] ? Math.min(file.size - 1, Number(match[2])) : file.size - 1;
   }
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end) {
+    headers.set('Content-Range', `bytes */${file.size}`);
+    return new Response(null, {status: 416, headers});
+  }
+  headers.set('Content-Range', `bytes ${start}-${end}/${file.size}`);
+  headers.set('Content-Length', String(end - start + 1));
+  return new Response(file.slice(start, end + 1), {status: 206, headers});
+}
+
+async function serveShell(request, key) {
+  try {
+    const cached = await cachedFile(key);
+    if (cached) {
+      const range = key.startsWith(trainingAssets.href) && request.headers.get('range');
+      return range ? await audioRange(cached, range) : cached;
+    }
+  } catch (_) {
+    // Avoid combining a newer deployment with an older cached page.
+  }
+  return request.mode === 'navigate' ? offlineUnavailable() : Response.error();
+}
+
+function offlineUnavailable() {
+  return new Response(`<!doctype html><html lang="ar" dir="rtl"><meta charset="UTF-8">
+<title>لا يوجد اتصال | لا تنخدع</title><h1>لا يوجد اتصال</h1>
+<p>اتصل بالإنترنت لإعادة تحميل الواجهة. إذا استمرت المشكلة، أغلق التطبيق وافتحه من جديد.</p>
+<a href="./">إعادة المحاولة</a></html>`, {
+    status: 503,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Security-Policy': "default-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+      'Cache-Control': 'no-store',
+      'Referrer-Policy': 'no-referrer'
+    }
+  });
 }
 
 async function readShareForm(request) {
@@ -130,7 +206,12 @@ function shareUnavailable() {
 }
 
 async function handleShare(event) {
-  const page = await cachedFile(shellPage.href);
+  let page;
+  try {
+    page = await cachedFile(shellPage.href);
+  } catch (_) {
+    return shareUnavailable();
+  }
   if (!page) return shareUnavailable();
 
   let link = '';
@@ -164,16 +245,31 @@ self.addEventListener('fetch', (event) => {
   }
   if (request.method !== 'GET') return;
   if (request.mode === 'navigate' && url.href === scope.href) {
-    event.respondWith(fetchShell(request, shellPage.href));
+    event.respondWith(serveShell(request, shellPage.href));
   } else if (cacheableFiles.has(url.href)) {
-    event.respondWith(fetchShell(request, url.href));
+    event.respondWith(serveShell(request, url.href));
   }
 });
 
+async function acceptUpdate(client, reply) {
+  const windows = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
+  if (windows.some((other) => other.id !== client.id && other.url.startsWith(scope.href))) {
+    reply.postMessage({update: 'other-tabs'});
+    return;
+  }
+  await self.skipWaiting();
+  reply.postMessage({update: 'accepted'});
+}
+
 self.addEventListener('message', (event) => {
-  if (event.data?.type !== 'take-shared-link' || !event.source?.id || !event.ports[0]) return;
-  const clientId = event.source.id;
-  const link = pendingShares.get(clientId) || '';
-  pendingShares.delete(clientId);
-  event.ports[0].postMessage({link});
+  const client = event.source;
+  const reply = event.ports[0];
+  if (!client?.id || client.type !== 'window' || !client.url.startsWith(scope.href) || !reply) return;
+  if (event.data?.type === 'activate-shell-update') {
+    event.waitUntil(acceptUpdate(client, reply));
+  } else if (event.data?.type === 'take-shared-link') {
+    const link = pendingShares.get(client.id) || '';
+    pendingShares.delete(client.id);
+    reply.postMessage({link});
+  }
 });

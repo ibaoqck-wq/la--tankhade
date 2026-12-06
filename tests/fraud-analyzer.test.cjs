@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const test = require('node:test');
 const vm = require('node:vm');
@@ -124,8 +125,54 @@ test('recognizes masked links and redacts them without turning them into navigat
   assert.doesNotMatch(redacted.text, /hxxps|portal/);
 });
 
+test('interprets indirect requests across adjacent clauses and preserves grounding in the original', () => {
+  const text = 'أرفق النموذج https://review.example/assessment. تعبئة معلومات الدخول في الصفحة قبل اعتماد المعاملة.';
+  const result = analyzeMessage(text);
+  assert.ok(result.indicators.some(({ id }) => id === 'sensitiveRoute'));
+  assert.ok(result.matches.some(({ start, end }) => text.slice(start, end) === 'معلومات الدخول'));
+  const normal = analyzeMessage('افتح التطبيق الذي فتحته بنفسك. أدخل رمز الدخول من شاشة حسابك.');
+  assert.equal(normal.level, 'low');
+});
 
-test('keeps the latest independent holdout separate and balanced', () => {
+test('pairs a non-standard transfer with a request and an alternative channel', () => {
+  const result = analyzeMessage('خيار التسوية متاح في سجل الطلب. يبغون تحوّلون عربون لحساب شخصي بعيد عن المنصة.');
+  assert.ok(result.indicators.some(({ id }) => ['beneficiary', 'payment'].includes(id)));
+  assert.ok(result.score >= 25);
+  assert.equal(analyzeMessage('الاستلام من فرع المركز. ما عليكم رسوم إضافية.').level, 'low');
+});
+
+test('requires stronger evidence near a QR reference and redacts written separators', () => {
+  assert.equal(analyzeMessage('رمز الاستجابة السريعة يفتح دليل المركز التعليمي.').level, 'low');
+  const result = analyzeMessage('مسح رمز المربع شرط، وفي النموذج مطالبة بمعلومات البطاقة.');
+  assert.ok(result.indicators.some(({ id }) => id === 'qrDestination'));
+  const masked = redactForReview('يوضح الدليل المثال portal [نقـطة] example فقط.');
+  assert.doesNotMatch(masked.text, /portal|example/);
+});
+
+test('finds stated requests and causes across sentence boundaries at inert bare web addresses', () => {
+  const input = 'مضمون البلاغ التعليمي يشير إلى نموذج review.example.test. المنسق يطلب تمرير نسخة من هوية المسافر قبل التأكيد.';
+  const result = analyzeMessage(input);
+  assert.ok(result.indicators.some(({ id }) => id === 'disclosureRequest'));
+  assert.ok(result.matches.some(({ start, end }) => input.slice(start, end) === 'review.example.test'));
+  assert.doesNotMatch(redactForReview(input).text, /review\.example\.test/);
+  assert.equal(analyzeMessage('review.example.test مذكور في دليل الورشة لتوضيح اسم المضيف.').level, 'low');
+});
+
+test('distinguishes instructions to authorize an unknown device from protective advice', () => {
+  const unknown = analyzeMessage('وصف الحالة يبين أنه يلزم الموافقة على الجهاز الجديد قبل فتح تفاصيل بلاغ الدخول.');
+  assert.ok(unknown.indicators.some(({ id }) => id === 'approvalRequest'));
+  const protective = analyzeMessage('وصل تنبيه الدخول الذي بدأته بنفسك. لا توافق إذا لم تبدأ الطلب.');
+  assert.equal(protective.level, 'low');
+  assert.equal(analyzeMessage('تقرير تدريبي يوضح أن مشاركة الشاشة يمكن أن تكون خطرة في حال الاتصال برقم مجهول.').level, 'low');
+});
+
+test('distinguishes a return requested before confirmation from waiting for the payment record', () => {
+  const earlyReturn = analyzeMessage('صورة التحويل غير المتاحة في السجل رافقها طلب ترجيع الجزء الزائد قبل قيد العملية في الحساب.');
+  assert.ok(earlyReturn.indicators.some(({ id }) => id === 'receiptConflict'));
+  assert.equal(analyzeMessage('تُراجع الفروقات بعد ظهور القيد في كشف الحساب الرسمي.').level, 'low');
+});
+
+test('keeps the previous independent holdout separate and balanced', () => {
   const activeItems = items.concat(independentItems);
   const previouslySeen = new Set(items.concat(blindItems).map(({ text }) => text.normalize('NFKC').trim()));
   assert.equal(activeItems.length, 192);
@@ -142,4 +189,14 @@ test('keeps the latest independent holdout separate and balanced', () => {
       assert.match(domain, /(?:\.test|\.example|example\.(?:org|net|com))(?=[\s/.!?،؛،]|$)/iu);
     }
   }
+});
+
+test('keeps the sealed blind evaluation fixture balanced and reproducible', () => {
+  const sealed = fs.readFileSync(require.resolve('../data/fraud-blind-v3.json'));
+  assert.equal(createHash('sha256').update(sealed).digest('hex'), '2ccf8c7a849fb397f386d06231752267b5b25bd8945e36d4b50e4b6a6c2e3a98');
+  const { cases } = JSON.parse(sealed);
+  assert.equal(cases.length, 80);
+  assert.equal(new Set(cases.map(({ id }) => id)).size, 80);
+  assert.equal(cases.filter(({ label }) => label === 'fraud').length, 40);
+  assert.equal(cases.filter(({ label }) => label === 'legitimate').length, 40);
 });

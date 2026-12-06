@@ -31,6 +31,10 @@
     crypto: 'يتطلب إنشاء الرمز والتحقق منه متصفحاً حديثاً واتصالاً آمناً.'
   };
 
+  const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const hasFields = (value, fields) => isRecord(value) && Object.keys(value).length === fields.length
+    && fields.every((field) => Object.hasOwn(value, field));
+
   const normalizeCode = (text) => {
     const compact = String(text).replace(/[\s-]/g, '').toLowerCase();
     return /^[a-f0-9]{32}$/.test(compact) ? compact : null;
@@ -52,39 +56,41 @@
   }
 
   function validNeeds(record) {
-    return record && typeof record === 'object'
-      && Object.keys(record).length === Object.keys(NEED_FIELDS).length
-      && Object.entries(NEED_FIELDS).every(([key, [, options]]) => Object.hasOwn(options, record[key]));
+    return hasFields(record, Object.keys(NEED_FIELDS))
+      && Object.entries(NEED_FIELDS).every(([key, [, options]]) => typeof record[key] === 'string' && Object.hasOwn(options, record[key]));
   }
 
   function validStage(record, phase) {
-    return record && typeof record === 'object'
-      && Object.keys(record).length === 3
+    return hasFields(record, ['day', 'score', 'twoFactor'])
       && Number.isSafeInteger(record.day) && record.day >= 0 && record.day < 100000
       && Number.isInteger(record.score) && record.score >= 0 && record.score <= 3
       && (phase === 'pre' ? record.twoFactor === null : TWO_FACTOR.includes(record.twoFactor));
   }
 
   function validTimeline(stages) {
-    if (!stages || typeof stages !== 'object' || !validStage(stages.pre, 'pre')) return false;
+    if (!isRecord(stages) || !Object.hasOwn(stages, 'pre') || !validStage(stages.pre, 'pre')) return false;
     if (!Object.entries(stages).every(([phase, record]) => Object.hasOwn(PHASES, phase) && validStage(record, phase))) return false;
     if (stages.post && stages.post.day < stages.pre.day) return false;
     if (!stages.followup) return true;
     return stages.post && stages.followup.day >= stages.post.day + 21 && stages.followup.day <= stages.post.day + 28;
   }
 
+  function parseStoredStudy(raw) {
+    if (raw === null) return { stages: {}, needs: {} };
+    if (typeof raw !== 'string' || raw.length > 240000) throw new Error('storage');
+    const state = JSON.parse(raw);
+    if (!hasFields(state, ['stages', 'needs']) || !isRecord(state.stages) || !isRecord(state.needs)) throw new Error('storage');
+    const timelines = Object.entries(state.stages);
+    const surveys = Object.entries(state.needs);
+    if (timelines.length > MAX_PARTICIPANTS || surveys.length > MAX_PARTICIPANTS
+        || !timelines.every(([key, row]) => isDigest(key) && validTimeline(row))
+        || !surveys.every(([key, row]) => isDigest(key) && validNeeds(row))) throw new Error('storage');
+    return state;
+  }
+
   function readStorage() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw === null) return { stages: {}, needs: {} };
-      if (raw.length > 240000) throw new Error('storage');
-      const { stages, needs } = JSON.parse(raw);
-      const timelines = Object.entries(stages);
-      const surveys = Object.entries(needs);
-      if (timelines.length > MAX_PARTICIPANTS || surveys.length > MAX_PARTICIPANTS
-          || !timelines.every(([key, row]) => isDigest(key) && validTimeline(row))
-          || !surveys.every(([key, row]) => isDigest(key) && validNeeds(row))) throw new Error('storage');
-      return { stages, needs };
+      return parseStoredStudy(localStorage.getItem(STORAGE_KEY));
     } catch (_) {
       throw new Error('storage');
     }
@@ -94,6 +100,7 @@
     const persist = () => {
       const state = readStorage();
       const result = change(state);
+      if (result.error) return result;
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (_) {
@@ -164,11 +171,69 @@
         needs[key] = nonzero.length >= 2 && nonzero.every(publicCount) ? counts : null;
       }
     }
-    return { asOf: iso(day), minimumGroup: MIN_GROUP, phases, postPair: summarize('post'), followupPair: summarize('followup'), twoFactor, needs };
+    let postPair = summarize('post');
+    const followupPair = summarize('followup');
+    if (postPair && followupPair && postPair.n > followupPair.n && postPair.n - followupPair.n < MIN_GROUP) postPair = null;
+    return { asOf: iso(day), minimumGroup: MIN_GROUP, phases, postPair, followupPair, twoFactor, needs };
+  }
+
+  function dateValue(text) {
+    if (typeof text !== 'string' || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(text)) return NaN;
+    const timestamp = Date.parse(text);
+    return Number.isFinite(timestamp) && iso(timestamp / DAY_MS) === text ? timestamp : NaN;
+  }
+
+  function validFollowup(range) {
+    return hasFields(range, ['start', 'end']) && dateValue(range.end) - dateValue(range.start) === 7 * DAY_MS;
+  }
+
+  function checkedReceipt(status, payload, phase) {
+    if (!isRecord(payload)) throw new Error('connection');
+    if (status !== 200 && status !== 201) {
+      if (status === 429) return { error: 'rate' };
+      if (status >= 400 && status < 500 && typeof payload.error === 'string' && Object.hasOwn(ERRORS, payload.error)) {
+        return { error: payload.error, followup: validFollowup(payload.followup) ? payload.followup : null };
+      }
+      throw new Error('connection');
+    }
+    if (phase === null) {
+      if (!hasFields(payload, ['status']) || payload.status !== 'recorded') throw new Error('connection');
+      return {};
+    }
+    if (!hasFields(payload, ['status', 'score', 'followup']) || payload.status !== 'recorded'
+        || !Number.isInteger(payload.score) || payload.score < 0 || payload.score > 3
+        || ((phase !== 'pre' || payload.followup !== null) && !validFollowup(payload.followup))) throw new Error('connection');
+    return payload;
+  }
+
+  function validPublicMetrics(data) {
+    const count = (n) => Number.isSafeInteger(n) && n >= MIN_GROUP;
+    const score = (n) => Number.isFinite(n) && n >= 0 && n <= 3;
+    const isPair = (row, fields) => hasFields(row, ['n', ...fields]) && count(row.n) && fields.every((phase) => score(row[phase]));
+    const validReports = (row) => hasFields(row, ['n', 'activated']) && count(row.n) && count(row.activated) && count(row.n - row.activated);
+    if (!hasFields(data, ['asOf', 'minimumGroup', 'phases', 'postPair', 'followupPair', 'twoFactor', 'needs'])
+        || data.minimumGroup !== MIN_GROUP || (data.asOf !== null && !Number.isFinite(dateValue(data.asOf)))
+        || !hasFields(data.phases, Object.keys(PHASES)) || Object.values(data.phases).some((n) => n !== null && !count(n))
+        || !hasFields(data.twoFactor, ['post', 'followup']) || Object.values(data.twoFactor).some((row) => row !== null && !validReports(row))) return false;
+    if (data.postPair !== null && (!isPair(data.postPair, ['pre', 'post']) || data.postPair.n !== data.phases.post)) return false;
+    if (data.followupPair !== null && (!isPair(data.followupPair, ['pre', 'post', 'followup']) || data.followupPair.n !== data.phases.followup)) return false;
+    if (data.postPair && data.followupPair && data.postPair.n !== data.followupPair.n && data.postPair.n - data.followupPair.n < MIN_GROUP) return false;
+    if (data.asOf === null) {
+      return [data.postPair, data.followupPair, data.needs, ...Object.values(data.phases), ...Object.values(data.twoFactor)].every((value) => value === null);
+    }
+    if (data.needs === null) return true;
+    if (!hasFields(data.needs, ['n', ...Object.keys(NEED_FIELDS)]) || !count(data.needs.n)) return false;
+    return Object.entries(NEED_FIELDS).every(([field, [, options]]) => {
+      const groups = data.needs[field];
+      if (groups === null) return true;
+      if (!hasFields(groups, Object.keys(options))) return false;
+      const sizes = Object.values(groups).filter((n) => n !== 0);
+      return sizes.length >= 2 && sizes.every(count) && sizes.reduce((sum, n) => sum + n, 0) === data.needs.n;
+    });
   }
 
   if (typeof module === 'object' && module.exports) {
-    module.exports = { normalizeCode, codeDigest, addStage, addNeeds, collectMetrics };
+    module.exports = { normalizeCode, codeDigest, addStage, addNeeds, collectMetrics, parseStoredStudy, checkedReceipt, validPublicMetrics };
   }
   if (typeof document === 'undefined') return;
 
@@ -200,6 +265,46 @@
       codeField.select();
       assessmentStatus.textContent = 'احتفظ بنسخة خاصة من الرمز لاستخدامها في جميع المراحل.';
     });
+    if (!shared) {
+      const clear = document.createElement('button');
+      clear.className = 'btn btn-outline';
+      clear.type = 'button';
+      clear.textContent = 'امسح بيانات هذا الرمز محلياً';
+      get('copy-code').after(clear);
+      clear.addEventListener('click', async () => {
+        if (!normalizeCode(codeField.value)) {
+          assessmentStatus.textContent = ERRORS.code;
+          codeField.focus();
+          return;
+        }
+        const submitButtons = [get('assessment-submit'), get('needs-submit')];
+        if (submitButtons.some((button) => button.disabled)) {
+          assessmentStatus.textContent = 'انتظر حتى يكتمل حفظ المشاركة ثم حاول مرة أخرى.';
+          return;
+        }
+        if (!window.confirm('هل تريد مسح مراحل التقييم والاستبيان لهذا الرمز من هذا المتصفح؟')) return;
+        clear.disabled = true;
+        submitButtons.forEach((button) => { button.disabled = true; });
+        try {
+          const [stages, needs] = await Promise.all(['stages', 'needs'].map((purpose) => codeDigest(codeField.value, purpose)));
+          await storeLocally((state) => {
+            delete state.stages[stages];
+            delete state.needs[needs];
+            return {};
+          });
+          assessmentStatus.textContent = 'مُسحت بيانات هذا الرمز من هذا المتصفح.';
+          surveyStatus.textContent = '';
+          codeField.value = '';
+          await refreshDashboard();
+        } catch (error) {
+          assessmentStatus.textContent = ERRORS[error.message] || ERRORS.storage;
+        } finally {
+          clear.disabled = false;
+          submitButtons.forEach((button) => { button.disabled = false; });
+        }
+      });
+    }
+
     get('copy-code').addEventListener('click', async () => {
       const code = normalizeCode(codeField.value);
       if (!code) {
@@ -233,7 +338,7 @@
           method: 'POST', cache: 'no-store', redirect: 'error',
           headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
         });
-        return await response.json();
+        return checkedReceipt(response.status, await response.json(), payload.phase ?? null);
       } catch (_) {
         throw new Error('connection');
       }
@@ -310,9 +415,11 @@
         if (!pair) continue;
         const finalScore = pair.followup ?? pair.post;
         const change = Math.round((finalScore - pair.pre) * 100) / 100;
-        const display = `من ${pair.pre} إلى ${finalScore} من 3 · التغير ${change} · ${pair.n} مشاركاً مطابقاً`;
+        const postAverage = pair.followup === undefined ? '' : ` · المتوسط البعدي ${pair.post} من 3`;
+        const display = `من ${pair.pre} إلى ${finalScore} من 3${postAverage} · التغير ${change} · ${pair.n} مشاركاً مطابقاً`;
         show(metrics, 'سلوك', label, pair.n, change, display, 'درجة من 3');
         rows.push(['سلوك', `${label} — المتوسط القبلي`, pair.n, pair.pre, 'درجة من 3']);
+        if (pair.followup !== undefined) rows.push(['سلوك', `${label} — المتوسط البعدي`, pair.n, pair.post, 'درجة من 3']);
         rows.push(['سلوك', `${label} — المتوسط في المرحلة الأخيرة`, pair.n, finalScore, 'درجة من 3']);
       }
       if (!rows.length) metrics.append(node('p', 'البيانات المتاحة أقل من حد عرض النتائج.'));
@@ -339,7 +446,8 @@
         }
       }
       const basis = shared ? 'مشاركات خادم الدراسة' : 'المشاركات المحفوظة في هذا المتصفح';
-      dashboardStatus.textContent = `${basis} حتى ${data.asOf} بتوقيت الرياض. يبدأ العرض من ${data.minimumGroup} مشاركات وفق قواعد الخصوصية. بيانات الدراسة مستقلة عن الأرقام التوضيحية في لوحة الأثر.`;
+      const period = data.asOf === null ? 'بانتظار اعتماد أول تقرير مجمّع.' : `حتى ${data.asOf} بتوقيت الرياض.`;
+      dashboardStatus.textContent = `${basis}. ${period} يبدأ العرض من ${data.minimumGroup} مشاركات وفق قواعد الخصوصية. بيانات الدراسة مستقلة عن الأرقام التوضيحية في لوحة الأثر.`;
       exportRows = rows.map((row) => [basis, data.asOf, ...row]);
       download.disabled = exportRows.length === 0;
     }
@@ -355,6 +463,7 @@
         } else {
           data = collectMetrics(readStorage(), today());
         }
+        if (!validPublicMetrics(data)) throw new Error('connection');
         if (version === dashboardVersion) renderDashboard(data);
       } catch (error) {
         if (version !== dashboardVersion) return;

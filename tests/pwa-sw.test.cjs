@@ -6,31 +6,55 @@ const {runInNewContext} = require('node:vm');
 
 const scope = 'https://app.example/la--tankhade/';
 const source = readFileSync(resolve(__dirname, '../sw.js'), 'utf8');
+const shellVersion = Number(/^const shellVersion = (\d+);$/m.exec(source)[1]);
+const cachePrefix = `la-tankhade-shell:${scope}:`;
+const shellURL = `${scope}index.html`;
+const audioURL = `${scope}assets/training/call.mp3`;
 const shellContents = '<!doctype html><title>Test shell</title>';
 const sharedLink = 'https://destination.example/private-path?test=local-value#test-fragment';
 
-function worker() {
+function worker({initialFiles = true, deployedVersion, windows = [], cacheNames = []} = {}) {
   const listeners = new Map();
+  const files = new Set(initialFiles ? [shellURL, audioURL] : []);
   const cachedURLs = [];
   const networkURLs = [];
   const timers = [];
+  const deletedCaches = [];
+  let acceptedUpdates = 0;
   const cache = {
-    addAll: async (requests) => cachedURLs.push(...requests),
-    match: async (url) => url === `${scope}index.html` ? new Response(shellContents) : undefined
+    addAll: async (requests) => {
+      cachedURLs.push(...requests);
+      requests.forEach((request) => files.add(request.url));
+    },
+    match: async (url) => {
+      if (!files.has(url)) return undefined;
+      if (url === audioURL) return new Response('audio-sample', {headers: {'Content-Type': 'audio/mpeg'}});
+      return new Response(shellContents);
+    }
   };
   runInNewContext(source, {
     self: {
       registration: {scope},
-      addEventListener: (name, listener) => listeners.set(name, listener)
+      addEventListener: (name, listener) => listeners.set(name, listener),
+      clients: {matchAll: async () => windows, claim: async () => {}},
+      skipWaiting: async () => { acceptedUpdates += 1; }
     },
-    caches: {open: async () => cache},
+    caches: {
+      open: async () => cache,
+      keys: async () => cacheNames,
+      delete: async (name) => deletedCaches.push(name)
+    },
     fetch: async (request) => {
       networkURLs.push(request.url);
+      if (deployedVersion !== undefined && request.url === `${scope}sw.js`) {
+        return new Response(`const shellVersion = ${deployedVersion};`);
+      }
       throw new Error('Offline test');
     },
     URL,
     URLSearchParams,
     TextDecoder,
+    Headers,
     Request,
     Response,
     setTimeout: (handler) => timers.push(handler)
@@ -39,9 +63,11 @@ function worker() {
     cachedURLs,
     networkURLs,
     timers,
-    install() {
+    deletedCaches,
+    get acceptedUpdates() { return acceptedUpdates; },
+    lifecycle(name) {
       let completion;
-      listeners.get('install')({waitUntil: (promise) => { completion = promise; }});
+      listeners.get(name)({waitUntil: (promise) => { completion = promise; }});
       return completion;
     },
     request(request, resultingClientId = '') {
@@ -49,14 +75,21 @@ function worker() {
       listeners.get('fetch')({request, resultingClientId, respondWith: (promise) => { response = promise; }});
       return response;
     },
-    claim(id) {
-      let link;
+    async message(type, id, url = scope) {
+      let reply;
+      let handling;
       listeners.get('message')({
-        data: {type: 'take-shared-link'},
-        source: {id},
-        ports: [{postMessage: (reply) => { link = reply.link; }}]
+        data: {type},
+        source: {id, url, type: 'window'},
+        ports: [{postMessage: (response) => { reply = response; }}],
+        waitUntil: (promise) => { handling = promise; }
       });
-      return link;
+      await handling;
+      return reply;
+    },
+    async claim(id) {
+      const result = await this.message('take-shared-link', id);
+      return result.link;
     }
   };
 }
@@ -67,10 +100,12 @@ function sharePost(values) {
   return {url, method: 'POST', mode: 'navigate', headers: request.headers, body: request.body};
 }
 
+const navigate = {url: scope, method: 'GET', mode: 'navigate'};
+
 test('offline precache is limited to exact static same-origin shell resources', async () => {
   const app = worker();
-  await app.install();
-  assert(app.cachedURLs.some((request) => request.url === `${scope}index.html`));
+  await app.lifecycle('install');
+  assert(app.cachedURLs.some((request) => request.url === shellURL));
   assert(app.cachedURLs.some((request) => request.url === `${scope}manifest.webmanifest`));
   assert(app.cachedURLs.every((request) => request.url.startsWith(scope) && request.credentials === 'omit'));
   assert(app.cachedURLs.every((request) => !/\/api\/|share-target|[?#]/.test(request.url)));
@@ -80,9 +115,10 @@ test('shared links are consumed once by the receiving client, without network or
   const app = worker();
   const response = await app.request(sharePost({url: sharedLink}), 'receiver');
   assert.equal(await response.text(), shellContents);
-  assert.equal(app.claim('another-window'), '');
-  assert.equal(app.claim('receiver'), sharedLink);
-  assert.equal(app.claim('receiver'), '');
+  assert.equal(await app.claim('another-window'), '');
+  assert.equal(await app.message('take-shared-link', 'receiver', 'https://app.example/other-app/'), undefined);
+  assert.equal(await app.claim('receiver'), sharedLink);
+  assert.equal(await app.claim('receiver'), '');
   assert.deepEqual(app.cachedURLs, []);
   assert.deepEqual(app.networkURLs, []);
 });
@@ -91,18 +127,61 @@ test('share requires a single bounded web URL and expires unread input', async (
   const app = worker();
   await app.request(sharePost({text: `Example ${sharedLink}`}), 'receiver');
   app.timers[0]();
-  assert.equal(app.claim('receiver'), '');
+  assert.equal(await app.claim('receiver'), '');
   await app.request(sharePost({text: `${sharedLink} https://second.example/`}), 'receiver');
-  assert.equal(app.claim('receiver'), '');
+  assert.equal(await app.claim('receiver'), '');
   await app.request(sharePost({text: 'a'.repeat(132 * 1024)}), 'receiver');
-  assert.equal(app.claim('receiver'), '');
+  assert.equal(await app.claim('receiver'), '');
 });
 
-test('worker returns the shell when offline and leaves API calls to the network', async () => {
+test('active shell is served cache-first and API calls are left to the network', async () => {
   const app = worker();
-  const response = await app.request({url: scope, method: 'GET', mode: 'navigate'});
+  const response = await app.request(navigate);
   assert.equal(await response.text(), shellContents);
   assert.equal(app.request({url: `${scope}api/metrics`, method: 'GET', mode: 'cors'}), undefined);
   assert.equal(app.request({url: `${scope}api/assessments`, method: 'POST', mode: 'cors'}), undefined);
-  assert.deepEqual(app.networkURLs, [scope]);
+  assert.deepEqual(app.networkURLs, []);
+});
+
+test('missing cache recovers only when the deployed revision matches the active worker', async () => {
+  const matching = worker({initialFiles: false, deployedVersion: shellVersion});
+  assert.equal(await (await matching.request(navigate)).text(), shellContents);
+  assert.deepEqual(matching.networkURLs, [`${scope}sw.js`]);
+  assert(matching.cachedURLs.length > 20);
+
+  for (const deployedVersion of [shellVersion + 1, undefined]) {
+    const unavailable = worker({initialFiles: false, deployedVersion});
+    const response = await unavailable.request(navigate);
+    assert.equal(response.status, 503);
+    assert.match(await response.text(), /لا يوجد اتصال/);
+    assert.deepEqual(unavailable.cachedURLs, []);
+  }
+});
+
+test('update waits for consent and refuses takeover while another app page is open', async () => {
+  const windows = [{id: 'sender', url: scope}, {id: 'another-tab', url: `${scope}index.html`}];
+  const app = worker({windows});
+  assert.equal(app.acceptedUpdates, 0);
+  assert.equal((await app.message('activate-shell-update', 'sender')).update, 'other-tabs');
+  assert.equal(app.acceptedUpdates, 0);
+  windows[1].url = 'https://app.example/unrelated-app/';
+  assert.equal((await app.message('activate-shell-update', 'sender')).update, 'accepted');
+  assert.equal(app.acceptedUpdates, 1);
+});
+
+test('activation discards only older versions of the same scope', async () => {
+  const oldCache = `${cachePrefix}${shellVersion - 1}`;
+  const app = worker({cacheNames: [oldCache, `${cachePrefix}${shellVersion}`, `${cachePrefix}${shellVersion + 1}`, 'unrelated']});
+  await app.lifecycle('activate');
+  assert.deepEqual(app.deletedCaches, [oldCache]);
+});
+
+test('offline training audio supports byte ranges', async () => {
+  const app = worker();
+  const request = new Request(audioURL, {headers: {Range: 'bytes=6-11'}});
+  const response = await app.request(request);
+  assert.equal(response.status, 206);
+  assert.equal(response.headers.get('Content-Range'), 'bytes 6-11/12');
+  assert.equal(await response.text(), 'sample');
+  assert.deepEqual(app.networkURLs, []);
 });
