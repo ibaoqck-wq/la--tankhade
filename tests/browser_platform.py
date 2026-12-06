@@ -7,6 +7,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import tempfile
 import threading
+from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -126,13 +127,18 @@ def check_page(browser, site, profile, use_flask, axe_path):
     errors = []
     outside = []
     api_requests = []
+    site_url = urlsplit(site)
+    local_origin = f"{site_url.scheme}://{site_url.netloc}/"
 
     def route_request(route):
-        if not route.request.url.startswith("http://127.0.0.1:"):
-            outside.append(route.request.url)
+        url = route.request.url
+        # WebKit also routes same-origin object URLs used by the browser itself.
+        # They read in-memory objects and never send a network request.
+        if url.startswith((local_origin, f"blob:{local_origin}")):
+            route.continue_()
+        else:
+            outside.append(url)
             route.abort()
-            return
-        route.continue_()
 
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("request", lambda request: api_requests.append(request.url) if "/api/" in request.url else None)
