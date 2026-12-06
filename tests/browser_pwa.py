@@ -10,6 +10,8 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
+from browser_platform import no_scan_requests
+
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = '/la--tankhade/'
@@ -125,11 +127,13 @@ def check_accessibility(page):
     page.locator('#highContrastBtn').click()
     expect(page.locator('#highContrastBtn')).to_have_attribute('aria-pressed', 'false')
 
-    page.evaluate('(link) => navigator.clipboard.writeText(link)', CLIPBOARD_LINK)
-    page.locator('#accessiblePasteBtn').click()
-    expect(page.locator('#simpleScanResult')).to_contain_text('لا تتوفر أدلة كافية للحكم')
-    expect(page.locator('#metaHost')).to_have_text('example.com')
-    expect(page.locator('#linkResult progress')).to_have_count(0)
+    with no_scan_requests(page):
+        page.evaluate('(link) => navigator.clipboard.writeText(link)', CLIPBOARD_LINK)
+        page.locator('#accessiblePasteBtn').click()
+        expect(page.locator('#simpleScanResult')).to_contain_text('لا تتوفر أدلة كافية للحكم')
+        expect(page.locator('#metaHost')).to_have_text('example.com')
+        expect(page.locator('#linkResult progress')).to_have_count(0)
+        expect(page.locator('#linkResult')).to_contain_text('لم تُفعّل قائمة مؤشرات التهديد')
     page.locator('#readResultVoiceBtn').click()
     expect(page.locator('#resultVoiceStatus')).to_contain_text('محلياً')
     assert page.evaluate('mockSpoken.length') == 0
@@ -192,6 +196,7 @@ def check_sharing_and_offline(page, context, url, unexpected_posts):
     share_link(page)
     expect(page.locator('#metaHost')).to_have_text('example.net')
     expect(page.locator('#linkResult')).to_contain_text('لم تُفحص السمعة الخارجية')
+    expect(page.locator('#linkResult')).to_contain_text('لم تُفعّل قائمة مؤشرات التهديد')
     expect(page.locator('#linkResult progress')).to_have_count(0)
     expect(page.locator('#pwaShareStatus')).to_contain_text('وصل رابط')
     assert page.url == url, page.url
@@ -218,10 +223,11 @@ def check_sharing_and_offline(page, context, url, unexpected_posts):
       }
       return typeof Chart === 'function';
     }''')
-    page.locator('#simpleScanInput').fill('https://example.org/offline')
-    page.locator('#simpleScanInput').press('Enter')
-    expect(page.locator('#metaHost')).to_have_text('example.org')
-    expect(page.locator('#simpleScanResult')).to_contain_text('لا تتوفر أدلة كافية للحكم')
+    with no_scan_requests(page):
+        page.locator('#simpleScanInput').fill('https://example.org/offline')
+        page.locator('#simpleScanInput').press('Enter')
+        expect(page.locator('#metaHost')).to_have_text('example.org')
+        expect(page.locator('#simpleScanResult')).to_contain_text('لا تتوفر أدلة كافية للحكم')
     assert page.evaluate("""async () => {
       const audio = await fetch('assets/training/call-expert.mp3', {headers: {Range: 'bytes=0-9'}});
       return audio.status === 206 && (await audio.arrayBuffer()).byteLength === 10;
@@ -292,6 +298,15 @@ def main():
         with playwright.chromium.launch(**options) as browser, browser.new_context(
             permissions=['clipboard-read', 'clipboard-write'], viewport={'width': 390, 'height': 844}
         ) as context:
+            parts = urlsplit(url)
+            origin = f"{parts.scheme}://{parts.netloc}/"
+            outside = []
+
+            def block_external(route):
+                outside.append(route.request.url)
+                route.abort()
+
+            context.route(lambda target: not target.startswith((origin, f"blob:{origin}")), block_external)
             context.add_init_script(VOICE_MOCK)
             page = context.new_page()
             page.goto(url, wait_until='load')
@@ -300,6 +315,7 @@ def main():
             check_accessibility(page)
             check_sharing_and_offline(page, context, url, server.unexpected_posts)
             check_update(page, context, url, server)
+            assert not outside, outside
     print('Browser senior accessibility, private share, offline recovery, and explicit update checks passed.')
 
 

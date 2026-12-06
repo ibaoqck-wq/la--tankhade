@@ -103,6 +103,35 @@ def check_training(page):
     expect(page.locator("#training-choices button")).to_have_count(3)
 
 
+@contextmanager
+def no_scan_requests(page):
+    """Detect browser-side requests initiated by a URL analysis action."""
+    requests = []
+    sockets = []
+    popups = []
+
+    def record_request(request):
+        if request.url.startswith(("http://", "https://")):
+            requests.append((request.method, request.url))
+
+    def record_socket(socket):
+        sockets.append(socket.url)
+
+    def record_popup(popup):
+        popups.append(popup.url)
+
+    page.on("request", record_request)
+    page.on("websocket", record_socket)
+    page.on("popup", record_popup)
+    try:
+        yield
+        assert not requests and not sockets and not popups, (requests, sockets, popups)
+    finally:
+        page.remove_listener("request", record_request)
+        page.remove_listener("websocket", record_socket)
+        page.remove_listener("popup", record_popup)
+
+
 def check_first_visit(page):
     assert page.evaluate("typeof Chart === 'undefined'")
     expect(page.locator("#link-check")).to_be_in_viewport(ratio=0.2)
@@ -137,12 +166,18 @@ def check_first_visit(page):
     page.locator("#primaryPasteBtn").click()
     expect(page.locator("#primaryPasteStatus")).to_contain_text("الصق الرابط يدوياً")
     expect(page.locator("#urlInput")).to_be_focused()
+    with no_scan_requests(page):
+        check_local_url_verdicts(page)
+
+
+def check_local_url_verdicts(page):
     page.locator("#urlInput").fill("https://example.org/info")
     page.locator("#checkLinkBtn").click()
     link_result = page.locator("#linkResult")
     expect(link_result).to_contain_text("قد يفوّت الفحص")
     expect(link_result).to_contain_text("التحليل المحلي")
     expect(link_result).to_contain_text("لم تُفحص السمعة الخارجية")
+    expect(link_result).to_contain_text("لم تُفعّل قائمة مؤشرات التهديد")
     expect(link_result.locator(".badge-risk")).to_have_class("badge-risk")
     expect(link_result).to_contain_text("لا تتوفر أدلة كافية للحكم")
     expect(link_result.locator("progress")).to_have_count(0)
@@ -213,7 +248,7 @@ def check_page(browser, site, profile, use_flask, axe_path):
         route.abort()
 
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.on("request", lambda request: api_requests.append(request.url) if "/api/" in request.url else None)
+    page.on("request", lambda request: api_requests.append((request.method, request.url)) if "/api/" in request.url else None)
     context.route(is_external, block_external)
     try:
         page.goto(site, wait_until="load")
@@ -233,15 +268,16 @@ def check_page(browser, site, profile, use_flask, axe_path):
         page.locator("#highContrastBtn").click()
         page.locator("#seniorToggle").click()
 
-        page.locator("#simpleScanInput").fill("https://entry.example/path?sample=value")
-        page.locator("#simpleScanBtn").click()
-        expect(page.locator("#simpleScanResult")).to_contain_text("لا تتوفر أدلة كافية للحكم")
-        expect(page.locator("#linkResult")).not_to_contain_text("sample=value")
-        chat = page.locator("#linkResult a[href*='wa.me']").get_attribute("href")
-        assert "entry.example" in chat and "sample" not in chat
-        page.locator("#urlInput").fill("ftp://entry.example")
-        page.locator("#checkLinkBtn").click()
-        expect(page.locator("#linkResult")).to_contain_text("تعذّر")
+        with no_scan_requests(page):
+            page.locator("#simpleScanInput").fill("https://entry.example/path?sample=value")
+            page.locator("#simpleScanBtn").click()
+            expect(page.locator("#simpleScanResult")).to_contain_text("لا تتوفر أدلة كافية للحكم")
+            expect(page.locator("#linkResult")).not_to_contain_text("sample=value")
+            chat = page.locator("#linkResult a[href*='wa.me']").get_attribute("href")
+            assert "entry.example" in chat and "sample" not in chat
+            page.locator("#urlInput").fill("ftp://entry.example")
+            page.locator("#checkLinkBtn").click()
+            expect(page.locator("#linkResult")).to_contain_text("تعذّر")
 
         page.locator("#messageInput").fill("<b>نص تدريبي</b> طلب عاجل لتحديث بيانات الحساب وإرسال رمز التحقق.")
         page.locator("#analyzeMsgBtn").click()
@@ -277,7 +313,10 @@ def check_page(browser, site, profile, use_flask, axe_path):
         expect(page.locator("#saveStatus")).to_contain_text("بنجاح")
         page.locator("#impactChart").scroll_into_view_if_needed()
         expect(page.locator("#impactChart")).to_have_attribute("data-ready", "true", timeout=15_000)
-        assert bool(api_requests) == use_flask
+        expected_api_requests = {
+            ("GET", site + "api/metrics"), ("POST", site + "api/assessments"),
+        } if use_flask else set()
+        assert set(api_requests) == expected_api_requests, api_requests
 
         page.locator("#ambassador-passport").check()
         expect(page.locator("#ambassador-progress")).to_contain_text("1 من 4")

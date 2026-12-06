@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "revision": "synthetic-v1",
+  "source": "synthetic-reserved-fixtures",
+  "license": "CC0-1.0",
+  "scope": "test",
+  "generatedAt": "2026-12-06T00:00:00Z",
+  "expiresAt": "2027-01-06T00:00:00Z",
+  "hashes": [
+    "23938046e0358b7b05e85c1e16e37b3b226baf605009b86067253eb08a58d51b",
+    "2589d30109eab87ee11c0950f18436cfdf87a5d32d475c0f6421918da5d935b9",
+    "401371d5db8a3507cdd254fd408c225d016e89ae1dd8098eda91aa1ec7c0c113",
+    "44097b65a8263b46a64043e3b93e33684c24174e9684c5400191b0af711c3f8d",
+    "801f21d9c94669098e56ccd53eecdc00836ff42f79e43ecb2a190085dafbe630",
+    "c1559746b4cb81a7a8df6136a550d518be7df824069de09683fe61717c30d76b"
+  ]
+}

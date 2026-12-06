@@ -30,7 +30,9 @@ jobs:
         with:
           python-version: '3.12'
       - name: Check local asset integrity
-        run: sha256sum --check assets/SHA256SUMS
+        run: |
+          sha256sum --check assets/SHA256SUMS
+          node scripts/build-threat-snapshot.cjs --check
       - name: Test browser code
         run: |
           node --test

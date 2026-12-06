@@ -21,6 +21,7 @@ PUBLIC_ASSETS = frozenset({
     "assets/vendor/public-suffix-list-LICENSE.txt",
     "domain-boundaries.js",
     "link-scanner.js",
+    "link-intelligence.js",
     "platform.css",
     "experience.css",
     "experience.js",

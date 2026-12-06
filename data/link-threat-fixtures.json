@@ -1,0 +1,14 @@
+{
+  "revision": "synthetic-v1",
+  "generatedAt": "2026-12-06T00:00:00Z",
+  "expiresAt": "2027-01-06T00:00:00Z",
+  "urls": [
+    "https://fixture-plain.synthetic-intel.example/scenario/marked",
+    "HTTPS://FIXTURE-PLAIN.SYNTHETIC-INTEL.EXAMPLE:443/scenario/example/../marked#lesson",
+    "https://fixture-query.synthetic-intel.example/scenario/marked?case=sample&stage=one",
+    "https://fixture-encoding.synthetic-intel.example/scenario/%6Darked",
+    "http://fixture-plain.synthetic-intel.example/scenario/marked",
+    "https://fixture-port.synthetic-intel.test:8443/scenario/marked",
+    "https://fixture-fallback.synthetic-intel.invalid/scenario/marked"
+  ]
+}

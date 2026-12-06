@@ -236,18 +236,42 @@ function buildWhatsAppUrl(origin) {
   return `${OFFICIAL_WA_BASE}?text=${encodeURIComponent(message)}`;
 }
 
-const linkScope = 'التحليل المحلي لبنية الرابط. لم تُفحص السمعة الخارجية.';
+function linkScope(assessment) {
+  const snapshot = {
+    'not-checked': 'لم تُفعّل قائمة مؤشرات التهديد.',
+    unavailable: 'تعذّر فحص قائمة مؤشرات التهديد.',
+    stale: 'انتهت صلاحية قائمة مؤشرات التهديد.',
+    miss: 'لم يظهر تطابق في قائمة المؤشرات المتاحة.',
+    match: 'ظهر تطابق دقيق في قائمة مؤشرات التهديد.'
+  }[assessment.layers.snapshot.status];
+  const external = {
+    'not-checked': 'لم تُفحص السمعة الخارجية.',
+    unavailable: 'تعذّر فحص السمعة الخارجية.',
+    stale: 'انتهت صلاحية نتيجة السمعة الخارجية.',
+    miss: 'لم يظهر تطابق في فحص السمعة الخارجية.',
+    match: 'أكد مصدر السمعة تطابقاً مع مؤشر تهديد.'
+  }[assessment.layers.external.status];
+  return ['التحليل المحلي لبنية الرابط.', snapshot, external].filter(Boolean).join(' ');
+}
 const linkPrecaution = 'لا تُدخل كلمة المرور أو رمز التحقق عبر رابط جاءك في رسالة. افتح الموقع أو التطبيق من قناتك المعتادة.';
 
-function renderLinkVerdict(box, band) {
-  const state = band === 'unknown' ? {
-    label: 'لا تتوفر أدلة كافية للحكم',
+function renderLinkVerdict(box, result, assessment) {
+  const { verdict } = assessment;
+  const band = verdict === 'known-threat' || result.riskLevel === 'high' ? 'high'
+    : verdict === 'suspicious' ? 'medium' : result.riskLevel;
+  const state = verdict === 'known-threat' ? {
+    ...RISK_STATES.high,
+    label: 'تهديد معروف',
+    advice: 'وجد الفاحص تطابقاً دقيقاً مع مؤشر تهديد. لا تفتح الرابط ولا تشارك بياناتك.'
+  } : verdict === 'unknown' ? {
+    label: band === 'low' ? 'غير معروف · مؤشرات اشتباه منخفضة' : 'لا تتوفر أدلة كافية للحكم',
     symbol: '؟',
     advice: 'قد يفوّت الفحص حالات احتيال. تحقّق من المرسل والوجهة عبر قناة تعرفها.'
   } : RISK_STATES[band];
+  const scope = linkScope(assessment);
   box.replaceChildren(makeRiskBadge(state, band), textElement('p', state.advice, 'risk-advice'),
-    textElement('div', linkScope, 'risk-summary'), textElement('p', linkPrecaution, 'result-note'));
-  return `${state.label}. ${state.advice} ${linkScope} ${linkPrecaution}`;
+    textElement('div', scope, 'risk-summary'), textElement('p', linkPrecaution, 'result-note'));
+  return `${state.label}. ${state.advice} ${scope} ${linkPrecaution}`;
 }
 
 function linkDomainLine(label, value) {
@@ -262,20 +286,21 @@ function handleUrlAnalysis(share = false) {
   const input = document.getElementById('urlInput');
   const box = document.getElementById('linkResult');
   const result = LinkScanner.inspectUrl(input.value);
+  const assessment = LinkIntelligence.combineEvidence(result);
   box.setAttribute('data-checked', '');
 
   document.getElementById('metaProto').textContent = result.valid ? result.protocol : '—';
   document.getElementById('metaHost').textContent = result.valid ? result.hostname : '—';
   document.getElementById('metaParams').textContent = result.valid ? String(result.paramCount) : '—';
 
-  if (!result.valid) {
+  if (assessment.verdict === 'unassessable') {
     resultMessage(box, 'تعذّر التقييم', result.findings[0]);
-    box.append(textElement('p', linkScope, 'risk-summary'), textElement('p', linkPrecaution, 'result-note'));
+    box.append(textElement('p', linkScope(assessment), 'risk-summary'), textElement('p', linkPrecaution, 'result-note'));
     resultActions(box, `تعذّر تقييم الرابط. ${result.findings[0]} ${linkPrecaution}`, 'clearLinkBtn', 'urlInput');
     return;
   }
 
-  const spokenResult = renderLinkVerdict(box, result.riskLevel);
+  const spokenResult = renderLinkVerdict(box, result, assessment);
 
   const hostLine = linkDomainLine('اسم المضيف ', result.hostname);
   const domainLine = linkDomainLine('النطاق القابل للتسجيل ', result.registrableDomain || '—');
