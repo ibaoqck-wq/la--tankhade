@@ -46,12 +46,14 @@ class FlaskSecurityTests(unittest.TestCase):
                 self.assertEqual(response.headers["X-Frame-Options"], "DENY")
                 self.assertEqual(response.headers["Referrer-Policy"], "no-referrer")
                 self.assertEqual(response.headers["Cross-Origin-Resource-Policy"], "same-origin")
-                self.assertIn("microphone=()", response.headers["Permissions-Policy"])
+                self.assertIn("microphone=(self)", response.headers["Permissions-Policy"])
+                self.assertIn("camera=()", response.headers["Permissions-Policy"])
                 self.assertEqual(response.headers["Strict-Transport-Security"], "max-age=31536000")
                 policy = response.headers["Content-Security-Policy"]
                 for directive in (
                     "default-src 'none'", "script-src 'self'", "style-src 'self'", "font-src 'self'",
-                    "connect-src 'self'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+                    "connect-src 'self'", "manifest-src 'self'", "worker-src 'self'",
+                    "media-src 'self'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
                 ):
                     self.assertIn(directive, policy)
                 self.assertNotIn("unsafe-inline", policy)
@@ -59,6 +61,20 @@ class FlaskSecurityTests(unittest.TestCase):
         self.assertEqual(response.headers["Cache-Control"], "private, no-store")
         self.assertNotIn("Strict-Transport-Security", response.headers)
         self.assertNotIn("Access-Control-Allow-Origin", response.headers)
+
+    def test_pwa_assets_and_non_worker_share_fallback(self):
+        with self.client.get("/manifest.webmanifest") as manifest:
+            self.assertEqual(manifest.mimetype, "application/manifest+json")
+            self.assertEqual(manifest.get_json(force=True)["share_target"]["method"], "POST")
+        with self.client.get("/sw.js") as worker:
+            self.assertEqual(worker.status_code, 200)
+            self.assertIn("max-age=0", worker.headers["Cache-Control"])
+        response = self.client.post("/share-target", data={"url": "https://example.invalid/private"})
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.headers["Location"], "./#accessibility-tools")
+        self.assertIn("no-store", response.headers["Cache-Control"])
+        self.assertNotIn(b"example.invalid", response.data)
+        self.assertFalse(self.database.exists())
 
     def test_valid_scores_retain_zero_and_only_stored_fields(self):
         response = self.client.post(

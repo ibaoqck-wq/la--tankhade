@@ -7,8 +7,12 @@ const LinkScanner = (() => {
     'bit.ly', 'cutt.ly', 'goo.gl', 'is.gd', 'ow.ly', 'rb.gy', 'rebrand.ly', 't.co', 'tinyurl.com'
   ]);
   const REDIRECT_KEYS = new Set([
-    'continue', 'destination', 'next', 'redirect', 'redirect_to', 'redirect_uri',
-    'redirect_url', 'return', 'return_to', 'return_url', 'returnto', 'target', 'url'
+    'continue', 'destination', 'next', 'redirect', 'redirectto', 'redirecturi',
+    'redirecturl', 'return', 'returnto', 'returnurl', 'target', 'url'
+  ]);
+  const SENSITIVE_KEYS = new Set([
+    'accesstoken', 'authcode', 'idtoken', 'invitecode', 'key', 'otp', 'password', 'refreshtoken',
+    'resettoken', 'secret', 'session', 'sessionid', 'token', 'verificationcode'
   ]);
   const WORD_GROUPS = [
     {
@@ -73,11 +77,11 @@ const LinkScanner = (() => {
     );
   }
 
-  function decodePath(path) {
+  function decodeUrlText(value) {
     try {
-      return decodeURIComponent(path);
+      return decodeURIComponent(value);
     } catch {
-      return path;
+      return value;
     }
   }
 
@@ -135,6 +139,7 @@ const LinkScanner = (() => {
 
     const authorityHasUserInfo = authority.includes('@');
     const rawHostname = authority.slice(authority.lastIndexOf('@') + 1).replace(/:\d+$/, '');
+    const decodedHostname = decodeUrlText(rawHostname);
     const nonPublic = isNonPublicHost(hostname, ipv4, ipv6);
     const findings = [];
     const notes = [];
@@ -170,7 +175,7 @@ const LinkScanner = (() => {
     if (parsed.port) {
       addFinding(8, 'يستخدم الرابط منفذاً غير افتراضي. تحقق من أنه المنفذ المتوقع للجهة.');
     }
-    if (hasMixedScriptLabel(rawHostname)) {
+    if (hasMixedScriptLabel(decodedHostname)) {
       addFinding(32, 'تجمع إحدى تسميات المضيف بين أنظمة كتابة مختلفة، وقد تتشابه بعض الأحرف بصرياً.');
     } else if (labels.some((label) => label.startsWith('xn--'))) {
       notes.push('اسم نطاق دولي. قارن اسم المضيف بالقناة الرسمية، فقد تتشابه بعض الأحرف بصرياً.');
@@ -191,13 +196,16 @@ const LinkScanner = (() => {
 
     let paramCount = 0;
     let externalRedirect = false;
+    let sensitiveParameter = false;
     const parameterNames = [];
     for (const [name, value] of parsed.searchParams) {
       paramCount += 1;
       parameterNames.push(name);
-      if (!externalRedirect && REDIRECT_KEYS.has(name.toLowerCase()) && pointsToDifferentHost(value, parsed.origin, hostname)) {
+      const parameterKey = name.toLowerCase().replace(/[_-]/g, '');
+      if (!externalRedirect && REDIRECT_KEYS.has(parameterKey) && pointsToDifferentHost(value, parsed.origin, hostname)) {
         externalRedirect = true;
       }
+      if (SENSITIVE_KEYS.has(parameterKey)) sensitiveParameter = true;
     }
     if (externalRedirect) {
       addFinding(18, 'يتضمن عنوان الرابط معاملاً قد يشير إلى مضيف آخر. تحقّق من الوجهة عبر الجهة الرسمية.');
@@ -205,8 +213,11 @@ const LinkScanner = (() => {
     if (paramCount >= 8 || input.length > 250) {
       notes.push('الرابط طويل أو يحتوي على معاملات كثيرة. راجع المضيف والمسار مع الجهة المعنية.');
     }
+    if (sensitiveParameter) {
+      notes.push('تشير أسماء بعض المعاملات إلى بيانات دخول أو جلسة. شارك عنوان الموقع وحده لحماية تلك البيانات.');
+    }
 
-    const text = `${rawHostname} ${decodePath(parsed.pathname)} ${parameterNames.join(' ')}`;
+    const text = `${decodedHostname} ${decodeUrlText(parsed.pathname)} ${parameterNames.join(' ')}`;
     const words = new Set(text.normalize('NFKC').toLowerCase().replace(/\p{Mark}/gu, '').match(/[\p{L}\p{N}]+/gu));
     for (const group of WORD_GROUPS) {
       if (group.words.some((word) => words.has(word))) {

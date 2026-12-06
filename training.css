@@ -1,0 +1,55 @@
+.training-layout {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) minmax(0, 2.4fr);
+  gap: 1.25rem;
+}
+
+.training-games,
+.training-choices {
+  display: grid;
+  align-content: start;
+  gap: 0.65rem;
+}
+
+.training-games .btn,
+.training-choices .btn {
+  text-align: start;
+  justify-content: flex-start;
+}
+
+.training-games .btn[aria-pressed="true"] {
+  color: var(--primary-dark);
+  border: 2px solid currentColor;
+  background: var(--bg-tint);
+}
+
+.training-panel {
+  border-top: 4px solid var(--gold);
+}
+
+.training-panel h3 {
+  margin-block: 0.75rem;
+}
+
+.training-panel audio {
+  width: min(100%, 28rem);
+  margin-block: 0.8rem;
+}
+
+.training-timer-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 0.85rem;
+}
+
+.training-choices {
+  margin-block: 0.9rem;
+}
+
+@media (max-width: 720px) {
+  .training-layout {
+    grid-template-columns: 1fr;
+  }
+}

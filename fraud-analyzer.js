@@ -1,0 +1,468 @@
+const FraudAnalyzer = (() => {
+  const MAX_MESSAGE_LENGTH = 8000;
+  const MAX_HIGHLIGHTS = 80;
+  const MEDIUM_SCORE = 30;
+  const HIGH_SCORE = 60;
+  const URL_PATTERN = /(?:https?:\/\/|www\.)[^\s<>«»]+/giu;
+  const MASKED_LINK = /(?:hxxps?\s*[:：]\s*[/／]\s*[/／][^\s<>«»]+|https?\s*[:：]\s*[/／]\s+[/／][^\s<>«»]+|(?<![\p{L}\p{N}])(?:[\p{L}\p{N}-]{1,63}\s*(?:\[\s*[.。]\s*\]|\(\s*[.。]\s*\)|\{\s*[.。]\s*\})\s*){1,5}[\p{L}]{2,24}(?![\p{L}\p{N}])(?:[^\s<>«»]*)?)/giu;
+  const SENTENCE_PATTERN = /[^.!?؟؛\n]+/gu;
+  const TURN_PATTERN = /(?:[،,]\s*|\s+)(?:لكن|ولكن|بس|بينما|مع ذلك|في المقابل|غير ان|بالمقابل)(?=\s)/gu;
+
+  function fold(value) {
+    return value.normalize('NFKC').toLowerCase()
+      .replace(/[أإآٱ]/gu, 'ا').replace(/ى/gu, 'ي').replace(/ة/gu, 'ه')
+      .replace(/[\p{M}\p{Cf}\u0640]/gu, '');
+  }
+
+  function phrasePattern(phrases, noun = false) {
+    const alternatives = phrases.map((phrase) => {
+      const spelling = fold(phrase).replace(/ /g, '\\s+');
+      if (spelling.startsWith('ال')) return `(?:ال|لل)${spelling.slice(2)}`;
+      return noun ? `(?:ال|لل)?${spelling}` : spelling;
+    }).join('|');
+    const suffix = noun ? '(?:ه|ها|هم|نا|ك|كم|ي)?' : '';
+    return new RegExp(`(?<![\\p{L}\\p{N}])[وف]?[بل]?(?:${alternatives})${suffix}(?![\\p{L}\\p{N}])`, 'gu');
+  }
+
+  const TERMS = {
+    secret: phrasePattern([
+      'رمز التحقق', 'رمز التفعيل', 'رمز الدخول', 'رمز الأمان', 'رقم سري', 'الرقم السري', 'كلمة المرور',
+      'كلمة السر', 'رقم البطاقة', 'أرقام البطاقة', 'بيانات البطاقة', 'بيانات الدفع', 'الرمز السري',
+      'رمز البنك', 'كود التحقق', 'كود التأكيد', 'كود التفعيل', 'كود الدخول', 'رمز لمرة واحدة',
+      'رمز لمرة وحده', 'رمز المصادقة', 'الكود', 'رقم تحقق', 'رمز تحقق', 'رمز الجوال', 'كود الجوال',
+      'بطاقة بنكية', 'البطاقة البنكية', 'بيانات بنكية', 'البيانات البنكية', 'بيانات مالية', 'كلمة مرور',
+      'إثبات البطاقة', 'سؤال الأمان', 'سؤال الاسترداد', 'مفاتيح الاسترداد', 'مفتاح الاسترداد',
+      'العبارة السرية', 'عبارة الاسترداد', 'مفتاح الشبكة', 'البيانات المالية', 'تفاصيل الدفع', 'الأرقام الثلاثة خلف البطاقة', 'أرقام خلف البطاقة', 'الأرقام خلف البطاقة',
+      'بطاقة الدفع', 'بريد احتياطي', 'بريد الاسترداد', 'أول جهاز', 'رسالة التحقق', 'رسالة المصادقة',
+      'otp', 'cvv', 'pin'
+    ], true),
+    disclose: phrasePattern([
+      'أرسل', 'ارسلي', 'أرسلوا', 'يرسل', 'ترسل', 'إرسال', 'بإرسال', 'رسل', 'يرسلون', 'ارسلها',
+      'شارك', 'شاركنا', 'شاركي', 'تشارك', 'مشاركة', 'يشارك', 'تفصح', 'الإفصاح', 'عطني', 'عطنا',
+      'اعطنا', 'أعط', 'زوّد', 'زودنا', 'زودني', 'تزويد', 'قدم', 'بتقديم', 'إعطاء', 'يسلم', 'قول',
+      'قل لنا', 'يملي', 'إملاء', 'نسخ', 'اقرأه', 'يحتاج', 'تحتاج', 'يبغى', 'يبي', 'يبينا', 'يجمع', 'خانة',
+      'مطلوبة', 'سؤال عن', 'يستفسر عن'
+    ]),
+    enter: phrasePattern([
+      'أدخل', 'ادخلي', 'إدخال', 'إدخاله', 'تدخل', 'اكتب', 'اكتبي', 'بكتابة', 'اكتبوا', 'أدرج',
+      'يكتب', 'عب', 'عبي', 'تعبئة', 'يعبّي', 'يعبون', 'تعبّي', 'بإدخال'
+    ]),
+    insist: phrasePattern([
+      'يطلب', 'تطلب', 'طلب', 'طلبوا', 'يطالب', 'تطالب', 'يشترط', 'تُشترط', 'يشترطون', 'شرط',
+      'مطلوب', 'لازم', 'يلزم', 'عليك', 'عليكم', 'يجب', 'لا بد', 'ما يتم إلا', 'لن يتم بدون', 'حتى يتم',
+      'مشروط', 'مشروطة', 'تتطلب', 'يتطلب', 'مربوط', 'إلزامي', 'قبل أي معاينة', 'يربط',
+      'يطلبون', 'طلب مني', 'طالبت', 'يطالبون', 'موافقة مطلوبة', 'موافقة مصرفية مطلوبة', 'يقترح', 'تقترح'
+    ]),
+    protective: phrasePattern([
+      'لا ترسل', 'لا ترسلي', 'لا ترسلوا', 'لا تشارك', 'لا تشاركي', 'لا تشاركوا', 'لا تعطي',
+      'لا تعطيه', 'لا تعطيهم', 'لا تفصح', 'لا تدخل', 'لا تكتب', 'لا تدفع', 'لا تحوّل', 'لا تسدد',
+      'تجنب مشاركة', 'تجنب إرسال', 'امتنع عن', 'ارفض طلب', 'حذّر من', 'يحذّر من', 'تحذير من',
+      'لن نطلب', 'ما نطلب', 'ما نطلبها', 'ما يطلب منك', 'ما راح نطلب', 'لا نطلب', 'لا نطلب منك', 'عمرنا ما نطلب',
+      'إياك أن', 'يمنع مشاركة', 'ممنوع مشاركة', 'للتحذير من', 'ممنوع إرسال', 'حماية من', 'احتفظ به لنفسك',
+      'لا توافق', 'لا تفعل', 'دون طلب', 'بدون مشاركة', 'لن يطلب منك', 'ما راح يطلبون منك'
+    ]),
+    urgency: phrasePattern([
+      'عاجل', 'فوراً', 'الحين', 'دحين', 'على طول', 'سارع', 'آخر فرصة', 'ما بقى إلا', 'قبل ما',
+      'قبل نهاية اليوم', 'قبل نهاية الدوام', 'قبل إقفال الطلب', 'قبل انتهاء العد التنازلي', 'باقي دقايق', 'مهلة قصيرة', 'مهلة دقائق', 'خلال دقائق', 'خلال دقايق',
+      'خلال ساعة', 'في دقائق', 'أقرب وقت', 'بأسرع وقت', 'الآن', 'وقت محدود', 'عاجلة', 'عاجلاً',
+      'مستعجل', 'مستعجلة', 'فوري', 'فورية', 'دقايق', 'دقائق', 'على السريع', 'لحظة وحدة', 'لحظة واحدة',
+      'بنفس اللحظة', 'حالاً', 'قبل الإغلاق', 'قبل انقضاء المهلة'
+    ]),
+    threat: phrasePattern([
+      'إيقاف الحساب', 'إيقاف حسابك', 'قفل الحساب', 'قفل حسابك', 'يقفل حسابك', 'تعليق الحساب',
+      'تعليق حسابك', 'بيتوقف', 'بينقفل', 'سيتم إيقاف', 'سيتم إلغاء', 'سيتم تعليق', 'سيتم حظر',
+      'تجميد الحساب', 'يتجمد الحساب', 'تجميد حسابك', 'تجمّد حسابك', 'حظر الحساب', 'حظر حسابك',
+      'فقدان الوصول', 'إلغاء الشحنة', 'إرجاع الشحنة', 'إلغاء التوصيل', 'إلغاء الموعد', 'يفوت العرض',
+      'الحساب معلق', 'ستجمد', 'ستعلق', 'إغلاق الملف', 'حجب الحساب', 'إتلاف ملف الطالب', 'ستتضاعف',
+      'تتضاعف', 'تضيع', 'سيفقد', 'تفقد', 'بيخسر', 'يخسر المبلغ', 'السحب موقوف', 'السحب معطل'
+    ]),
+    linkAction: phrasePattern([
+      'اضغط', 'اضغطي', 'الضغط', 'افتح الرابط', 'فتح الرابط', 'يفتح الرابط', 'ينقر', 'انقر',
+      'ادخل على الرابط', 'عبر الرابط', 'من الرابط', 'هذا الرابط', 'على الرابط', 'باستخدام الرابط'
+    ]),
+    external: phrasePattern([
+      'رابط خارجي', 'رابط جديد', 'رابط مجهول', 'رابط مختصر', 'الرابط المختصر', 'رابط مختلف',
+      'نموذج خارجي', 'صفحة غير معروفة', 'صفحة ثانية', 'رقم بديل', 'رقم جديد', 'رقم شخصي',
+      'رقم غير مسجل', 'رقم ما نعرفه', 'حساب شخصي', 'حساب فردي', 'حساب جديد', 'حساب بديل',
+      'حساب باسم آخر', 'حساب فرد', 'حساب باسم فرد', 'حساب شخص', 'حساب وسيط مجهول', 'محفظة خاصة',
+      'محفظة فردية', 'محفظة شخصية', 'محفظة شخص', 'الحساب الخاص', 'الدردشة الخاصة', 'رسالة خاصة',
+      'خارج التطبيق', 'خارج المنصة', 'خارج القنوات', 'بدل التطبيق', 'بعيد عن التطبيق', 'جهة ثانية',
+      'مرسل مجهول', 'مرسل غير معروف', 'مرسل غير مسجل', 'محادثة خاصة', 'جهة غير معروفة', 'بلا اسم مؤسسة',
+      'في الخاص', 'على الخاص', 'في الشات', 'في الدردشة', 'عبر الدردشة', 'مستفيد جديد', 'مندوب مجهول',
+      'عن طريق متصل', 'طرف مجهول', 'طرف ما نعرفه', 'خارج المتجر', 'بدون فتح التطبيق', 'حساب آمن',
+      'في الدردشه', 'رسالة خارجية', 'خارج نظام الفواتير', 'ما يمر على النظام', 'بدون حماية المنصة',
+      'حساب مشرف المجموعة', 'حساب شقيق المرسل', 'حسابه الجديد', 'باسم شقيق', 'باسم أخ', 'باسم مشرف',
+      'باسم المتصل', 'جهة ما تعاملت معها', 'صندوق خاص', 'مسؤول جديد', 'المسؤول الجديد',
+      'إلى وسيط', 'لوسيط', 'خارج السوق', 'طرف غير مرتبط', 'شخص قابلته'
+    ]),
+    identity: phrasePattern([
+      'مصرف', 'البنك', 'البنكي', 'بنك', 'من البنك', 'المرسل يدعي', 'يدعي أنه', 'يدّعي', 'انتحال',
+      'الدعم الفني', 'موظف الدعم', 'ممثل الدعم', 'فريق الدعم', 'جهة حكومية', 'جهة رسمية', 'المندوب',
+      'متحدث باسم', 'يمثل جهة', 'منسوب', 'صفة رسمية', 'اسم المرسل', 'جهة معروفة', 'مرسل باسم',
+      'جهة نظامية', 'ادعى', 'مزعوم', 'منتحل', 'المنتحل', 'ممثل الشركة', 'اسم المدير', 'شعار الجهة',
+      'مقلد', 'المدير المفترض', 'صورة جهة', 'نفس صورة', 'حملة رسمية', 'خدمة العملاء', 'صفة حكومية'
+    ]),
+    verified: phrasePattern([
+      'التطبيق الرسمي', 'الموقع الرسمي', 'عبر التطبيق المعتاد', 'التطبيق المعتاد', 'التطبيق المعروف',
+      'الفرع المعتاد', 'المنصة الرسمية', 'بوابة جهة العمل', 'من حسابك الرسمي', 'داخل حسابك',
+      'داخل التطبيق', 'داخل حسابي', 'داخل حسابه', 'صفحة الشركة المعتادة', 'من قناة مستقلة',
+      'من التطبيق مباشرة', 'منصة العمل المعتمدة', 'بنتواصل من القناة الرسمية', 'القناة المعتمدة',
+      'بدون رابط', 'فتحته بنفسك', 'بدأته', 'المفتوحة بنفسك', 'رقمك المحفوظ', 'نظام الموافقات المعتاد',
+      'من التطبيق', 'المشاركة اختيارية', 'مشاركة الشاشة اختيارية', 'إيقافها من التطبيق'
+    ]),
+    payment: phrasePattern([
+      'دفع', 'ادفع', 'دفعة', 'دفعة أولى', 'الدفع', 'رسوم', 'الرسوم', 'رسماً', 'سداد', 'سدّد', 'سددوا',
+      'تحويل', 'حوّل', 'حولوا', 'الحوالة', 'حوالة', 'إيداع', 'مبلغ مالي', 'مبلغ', 'تسديد', 'تسديدها',
+      'المبلغ', 'عربون', 'عربوناً', 'رسم', 'يدفع', 'تدفع', 'دفعها', 'دفعه', 'التحويل', 'دفعة مقدمة',
+      'نقل الرصيد', 'شراء مهام', 'شحن جديد للمحفظة', 'سلفة', 'عمولة', 'تسدد', 'تحويلاً', 'يشحن رصيده',
+      'يشحن المتقدم رصيده', 'شحن الرصيد', 'سحب الرصيد', 'أنقل الباقي', 'مبالغ', 'دفع رسوم',
+      'تأمين نقدي', 'تأمين مقدم', 'نقداً', 'تسوية', 'المستفيد', 'أشتري ترقية', 'شراء ترقية'
+    ], true),
+    unexpected: phrasePattern([
+      'مسبق', 'مسبقاً', 'مقدمة', 'رسوم تفعيل', 'رسوم تسجيل', 'رسوم ملف', 'رسوم قبول', 'رسوم ضمان',
+      'رسوم إضافية', 'رسوم بسيطة', 'رسوم مستردة', 'دفعة شخصية', 'باسم شخص', 'قبل التوظيف',
+      'قبل المقابلة', 'قبل الاستلام', 'قبل التسجيل', 'قبل التسليم', 'مب موجود', 'غير متوقعة',
+      'غير مدرجة', 'غير معلنة', 'ما لها فاتورة', 'بدون فاتورة', 'دون فاتورة', 'من غير فاتورة',
+      'قبل أي معاينة', 'قبل المعاينة', 'قبل مشاهدة', 'المبلغ مقدما', 'قبل الاسترداد', 'تأمين أول',
+      'خارج العقد', 'قبل استلام', 'قبل مشاهدة العقار', 'فرق سعر قبل التوثيق', 'ما فيه إيصال',
+      'بدون إيصال', 'دون إيصال', 'قبل أي زيارة', 'بعد الحوالة', 'تأمين مقدم', 'تأمين نقدي مقدم',
+      'ما عاد تنفع', 'حتى تسترد', 'قبل استرداد', 'شراء باقة', 'شراء ترقية', 'قبل تفعيل', 'قبل اعتماد'
+    ]),
+    delivery: phrasePattern([
+      'شحنة', 'الشحنة', 'شحنتك', 'طرد', 'الطرد', 'توصيل', 'التوصيل', 'شحن', 'الشحن', 'مندوب التوصيل',
+      'إعادة تسليم', 'التسليم', 'رقم التتبع'
+    ], true),
+    reward: phrasePattern([
+      'جائزة', 'جائزتك', 'الجوائز', 'مكافأة', 'مكافأتك', 'هدية', 'ربحت', 'فزت', 'فائز', 'قرعة',
+      'سحب الجوائز', 'عرض خاص', 'فرصة نادرة', 'عرض حصري', 'مبلغ مجاني', 'الهدية', 'الجائزة', 'ربح',
+      'هدية مجانية', 'سفر مجانية', 'قسيمة مجانية', 'تذكرة سفر مجانية'
+    ], true),
+    job: phrasePattern([
+      'وظيفة', 'وظيفتك', 'توظيف', 'التوظيف', 'عرض عمل', 'التعيين', 'الترشيح', 'الوظيفي', 'المقابلة',
+      'راتب أسبوعي', 'قبول فوري', 'عرض تدريب', 'قبول نهائي'
+    ], true),
+    investment: phrasePattern([
+      'استثمار', 'الاستثمار', 'عائد', 'العائد', 'أرباح', 'الأرباح', 'مضاعفة', 'تداول', 'محفظة استثمارية',
+      'دخل يومي', 'سحب الأرباح', 'أسحب الأرباح', 'زيادة ثابتة', 'أي خسارة', 'صاحب المبلغ', 'لوحة الأرباح'
+    ], true),
+    improbable: phrasePattern([
+      'مضمون', 'مضمونة', 'ضمان الربح', 'بدون مخاطر', 'دون مخاطر', 'ما فيه خسارة', 'بلا خسارة',
+      'ضاعف فلوسك', 'يتضاعف', 'يومي ثابت', 'من دون مقابلة', 'بدون مقابلة', 'فوري', 'بشكل فوري',
+      'بدون خبرة', 'دون مشاركة', 'ما شاركت', 'بدون سحب', 'دون تسجيل مسبق', 'وعد بمكسب', 'صفر مخاطر',
+      'شراء مهام', 'عائد ثابت مرتفع', 'شحن جديد للمحفظة', 'خسارة مستحيلة', 'أي خسارة مستحيلة',
+      'كل ليلة', 'بدون ما يشوفون السيرة', 'دون مراجعة السيرة', 'سحب موقوف', 'السحب موقوف'
+    ]),
+    secrecy: phrasePattern([
+      'سرية', 'لا تعلم أحد', 'لا تقول لأحد', 'بيننا', 'بيننا بس', 'لا تتصل', 'لا تكلم أحد',
+      'يمنع الرجوع', 'تمنع الرجوع', 'يرفض المكالمة', 'لا تكلم البنك', 'لا توثق', 'لا تسجل الطلب', 'لا ترجع للفرع', 'يلغي الاعتراض', 'لو اتصلت', 'يرفض التحقق',
+      'ما يبي أحد', 'بدون مراجعة', 'ما تراجع', 'لا تخبر', 'يطلب كتمان', 'لا تبلغ', 'لا تؤكد من أحد',
+      'اللي يسأل محاسبه', 'يعطل إيصال', 'لا تستفسر', 'التوثيق مؤجل', 'مستحي يتكلم'
+    ]),
+    approval: phrasePattern([
+      'الموافقة على إشعار', 'موافقة صاحب الجوال', 'وافق على إشعار', 'اعتماد الدخول', 'موافقة على الدخول',
+      'موافقة تسجيل الدخول', 'قبول تسجيل الدخول', 'عملية مصادقة', 'إشعار موافقة', 'وافق على العملية',
+      'أوافق على إشعار', 'إشعار الدخول', 'وافقت على تنبيه', 'موافقة مصرفية', 'وافق على الإشعار'
+    ]),
+    unfamiliar: phrasePattern([
+      'ما بدأه', 'ما بدأته', 'لم تبدأه', 'بدون فتح التطبيق', 'دخول غريب', 'جهاز جديد', 'جهاز مو مألوف', 'جهاز لا تعرفه', 'جلسة مختلفة', 'اتصال غير متوقع',
+      'أنت ما طلبته', 'ما طلبتها', 'غير معتاد', 'مجهول', 'مو حسابه', 'لا أعرفه', 'ما أعرفه',
+      'ما نعرف عن', 'ما كنت فاتح', 'ما سويتها', 'لم أبدأها', 'ما عليه بيانات', 'لم أطلبها', 'سبق إلغاؤه',
+      'ألغي', 'ألغيت الشحنة', 'طلب ملغي'
+    ]),
+    remoteAccess: phrasePattern([
+      'التحكم الكامل', 'تحكم عن بعد', 'التحكم عن بعد', 'برنامج تحكم', 'صلاحية التحكم', 'تحكم بالجهاز',
+      'التحكم بجهازك', 'مشاركة الشاشة', 'مشاركة سطح المكتب', 'إتاحة الشاشة', 'عرض الشاشة كاملة'
+    ]),
+    identityDocument: phrasePattern(['صورة الهوية', 'صور هويات', 'صورة هويتك', 'هوية المستلمين', 'صورة بطاقة الهوية'], true),
+    recovery: phrasePattern(['استعادة الحساب', 'استرداد الحساب', 'تأمين الحساب', 'نموذج استرداد', 'طلب استعادة']),
+    change: phrasePattern([
+      'غير', 'تغير', 'يغير', 'تغيير', 'انتقل', 'ينتقل', 'نقل', 'استبدل', 'البديل', 'جديدة', 'جديد',
+      'تحويل الإعانة', 'تعديل جهة التحويل', 'المستفيد المعدل', 'تبديل', 'بدلوا', 'صار', 'في الهامش'
+    ]),
+    otherParty: phrasePattern([
+      'طرف ثالث', 'طرف خارجي', 'طرف آخر', 'شخص آخر', 'حساب فردي', 'حساب شخصي', 'جهة خاصة',
+      'جهة مختلفة', 'جهة أخرى', 'باسم الوسيط', 'باسمه', 'باسم الكاتب', 'باسم جهة مختلفة',
+      'باسم كاتب', 'باسم بائع', 'باسم المرسل', 'اسم شخص', 'إلى شخص', 'عهدة شخص', 'محفظة البائع',
+      'طرف غير وارد', 'لحساب المندوب', 'ليس في العقد', 'ما هو في العقد', 'ما هو مسجل', 'مو مسجل'
+    ]),
+    diversionContext: phrasePattern([
+      'عنوان الاستلام', 'جهة الاستلام', 'وجهة الاستلام', 'المستفيد', 'رقم الإيداع', 'الرقم المحول',
+      'التزام مالي', 'قسط', 'إعانة', 'تبرع', 'الفاتورة', 'فاتورة', 'التسوية', 'فاتورة مطبوعة',
+      'العقد', 'عقد', 'وجهة السداد', 'حساب', 'تسوية', 'إيداع', 'إيصال', 'شحنة', 'كشف الحساب'
+    ], true),
+    control: phrasePattern([
+      'صلاحية تحكم', 'صلاحية وصول', 'صلاحيات وصول', 'إقرار وصول', 'وصول كامل', 'الوصول لحسابك',
+      'السيطرة على الجهاز', 'تسجيل الشاشة', 'تحكم دائم', 'مشاهدة الشاشة', 'التحكم بالهاتف',
+      'تشغيل مشاركة الشاشة', 'تفعيل التحكم', 'وصول إلى الملف المالي'
+    ]),
+    consent: phrasePattern([
+      'قبول جهاز', 'وثق جهاز', 'ربط جهاز', 'إضافة جهاز', 'توثيق جهاز', 'نقل الرقم', 'نقل الشريحة',
+      'تبديل الشريحة', 'تفعيل الشريحة', 'الموافقة على العملية', 'السماح بالعملية', 'السماح بعملية',
+      'اعتماد عملية', 'ترخيص عملية', 'تأكيد التحويل', 'تأكيد الاستلام'
+    ]),
+    conditionalBefore: phrasePattern([
+      'قبل', 'ما ينفتح إلا', 'ما يفتح إلا', 'ما يتم الا', 'لا يكتمل إلا', 'بعد ما', 'لين',
+      'عشان', 'مقابل', 'مرهون', 'مربوط', 'يستلزم', 'يتوقف على', 'لن يكتمل', 'يتطلب',
+      'لا يظهر', 'لا يطلع', 'حتى يصير', 'يلزم', 'لازم', 'يشترط'
+    ]),
+    withheld: phrasePattern([
+      'صرف', 'رصيد', 'السحب', 'استرداد', 'فك الحجز', 'فك التجميد', 'استعادة الرصيد',
+      'تحرير الدفعة', 'إتاحة المبلغ', 'إظهار المبلغ', 'إظهار الفاتورة', 'معاينة',
+      'تعيين', 'فتح العرض', 'فتح التقييم', 'تقييم الطلب', 'إغلاق الطلب', 'منح المقعد',
+      'تسليم', 'استلام', 'الحوالة القادمة', 'ترخيص', 'إطلاق الدفعة'
+    ], true),
+    abnormalFee: phrasePattern([
+      'رسوم جديدة', 'رسوم فورية', 'كل محاولة', 'كل دفعة', 'كل سحب', 'رسوم لكل', 'ادفع مرتين',
+      'دفعة جديدة', 'تكلفة إثبات', 'إثبات الجدية', 'رسم تجميد', 'دفعة تفعيل', 'فلوس أول',
+      'سلفة', 'عمولة مسبقة', 'بلا سند', 'بلا إيصال', 'رقم مكرر', 'أتعاب قبل',
+      'يدفع للمدرب', 'يحوله للمدرب', 'حول للمدرب'
+    ]),
+    receiptDiscrepancy: phrasePattern([
+      'مبلغ زائد', 'حوالة زائدة', 'قبل ظهور', 'قبل ظهوره', 'ما وصل', 'ما وصلت', 'ما دخلت',
+      'ما بان', 'ما ظهر', 'ما ظهر في السجل', 'غير ظاهر', 'غير موجود في كشف', 'فرق المبلغ',
+      'الفرق قبل', 'يعيد الفرق', 'ترجع الفرق', 'يسترد الفرق', 'بس صورة', 'صورة إثبات تحويل'
+    ]),
+    familiarVoice: phrasePattern([
+      'صوت قريب', 'صوت الوالد', 'صوت الولد', 'صوت الأخت', 'صوت صديق', 'تسجيل صوت',
+      'مقطع صوت', 'فويس', 'الصوت', 'تشابه الصوت', 'يتكلم بصوت', 'يشبه صوته'
+    ]),
+    preventCheck: phrasePattern([
+      'عطل المايك', 'الميكروفون خربان', 'ما يقدر يتصل', 'أجل الاتصال', 'لا تتصل',
+      'الرجوع يلغي', 'بيطير الاعتراض', 'ما فيه اتصال', 'رافض يكلم', 'لا توثق',
+      'لا تأكد', 'بدون إثبات', 'قبل نهاية المكالمة', 'لا تراجع', 'الرجوع للمكتب'
+    ])
+  };
+
+  const INDICATORS = {
+    credentials: ['طلب بيانات حساسة', 'اجتمع ذكر رمز أو بيان حساس مع صيغة طلب أو مشاركة. تحقّق عبر القناة الرسمية.', 50],
+    untrustedEntry: ['إدخال بيانات في وجهة غير مؤكدة', 'اجتمع ذكر بيانات حساسة مع إدخالها عبر رابط أو قناة تحتاج إلى تحقق.', 38],
+    deadline: ['استعجال مرتبط بإجراء', 'ظهر ضغط زمني قرب طلب إجراء. خذ وقتك للتحقق من مصدر الرسالة.', 14],
+    threat: ['تهديد مشروط', 'ارتبط احتمال إيقاف خدمة أو حساب بطلب إجراء أو بضغط زمني.', 26],
+    external: ['قناة خارجية أو بديلة', 'يظهر تحويل إلى قناة بديلة قرب طلب إجراء. ارجع إلى القناة المعتمدة للجهة.', 25],
+    payment: ['دفع يحتاج إلى تحقق', 'اجتمعت إشارة دفع مع رسوم مقدّمة أو غير معتادة أو قناة خاصة.', 36],
+    delivery: ['رسوم شحن في سياق غير معتاد', 'ارتبط ذكر الشحنة بطلب دفع في قناة بديلة أو تحت ضغط.', 19],
+    identity: ['ادعاء صفة عبر قناة غير معتادة', 'وردت صفة جهة أو موظف مع تغيير في القناة أو طلب حساس.', 22],
+    reward: ['جائزة أو مكافأة بشروط مريبة', 'وردت جائزة مرتبطة بشرط يحتاج إلى تحقق مثل الدفع أو مشاركة البيانات.', 31],
+    job: ['رسوم أو وعود مرتبطة بالتوظيف', 'ورد عرض عمل أو توظيف مع دفعة أو وعد يحتاج إلى تحقق.', 32],
+    investment: ['وعد استثماري أو تحويل غير معتاد', 'ورد استثمار مع ضمان غير معتاد أو طلب تحويل عبر قناة بديلة.', 37],
+    secrecy: ['ضغط للابتعاد عن قناة تحقق مستقلة', 'ارتبط طلب مالي أو عاجل بتنبيه لإبقاء الموضوع سرياً أو ترك التحقق المعتاد.', 34],
+    approval: ['اعتماد دخول أو عملية غير متوقعة', 'ورد طلب اعتماد عملية أو إشعار في سياق غير معتاد. راجع نشاطك من التطبيق مباشرة.', 43],
+    remoteAccess: ['طلب صلاحية وصول إلى الجهاز', 'ورد طلب للتحكم بالجهاز أو مشاركة شاشته. تحقّق من الدعم عبر القناة المعتمدة.', 44],
+    identityDocument: ['طلب مستند هوية عبر قناة بديلة', 'ورد ذكر صورة مستند هوية مع طلب إرسالها خارج المسار المعتاد.', 38],
+    maskedLink: ['رابط بصيغة مموّهة', 'تبدو الكتابة كعنوان ويب مع علامات تفصل النطاق أو تغيّر شكل البروتوكول. تحقّق من المصدر دون فتح النص.', 34],
+    beneficiary: ['تغيير وجهة الاستلام أو الدفع', 'ورد تغيير في المسار مع طرف أو حساب يحتاج إلى تحقق مستقل.', 33],
+    conditionalFee: ['شرط دفع أو إفصاح قبل الحصول على خدمة', 'ورد ربط الاستلام أو المعاينة أو صرف الرصيد بدفعة متكررة أو غير موثقة.', 35],
+    receiptConflict: ['إثبات دفع يحتاج إلى مراجعة', 'ورد طلب مالي مع فرق أو سجل لا يؤكد وصول العملية. راجع كشفك مباشرة.', 37],
+    unusualConsent: ['اعتماد جهاز أو نقل خدمة في سياق غير معتاد', 'تحقق ممن بدأ الطلب من التطبيق أو مقدم الخدمة قبل اعتماد الجهاز أو العملية.', 38],
+    misplacedControl: ['وصول إلى الجهاز أو بياناته', 'ارتبط طلب وصول بجهة أخرى أو بشرط غير متوقع. راجع مزوّد الخدمة من قناة مستقلة.', 42],
+    avoidVerification: ['عائق أمام التحقق المستقل', 'يرتبط طلب بمهلة أو تغيير في المسار مع ما يحول دون التحقق.', 32],
+    familiarVoice: ['اعتماد على صوت مألوف مع طلب مالي', 'تحقّق من الشخص بالاتصال على رقم محفوظ قبل الاستجابة.', 34],
+    link: ['رابط داخل النص', 'اقرأ اسم المضيف أو استخدم فاحص الروابط قبل فتحه.', 5]
+  };
+
+  function normalizeWithOffsets(raw) {
+    let text = '';
+    let offset = 0;
+    const starts = [];
+    const ends = [];
+    for (const character of raw) {
+      const start = offset;
+      offset += character.length;
+      const normalized = fold(character);
+      if (!normalized && ends.length) ends[ends.length - 1] = offset;
+      text += normalized;
+      for (let index = 0; index < normalized.length; index += 1) {
+        starts.push(start);
+        ends.push(offset);
+      }
+    }
+    return { text, starts, ends };
+  }
+
+  function invalid(error, truncated = false) {
+    return { valid: false, error, score: null, level: 'insufficient', indicators: [], matches: [], truncated };
+  }
+
+  function analyzeMessage(raw) {
+    if (typeof raw !== 'string') return invalid('أدخل نص رسالة تجريبية للفحص.');
+    if (raw.length > MAX_MESSAGE_LENGTH) {
+      return invalid(`الحد الأقصى للفحص ${MAX_MESSAGE_LENGTH} حرفاً. اختصر النص ثم أعد الفحص.`, true);
+    }
+    if (!raw.trim()) return invalid('أدخل نص رسالة تجريبية للفحص.');
+
+    const normalized = normalizeWithOffsets(raw);
+    if (!/\p{L}|\p{N}/u.test(normalized.text)) return invalid('أدخل نصاً يحتوي على كلمات أو أرقام للفحص.');
+    const signals = new Map();
+
+    function record(id, spans) {
+      const existing = signals.get(id) || [];
+      for (const span of spans) existing.push({ ...span, indicatorId: id });
+      signals.set(id, existing);
+    }
+
+    for (const match of raw.matchAll(URL_PATTERN)) {
+      record('link', [{ start: match.index, end: match.index + match[0].length }]);
+    }
+
+    for (const match of normalized.text.matchAll(MASKED_LINK)) {
+      record('maskedLink', [{
+        start: normalized.starts[match.index],
+        end: normalized.ends[match.index + match[0].length - 1]
+      }]);
+    }
+
+    const clauses = [];
+    for (const sentence of normalized.text.matchAll(SENTENCE_PATTERN)) {
+      let start = 0;
+      for (const turn of sentence[0].matchAll(TURN_PATTERN)) {
+        clauses.push({ text: sentence[0].slice(start, turn.index), index: sentence.index + start });
+        start = turn.index + turn[0].length;
+      }
+      clauses.push({ text: sentence[0].slice(start), index: sentence.index + start });
+    }
+
+    function scanMentions(clause) {
+      const mentions = {};
+      for (const [name, pattern] of Object.entries(TERMS)) {
+        mentions[name] = Array.from(clause.text.matchAll(pattern), (match) => ({
+          start: normalized.starts[clause.index + match.index],
+          end: normalized.ends[clause.index + match.index + match[0].length - 1]
+        }));
+      }
+      return mentions;
+    }
+
+    let previous;
+    for (const clause of clauses) {
+      const mentions = scanMentions(clause);
+      const has = (name) => mentions[name].length > 0;
+      const flag = (id, ...names) => record(id, names.flatMap((name) => mentions[name]));
+      const directAction = has('disclose') || has('enter') || has('payment') || has('linkAction') || has('insist');
+      const untrustedChannel = has('external') || (has('linkAction') && !has('verified'));
+      const pressure = has('urgency') || has('threat');
+      const requestsSecret = has('disclose') || (has('insist') && !has('enter')) || (has('recovery') && untrustedChannel);
+      const directSecret = has('secret') && requestsSecret && (!has('verified') || untrustedChannel);
+
+      // Explicit safety guidance applies to its own clause. A contrasting request is evaluated separately.
+      const prior = previous;
+      previous = { index: clause.index, end: clause.index + clause.text.length, mentions };
+      if (has('protective')) continue;
+
+      const adjacent = prior && clause.index - prior.end <= 20 && prior.end - prior.index <= 130 &&
+        !prior.mentions.protective.length && !prior.mentions.verified.length;
+      const nearby = (name) => has(name) || Boolean(adjacent && prior.mentions[name].length);
+      const flagNearby = (id, ...names) => {
+        record(id, names.flatMap((name) => [...mentions[name], ...(adjacent ? prior.mentions[name] : [])]));
+      };
+      const paymentRequest = has('payment') || (has('abnormalFee') && has('conditionalBefore'));
+      const subjectOfRequest = directAction || has('conditionalBefore') || has('consent') || has('control') ||
+        (has('change') && has('otherParty'));
+
+      if (directSecret) flag('credentials', 'secret', 'disclose', 'insist');
+      if (has('secret') && has('enter') && untrustedChannel) flag('untrustedEntry', 'secret', 'enter', 'linkAction', 'external');
+      if (has('urgency') && directAction && !has('verified')) flag('deadline', 'urgency');
+      if (has('threat') && (directAction || has('urgency')) && !has('verified')) flag('threat', 'threat', 'insist');
+      if (has('external') && directAction) flag('external', 'external');
+      if (has('payment') && (has('external') || (has('unexpected') && !has('verified')))) {
+        flag('payment', 'payment', 'unexpected', 'external');
+      }
+      if (has('secrecy') && (pressure || has('payment') || has('external'))) flag('secrecy', 'secrecy', 'urgency', 'external');
+      if (has('approval') && (has('unfamiliar') || untrustedChannel) && !has('verified')) flag('approval', 'approval', 'unfamiliar');
+      if (has('remoteAccess') && directAction && !has('verified')) flag('remoteAccess', 'remoteAccess', 'external');
+      if (has('identityDocument') && directAction && (has('external') || has('unfamiliar') || directSecret)) {
+        flag('identityDocument', 'identityDocument', 'external');
+      }
+      if (has('delivery') && has('payment') && (untrustedChannel || pressure)) flag('delivery', 'delivery', 'payment');
+      if (has('identity') && (has('external') || directSecret)) flag('identity', 'identity', 'external');
+      if (has('reward') && (has('improbable') || has('payment') || directSecret || (has('external') && pressure))) {
+        flag('reward', 'reward', 'improbable', 'payment');
+      }
+      if (has('job') && (has('improbable') || has('unexpected') || (has('payment') && untrustedChannel))) {
+        flag('job', 'job', 'improbable', 'payment', 'unexpected');
+      }
+      if (has('investment') && (has('improbable') || (has('payment') && has('external')))) {
+        flag('investment', 'investment', 'improbable', 'payment');
+      }
+
+      if (has('verified')) continue;
+      if (has('otherParty') && (nearby('change') || nearby('payment')) && nearby('diversionContext')) {
+        flagNearby('beneficiary', 'otherParty', 'change', 'diversionContext');
+      }
+      if (paymentRequest && nearby('withheld') && has('conditionalBefore') &&
+          (has('abnormalFee') || has('unexpected') || has('otherParty') || has('job'))) {
+        flagNearby('conditionalFee', 'payment', 'abnormalFee', 'withheld', 'conditionalBefore');
+      }
+      if (has('receiptDiscrepancy') && nearby('payment') && (has('conditionalBefore') || has('insist'))) {
+        flagNearby('receiptConflict', 'receiptDiscrepancy', 'payment', 'conditionalBefore');
+      }
+      if (has('consent') && (nearby('unfamiliar') || nearby('otherParty') ||
+          (has('conditionalBefore') && (nearby('reward') || nearby('preventCheck'))))) {
+        flagNearby('unusualConsent', 'consent', 'unfamiliar', 'otherParty');
+      }
+      if (has('control') && (has('otherParty') || has('conditionalBefore') || has('external') || has('unfamiliar'))) {
+        flag('misplacedControl', 'control', 'otherParty', 'conditionalBefore', 'external');
+      }
+      if (has('preventCheck') && subjectOfRequest && (nearby('urgency') || nearby('change') || nearby('payment'))) {
+        flagNearby('avoidVerification', 'preventCheck', 'urgency', 'change', 'payment');
+      }
+      if (nearby('familiarVoice') && paymentRequest && (nearby('preventCheck') || nearby('urgency') || nearby('unfamiliar'))) {
+        flagNearby('familiarVoice', 'familiarVoice', 'payment', 'preventCheck');
+      }
+      if (has('secret') && has('conditionalBefore') && nearby('withheld') && !has('verified')) {
+        flagNearby('untrustedEntry', 'secret', 'conditionalBefore', 'withheld');
+      }
+    }
+
+    const indicators = [];
+    let score = 0;
+    for (const [id] of signals) {
+      const [label, explanation, weight] = INDICATORS[id];
+      score += weight;
+      indicators.push({ id, label, explanation });
+    }
+    score = Math.min(100, score);
+    const spans = Array.from(signals.values()).flat().sort((a, b) => a.start - b.start || b.end - a.end);
+    const matches = [];
+    for (const span of spans) {
+      if (matches.length === MAX_HIGHLIGHTS) break;
+      if (span.start >= (matches.at(-1)?.end || 0)) matches.push(span);
+    }
+
+    return {
+      valid: true, error: '', score,
+      level: score >= HIGH_SCORE ? 'high' : score >= MEDIUM_SCORE ? 'medium' : 'low',
+      indicators, matches, truncated: false
+    };
+  }
+
+  function redactForReview(raw) {
+    if (typeof raw !== 'string' || raw.length > MAX_MESSAGE_LENGTH) {
+      return { valid: false, text: '', replacements: 0 };
+    }
+
+    let replacements = 0;
+    function redact(text, pattern, replacement) {
+      return text.replace(pattern, () => {
+        replacements += 1;
+        return replacement;
+      });
+    }
+
+    let text = redact(raw, MASKED_LINK, '[رابط محذوف]');
+    text = redact(text, URL_PATTERN, '[رابط محذوف]');
+    text = redact(text, /[\p{L}\p{N}_.%+\-]+@[\p{L}\p{N}.\-]+\.[\p{L}]{2,}/gu, '[بريد محذوف]');
+    text = redact(text, /(?<![\p{L}\p{N}@])(?:[\p{L}\p{N}\-]+\.)+[\p{L}]{2,}(?=[\s/?#:),.!،؛]|$)[^\s<>«»)]*/gu, '[نطاق محذوف]');
+    text = redact(text, /(?<![A-Z0-9])[A-Z]{2}[ \-]*\d{2}(?:[ \-]*[A-Z0-9]){11,30}(?![A-Z0-9])/gu, '[حساب محذوف]');
+    text = redact(text, /(?:رمز(?:\s+(?:التحقق|التفعيل|الدخول|الأمان))?|كود(?:\s+التحقق)?|كلمة\s+(?:المرور|السر)|otp|cvv|pin)\s*(?:(?:هو|هي)\s*|[:=：]\s*)[\p{L}\p{N}!@#$%&*_.\-]{3,}/giu, '[بيان محذوف]');
+    text = redact(text, /(?:رمز\s+(?:التحقق|التفعيل|الدخول|الأمان)|كود\s+التحقق|otp|cvv|pin)\s+\p{Nd}{3,8}(?!\p{Nd})/giu, '[بيان محذوف]');
+    text = redact(text, /(?<!\p{Nd})\+?\p{Nd}(?:[ ()\-.]*\p{Nd}){6,}(?!\p{Nd})/gu, '[رقم محذوف]');
+
+    return { valid: true, text, replacements };
+  }
+
+  return Object.freeze({ analyzeMessage, redactForReview, MAX_MESSAGE_LENGTH });
+})();
+
+if (typeof module === 'object' && module.exports) {
+  module.exports = FraudAnalyzer;
+}

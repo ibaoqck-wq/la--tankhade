@@ -3,22 +3,8 @@ const OFFICIAL_WA_BASE = 'https://wa.me/966118136644';
 const LOCAL_STORAGE_KEY = 'la_tankhade_anon_records_v1';
 const MAX_LOCAL_RECORDS = 250;
 const MAX_STORED_RECORDS_LENGTH = 250_000;
-const MAX_MESSAGE_LENGTH = 8000;
+const MAX_MESSAGE_LENGTH = FraudAnalyzer.MAX_MESSAGE_LENGTH;
 const SCORE_FIELDS = ['pre_score', 'post_score', 'retention_score', 'challenge_score'];
-const MESSAGE_SIGNALS = [
-  { pattern: /(عاجل|فوراً|خلال|إغلاق|تعليق|حظر|تهديد|آخر فرصة|سارع|دقيقة|ساعة)/gi,
-    label: 'استعجال أو ضغط زمني', weight: 14, max: 30 },
-  { pattern: /(رمز التحقق|otp|كلمة المرور|رقم البطاقة|cvv|pin|بياناتك|تحديث بيانات|الرقم السري)/gi,
-    label: 'طلب بيانات حساسة أو رموز تحقق أو تحديث بيانات', weight: 20, max: 40 },
-  { pattern: /(شحن|توصيل|طرد|رسوم|سداد|وظيفة|توظيف|استثمار|عائد|جائزة|ربحت|مكافأة|هدية|مجاني|خصم|عرض)/gi,
-    label: 'مؤشرات شائعة في الرسائل والعروض مثل الشحن أو الرسوم أو الوظائف أو الجوائز', weight: 12, max: 28 },
-  { pattern: /(https?:\/\/[^\s]+|www\.[^\s]+)/gi,
-    label: 'وجود رابط داخل الرسالة. افحصه قبل فتحه.', weight: 15, max: 25, hideMatches: true }
-];
-const MESSAGE_HIGHLIGHTS = new RegExp(
-  [MESSAGE_SIGNALS.at(-1), ...MESSAGE_SIGNALS.slice(0, -1)].map(({ pattern }) => pattern.source).join('|'),
-  'gi'
-);
 
 const defaultLocalRecords = [
   { pre_score: 60, post_score: 75, retention_score: 74, challenge_score: 80, senior_mode: 0 },
@@ -116,8 +102,9 @@ function resultMessage(box, label, message) {
   box.replaceChildren(textElement('strong', label), ` ${message}`);
 }
 
-function renderRisk(box, score, label, summary) {
-  const level = score >= 60 ? 'risk-high' : score >= 30 ? 'risk-med' : 'risk-low';
+function renderRisk(box, score, label, summary, analysisLevel) {
+  const band = analysisLevel || (score >= 60 ? 'high' : score >= 30 ? 'medium' : 'low');
+  const level = { high: 'risk-high', medium: 'risk-med', low: 'risk-low' }[band];
   const badge = textElement('span', label, `badge-risk ${level}`);
   const meter = document.createElement('progress');
   meter.className = `meter-bar ${level}`;
@@ -162,13 +149,13 @@ function copyHotlineNumber() {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(OFFICIAL_HOTLINE)
       .then(() => {
-        statusEl.textContent = `تم نسخ الرقم الرسمي: ${OFFICIAL_HOTLINE}`;
+        statusEl.textContent = `تم نسخ رقم خدمة «تحقق»: ${OFFICIAL_HOTLINE}`;
       })
       .catch(() => {
-        statusEl.textContent = `الرقم الرسمي: ${OFFICIAL_HOTLINE}`;
+        statusEl.textContent = `رقم خدمة «تحقق»: ${OFFICIAL_HOTLINE}`;
       });
   } else {
-    statusEl.textContent = `الرقم الرسمي: ${OFFICIAL_HOTLINE}`;
+    statusEl.textContent = `رقم خدمة «تحقق»: ${OFFICIAL_HOTLINE}`;
   }
 }
 
@@ -222,52 +209,44 @@ function handleUrlAnalysis(share = false) {
   if (share) window.open(waUrl, '_blank', 'noopener,noreferrer');
 }
 
-function renderHighlightedText(text) {
+function renderHighlightedText(text, matches) {
   const preview = textElement('div', '', 'highlighted-preview');
   let cursor = 0;
 
-  for (const match of text.matchAll(MESSAGE_HIGHLIGHTS)) {
-    preview.append(text.slice(cursor, match.index), textElement('mark', match[0], 'flag-hit'));
-    cursor = match.index + match[0].length;
+  for (const { start, end } of matches) {
+    preview.append(text.slice(cursor, start), textElement('mark', text.slice(start, end), 'flag-hit'));
+    cursor = end;
   }
   preview.append(text.slice(cursor));
   return preview;
 }
 
 function analyzeMessageDynamically() {
-  const text = document.getElementById('messageInput').value.trim();
+  const text = document.getElementById('messageInput').value;
   const box = document.getElementById('msgResult');
+  const result = FraudAnalyzer.analyzeMessage(text);
+  box.setAttribute('data-checked', '');
 
-  if (!text) {
-    resultMessage(box, 'تنبيه', 'اكتب نص رسالة تجريبية أولاً.');
+  if (!result.valid) {
+    resultMessage(box, 'تعذّر التحليل', result.error);
     return;
   }
-  if (text.length > MAX_MESSAGE_LENGTH) {
-    resultMessage(box, 'تنبيه', `أدخل رسالة بطول ${MAX_MESSAGE_LENGTH} حرفاً أو أقل.`);
-    return;
-  }
 
-  let risk = 10;
-  const reasons = [];
-
-  for (const { pattern, label, weight, max, hideMatches } of MESSAGE_SIGNALS) {
-    const matches = text.match(pattern);
-    if (!matches) continue;
-    risk += Math.min(max, matches.length * weight);
-    reasons.push(hideMatches ? label : `${label} (${[...new Set(matches)].join('، ')}).`);
+  const labels = {
+    high: 'مؤشرات اشتباه مرتفعة. تجنّب مشاركة بياناتك',
+    medium: 'مؤشرات اشتباه متوسطة. تحقّق قبل الاستجابة',
+    low: 'مؤشرات اشتباه منخفضة. تحقّق من المصدر',
+    insufficient: 'مؤشرات غير كافية للحكم. تحقّق من المصدر'
+  };
+  const reasons = result.indicators.map(({ label, explanation }) => `${label}. ${explanation}`);
+  if (!reasons.length) reasons.push('لم ترصد القواعد المحلية علامات واضحة. تحقّق من المصدر لأن الفحص قد يفوّت رسائل احتيالية.');
+  if (result.truncated) reasons.push('بعض النص يتجاوز حد الفحص المحلي.');
+  if (!result.indicators.length) {
+    resultMessage(box, 'تعذّر الجزم من النص', 'تحقّق من المصدر قبل الاستجابة.');
+  } else {
+    renderRisk(box, result.score, labels[result.level], `درجة الاشتباه الإرشادية ${result.score} من 100`, result.level);
   }
-  if (reasons.length === 0) {
-    reasons.push('لم تُرصد مؤشرات شائعة في النص المدخل. تحقّق دائماً من الجهة المرسلة.');
-  }
-
-  risk = Math.min(96, risk);
-  const label = risk >= 60
-    ? 'مؤشرات اشتباه مرتفعة. تجنّب مشاركة بياناتك'
-    : risk >= 30
-      ? 'مؤشرات اشتباه متوسطة. تحقّق قبل الاستجابة'
-      : 'مؤشرات اشتباه منخفضة. تحقّق من المصدر';
-  renderRisk(box, risk, label, `درجة الاشتباه الإرشادية ${risk} من 100`);
-  box.append(renderHighlightedText(text), renderReasons(reasons), verificationNote());
+  box.append(renderHighlightedText(text.slice(0, MAX_MESSAGE_LENGTH), result.matches), renderReasons(reasons), verificationNote());
 }
 
 function speakArabicText(text, localOnly = false) {
@@ -296,7 +275,7 @@ function loadScenarioSet(mode) {
   roundIdx = 0;
   score = 0;
   renderScenario();
-  document.getElementById('gameFeedback').textContent = 'حدد هل الرسالة احتيالية أم آمنة.';
+  document.getElementById('gameFeedback').textContent = 'في هذا التدريب، اختر ما إذا ظهرت علامة اشتباه.';
 }
 
 function renderScenario() {
@@ -357,13 +336,9 @@ function computeMetricsFromRecords(records) {
 
 function applyMetricsToUI(m) {
   document.getElementById('statParticipants').textContent = m.total_participants;
-  document.getElementById('heroBeneficiaries').textContent = `${m.total_participants}+`;
   document.getElementById('statPreScore').textContent = `${m.avg_pre}%`;
   document.getElementById('statPostScore').textContent = `${m.avg_post}%`;
   document.getElementById('statRetentionScore').textContent = `${m.avg_retention}%`;
-
-  const gainText = `${m.relative_gain >= 0 ? '+' : ''}${m.relative_gain}%`;
-  document.getElementById('heroGain').textContent = gainText;
 
   if (impactChart) {
     impactChart.data.datasets[0].data = [m.avg_pre, m.avg_post, m.avg_retention, m.avg_challenge];
@@ -499,6 +474,7 @@ function initChart() {
     },
     options: {
       responsive: true,
+      animation: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? false : undefined,
       scales: {
         y: {
           beginAtZero: true,
@@ -553,11 +529,18 @@ document.addEventListener('DOMContentLoaded', () => {
       : 'اكتب رسالة أولاً.';
     speechStatus.hidden = spoken;
   });
+  const messageResult = document.getElementById('msgResult');
+  messageInput.addEventListener('input', () => {
+    if (!messageResult.hasAttribute('data-checked')) return;
+    messageResult.removeAttribute('data-checked');
+    resultMessage(messageResult, 'بانتظار التحليل', 'حلّل النص المحدّث لعرض مؤشرات الاشتباه.');
+  });
   document.getElementById('clearMsgBtn').addEventListener('click', () => {
     messageInput.value = '';
     speechStatus.hidden = true;
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    resultMessage(document.getElementById('msgResult'), 'جاهز', 'اكتب رسالة لعرض مؤشرات الاشتباه وخطوات التحقق.');
+    messageResult.removeAttribute('data-checked');
+    resultMessage(messageResult, 'جاهز', 'اكتب رسالة لعرض مؤشرات الاشتباه وخطوات التحقق.');
   });
 
   document.getElementById('speakScenarioBtn')?.addEventListener('click', () => {

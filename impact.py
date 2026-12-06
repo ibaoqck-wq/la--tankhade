@@ -1,0 +1,293 @@
+"""Opt-in impact study. Flask installations can enable shared anonymous aggregates.
+
+Study rows use a keyed digest of a browser-generated code digest. The public
+API returns only thresholded statistics. Operators should restrict server and
+backup access and choose a retention schedule before enabling collection.
+"""
+
+import hashlib
+import hmac
+import os
+import re
+import sqlite3
+import threading
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+from flask import Blueprint, current_app, g, jsonify, request
+
+impact = Blueprint("impact", __name__, url_prefix="/api/impact")
+EPOCH = date(1970, 1, 1)
+RIYADH = timezone(timedelta(hours=3))
+MIN_COHORT = 5
+WINDOW_START = 21
+WINDOW_END = 28
+PHASES = ("pre", "post", "followup")
+RIGHT_CHOICES = ("b", "c", "a")
+TWO_FACTOR = ("already-active", "activated", "inactive", "unsure", "skip")
+NEEDS_OPTIONS = {
+    "topic": ("impersonation", "banking", "shopping", "jobs", "privacy", "unsure"),
+    "barrier": ("identify", "verify", "report", "account", "unsure"),
+    "format": ("examples", "workshop", "family", "guide", "unsure"),
+    "exposure": ("none", "one", "multiple", "unsure"),
+}
+
+
+def register_impact(app):
+    enabled = app.config.get("IMPACT_STUDY_ENABLED", os.environ.get("IMPACT_STUDY_ENABLED") == "1")
+    if not enabled:
+        return
+    secret = app.config.get("IMPACT_STUDY_SECRET") or os.environ.get("IMPACT_STUDY_SECRET", "")
+    if len(secret.encode()) < 32:
+        raise ValueError("An enabled impact study requires a stable, high-entropy IMPACT_STUDY_SECRET.")
+    default_path = os.environ.get("IMPACT_STUDY_DB_PATH") or Path(app.instance_path) / "impact.db"
+    app.extensions["impact_study"] = {
+        "secret": secret.encode(),
+        "path": Path(app.config.get("IMPACT_STUDY_DATABASE", default_path)),
+        "lock": threading.Lock(),
+        "initialized": False,
+    }
+    app.teardown_appcontext(close_impact_database)
+    app.register_blueprint(impact)
+
+
+def close_impact_database(error):
+    db = g.pop("impact_db", None)
+    if db is not None:
+        db.close()
+
+
+def impact_database():
+    if "impact_db" not in g:
+        state = current_app.extensions["impact_study"]
+        path = state["path"]
+        with state["lock"]:
+            if not state["initialized"]:
+                path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                try:
+                    descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+                except FileExistsError:
+                    pass
+                else:
+                    os.close(descriptor)
+            g.impact_db = sqlite3.connect(path.resolve().as_uri() + "?mode=rw", uri=True)
+            g.impact_db.row_factory = sqlite3.Row
+            if not state["initialized"]:
+                g.impact_db.executescript(
+                    """
+                    CREATE TABLE IF NOT EXISTS impact_stages (
+                        participant TEXT NOT NULL,
+                        phase TEXT NOT NULL CHECK(phase IN ('pre', 'post', 'followup')),
+                        day INTEGER NOT NULL,
+                        score INTEGER NOT NULL CHECK(score BETWEEN 0 AND 3),
+                        two_factor TEXT,
+                        PRIMARY KEY(participant, phase)
+                    );
+                    CREATE TABLE IF NOT EXISTS impact_needs (
+                        respondent TEXT PRIMARY KEY,
+                        topic TEXT NOT NULL,
+                        barrier TEXT NOT NULL,
+                        format TEXT NOT NULL,
+                        exposure TEXT NOT NULL
+                    );
+                    """
+                )
+                state["initialized"] = True
+    return g.impact_db
+
+
+def current_day():
+    return (datetime.now(RIYADH).date() - EPOCH).days
+
+
+def date_label(day):
+    return (EPOCH + timedelta(days=day)).isoformat()
+
+
+def dates_for_followup(post_day):
+    return {"start": date_label(post_day + WINDOW_START), "end": date_label(post_day + WINDOW_END)}
+
+
+def pseudonym(code_hash, purpose):
+    if not isinstance(code_hash, str) or re.fullmatch(r"[a-f0-9]{64}", code_hash) is None:
+        return None
+    key = current_app.extensions["impact_study"]["secret"]
+    message = f"la-tankhade-impact:{purpose}:v1:{code_hash}".encode()
+    return hmac.new(key, message, hashlib.sha256).hexdigest()
+
+
+@impact.before_request
+def protect_study_writes():
+    if request.method != "POST":
+        return None
+    allowed = current_app.config["ASSESSMENT_ORIGIN"] or request.host_url.rstrip("/")
+    origin = request.headers.get("Origin")
+    fetch_site = request.headers.get("Sec-Fetch-Site")
+    if (origin is not None and origin != allowed) or fetch_site not in (None, "same-origin", "none"):
+        return jsonify(error="origin"), 403
+    limiter = current_app.extensions["assessment_rate_limiter"]
+    retry_after = limiter.retry_after(request.remote_addr or "")
+    if retry_after:
+        return jsonify(error="rate"), 429, {"Retry-After": str(retry_after)}
+    if not request.is_json:
+        return jsonify(error="content_type"), 415
+    return None
+
+
+def read_payload(fields):
+    try:
+        value = request.get_json(silent=True)
+    except RecursionError:
+        return None
+    if not isinstance(value, dict) or value.keys() != fields:
+        return None
+    return value
+
+
+@impact.post("/stage")
+def save_stage():
+    data = read_payload({"codeHash", "phase", "choices", "twoFactor", "consent"})
+    if data is None or data["consent"] is not True:
+        return jsonify(error="invalid"), 400
+    participant = pseudonym(data["codeHash"], "stages")
+    phase, choices, two_factor = data["phase"], data["choices"], data["twoFactor"]
+    if participant is None or phase not in PHASES or not isinstance(choices, list):
+        return jsonify(error="invalid"), 400
+    if len(choices) != len(RIGHT_CHOICES) or any(choice not in ("a", "b", "c") for choice in choices):
+        return jsonify(error="invalid"), 400
+    if (phase == "pre" and two_factor is not None) or (phase != "pre" and two_factor not in TWO_FACTOR):
+        return jsonify(error="invalid"), 400
+    score = sum(choice == correct for choice, correct in zip(choices, RIGHT_CHOICES))
+    today = current_day()
+    db = impact_database()
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        prior = {row["phase"]: row for row in db.execute(
+            "SELECT phase, day, score, two_factor FROM impact_stages WHERE participant = ?", (participant,),
+        )}
+        post_day = prior["post"]["day"] if "post" in prior else None
+        followup = dates_for_followup(post_day) if post_day is not None else None
+        if phase in prior:
+            old = prior[phase]
+            if old["score"] == score and old["two_factor"] == two_factor:
+                return jsonify(status="recorded", score=score, followup=followup), 200
+            return jsonify(error="already_recorded", followup=followup), 409
+        if phase != "pre" and "pre" not in prior:
+            return jsonify(error="pre_required"), 409
+        if phase != "pre" and today < prior["pre"]["day"]:
+            return jsonify(error="calendar"), 409
+        if phase == "followup":
+            if post_day is None:
+                return jsonify(error="post_required"), 409
+            if not WINDOW_START <= today - post_day <= WINDOW_END:
+                return jsonify(error="followup_window", followup=followup), 409
+        db.execute(
+            "INSERT INTO impact_stages (participant, phase, day, score, two_factor) VALUES (?, ?, ?, ?, ?)",
+            (participant, phase, today, score, two_factor),
+        )
+    if phase == "post":
+        followup = dates_for_followup(today)
+    return jsonify(status="recorded", score=score, followup=followup), 201
+
+
+@impact.post("/needs")
+def save_needs():
+    data = read_payload({"codeHash", "consent", *NEEDS_OPTIONS})
+    if data is None or data["consent"] is not True:
+        return jsonify(error="invalid"), 400
+    respondent = pseudonym(data["codeHash"], "needs")
+    if respondent is None or any(data[key] not in values for key, values in NEEDS_OPTIONS.items()):
+        return jsonify(error="invalid"), 400
+    values = tuple(data[key] for key in NEEDS_OPTIONS)
+    db = impact_database()
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        old = db.execute(
+            "SELECT topic, barrier, format, exposure FROM impact_needs WHERE respondent = ?", (respondent,),
+        ).fetchone()
+        if old is not None:
+            if tuple(old) == values:
+                return jsonify(status="recorded"), 200
+            return jsonify(error="already_recorded"), 409
+        db.execute(
+            "INSERT INTO impact_needs (respondent, topic, barrier, format, exposure) VALUES (?, ?, ?, ?, ?)",
+            (respondent, *values),
+        )
+    return jsonify(status="recorded"), 201
+
+
+def public_count(count):
+    return count if count >= MIN_COHORT else None
+
+
+def summarize_pair(db, followup=False):
+    if followup:
+        row = db.execute(
+            """
+            SELECT COUNT(*) AS n, AVG(pre.score) AS pre, AVG(post.score) AS post, AVG(later.score) AS followup
+            FROM impact_stages AS pre
+            JOIN impact_stages AS post ON post.participant = pre.participant AND post.phase = 'post'
+            JOIN impact_stages AS later ON later.participant = pre.participant AND later.phase = 'followup'
+            WHERE pre.phase = 'pre'
+            """
+        ).fetchone()
+    else:
+        row = db.execute(
+            """
+            SELECT COUNT(*) AS n, AVG(pre.score) AS pre, AVG(post.score) AS post
+            FROM impact_stages AS pre
+            JOIN impact_stages AS post ON post.participant = pre.participant AND post.phase = 'post'
+            WHERE pre.phase = 'pre'
+            """
+        ).fetchone()
+    if not public_count(row["n"]):
+        return None
+    return {"n": row["n"], **{key: round(row[key], 2) for key in row.keys() if key != "n"}}
+
+
+def summarize_two_factor(db, phase):
+    row = db.execute(
+        """
+        SELECT COUNT(*) AS n, SUM(two_factor = 'activated') AS activated
+        FROM impact_stages
+        WHERE phase = ? AND two_factor IN ('activated', 'already-active', 'inactive')
+        """,
+        (phase,),
+    ).fetchone()
+    activated = row["activated"] or 0
+    if not public_count(activated) or not public_count(row["n"] - activated):
+        return None
+    return {"n": row["n"], "activated": activated}
+
+
+def summarize_needs(db):
+    count = db.execute("SELECT COUNT(*) FROM impact_needs").fetchone()[0]
+    if not public_count(count):
+        return None
+    summary = {"n": count}
+    for field, options in NEEDS_OPTIONS.items():
+        # The SQL identifier comes exclusively from the fixed in-module schema.
+        counts = dict(db.execute(f"SELECT {field}, COUNT(*) FROM impact_needs GROUP BY {field}"))
+        if len(counts) < 2 or any(count < MIN_COHORT for count in counts.values()):
+            summary[field] = None
+        else:
+            summary[field] = {option: counts.get(option, 0) for option in options}
+    return summary
+
+
+@impact.get("/metrics")
+def public_metrics():
+    db = impact_database()
+    with db:
+        db.execute("BEGIN")
+        counts = dict(db.execute("SELECT phase, COUNT(*) FROM impact_stages GROUP BY phase"))
+        result = {
+            "asOf": date_label(current_day()),
+            "minimumGroup": MIN_COHORT,
+            "phases": {phase: public_count(counts.get(phase, 0)) for phase in PHASES},
+            "postPair": summarize_pair(db),
+            "followupPair": summarize_pair(db, followup=True),
+            "twoFactor": {phase: summarize_two_factor(db, phase) for phase in ("post", "followup")},
+            "needs": summarize_needs(db),
+        }
+    return jsonify(result)

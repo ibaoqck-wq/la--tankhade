@@ -79,6 +79,9 @@ test('keeps single-script internationalized domains valid and flags mixed-script
   const mixedScriptDomain = inspectUrl('https://p\u043Ertal.example/');
   assert.equal(mixedScriptDomain.valid, true);
   assert.ok(mixedScriptDomain.riskScore >= 30);
+  const encodedDomain = inspectUrl(`https://p${encodeURIComponent('\u043E')}rtal.example/`);
+  assert.equal(encodedDomain.hostname, mixedScriptDomain.hostname);
+  assert.ok(encodedDomain.riskScore >= mixedScriptDomain.riskScore);
 });
 
 test('checks the actual domain suffix and matches shortener hosts exactly', () => {
@@ -95,6 +98,7 @@ test('detects different hosts only in potential redirect parameters without foll
   const redirect = inspectUrl(`${base}?next=https%3A%2F%2Fother.example&tag=a&tag=b`);
   assert.ok(redirect.riskScore > 0);
   assert.equal(redirect.paramCount, 3);
+  assert.equal(inspectUrl(`${base}?redirectTo=https%3A%2F%2Fother.example`).riskScore, redirect.riskScore);
 });
 
 test('does not overrate common login terms or confuse substrings for words', () => {
@@ -110,6 +114,10 @@ test('only returns the origin for sharing without leaking credentials, path, que
   const result = inspectUrl(url);
   assert.equal(result.shareableUrl, 'https://portal.example:8443');
   assert.doesNotMatch(JSON.stringify(result), /hidden-user|hidden-secret|path-secret|query-secret|fragment-secret/);
+  const concern = inspectUrl('https://portal.example/?access_token=synthetic-session');
+  assert.equal(concern.riskScore, 0);
+  assert.ok(concern.notes.some((note) => note.includes('جلسة')));
+  assert.doesNotMatch(JSON.stringify(concern), /synthetic-session/);
 });
 
 test('loads as a classic browser script and analyzes links without network access', () => {

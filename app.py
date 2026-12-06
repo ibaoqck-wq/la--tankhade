@@ -6,12 +6,36 @@ import threading
 import time
 from pathlib import Path
 
-from flask import Blueprint, Flask, abort, current_app, g, jsonify, request, send_from_directory
+from flask import Blueprint, Flask, abort, current_app, g, jsonify, redirect, request, send_from_directory
+
+from impact import register_impact
+from whatsapp_bot import create_whatsapp_blueprint
 
 BASE_DIR = Path(__file__).resolve().parent
 PUBLIC_ASSETS = frozenset({
     "app.js",
     "link-scanner.js",
+    "platform.css",
+    "fraud-analyzer.js",
+    "accessibility.css",
+    "accessibility.js",
+    "pwa.js",
+    "sw.js",
+    "manifest.webmanifest",
+    "assets/pwa/icon-192.png",
+    "assets/pwa/icon-512.png",
+    "assets/pwa/icon-maskable-512.png",
+    "training.css",
+    "training.js",
+    "assets/training/call.mp3",
+    "community.css",
+    "community.js",
+    "assets/community/qr-stop.png",
+    "assets/community/qr-code.png",
+    "assets/community/qr-family.png",
+    "assets/community/share.png",
+    "impact.css",
+    "impact.js",
     "styles.css",
     "assets/vendor/chart.umd-4.6.2.min.js",
     "assets/vendor/chartjs-LICENSE.md",
@@ -32,7 +56,7 @@ PUBLIC_ASSETS = frozenset({
 CONTENT_SECURITY_POLICY = (
     "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
     "img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; "
-    "object-src 'none'; frame-ancestors 'none'"
+    "object-src 'none'; manifest-src 'self'; worker-src 'self'; media-src 'self'; frame-ancestors 'none'"
 )
 ASSESSMENT_FIELDS = frozenset({
     "pre_score", "post_score", "retention_score", "challenge_score", "senior_mode",
@@ -97,6 +121,9 @@ def create_app(config=None):
     )
     app.teardown_appcontext(close_db)
     app.register_blueprint(site)
+    register_impact(app)
+    if whatsapp := create_whatsapp_blueprint():
+        app.register_blueprint(whatsapp)
     return app
 
 
@@ -167,11 +194,11 @@ def set_security_headers(response):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
-    response.headers["Permissions-Policy"] = "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
+    response.headers["Permissions-Policy"] = "camera=(), geolocation=(), microphone=(self), payment=(), usb=()"
     response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
     if request.is_secure:
         response.headers["Strict-Transport-Security"] = "max-age=31536000"
-    if request.path.startswith("/api/"):
+    if request.path.startswith(("/api/", "/webhooks/")):
         response.headers["Cache-Control"] = "private, no-store"
     return response
 
@@ -180,9 +207,19 @@ def set_security_headers(response):
 @site.get("/index.html")
 def index():
     page = (BASE_DIR / "index.html").read_text(encoding="utf-8")
-    page = page.replace("</head>", '  <meta name="assessment-api" content="enabled" />\n</head>', 1)
+    api_markers = ['  <meta name="assessment-api" content="enabled" />']
+    if "impact_study" in current_app.extensions:
+        api_markers.append('  <meta name="impact-api" content="enabled" />')
+    page = page.replace("</head>", "\n".join(api_markers) + "\n</head>", 1)
     response = current_app.response_class(page, mimetype="text/html")
     response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+@site.route("/share-target", methods=["GET", "POST"])
+def share_target():
+    response = redirect("./#accessibility-tools", code=303)
+    response.headers["Cache-Control"] = "private, no-store"
     return response
 
 
@@ -190,6 +227,10 @@ def index():
 def public_asset(asset):
     if asset not in PUBLIC_ASSETS:
         abort(404)
+    if asset == "sw.js":
+        return send_from_directory(BASE_DIR, asset, max_age=0)
+    if asset == "manifest.webmanifest":
+        return send_from_directory(BASE_DIR, asset, mimetype="application/manifest+json")
     return send_from_directory(BASE_DIR, asset)
 
 
