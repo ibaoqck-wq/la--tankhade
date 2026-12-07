@@ -40,18 +40,18 @@ function parseMetadata(value) {
 async function walkInput(input) {
   let metadata;
   const history = new Map();
-  const cases = [];
-  const seen = new Set();
+  const unique = new Map();
+  const preparation = { inputCases: 0, canonicalRepeatRows: 0, canonicalConflicts: 0 };
   for await (const line of createInterface({ input, crlfDelay: Infinity })) {
     assert(line.length <= 75_000);
     const record = JSON.parse(line);
     assert(record && typeof record === 'object');
     assert(Object.keys(record).length === 1);
     if (Object.hasOwn(record, 'metadata')) {
-      assert(!metadata && cases.length === 0 && history.size === 0);
+      assert(!metadata && unique.size === 0 && history.size === 0);
       metadata = parseMetadata(record.metadata);
     } else if (Object.hasOwn(record, 'history')) {
-      assert(metadata?.cutoff && !cases.length);
+      assert(metadata?.cutoff && !unique.size);
       const { url, date, phishing } = record.history;
       assert(typeof phishing === 'boolean' && typeof url === 'string');
       assert(day(date) < day(metadata.cutoff));
@@ -69,16 +69,27 @@ async function walkInput(input) {
       else if (date !== null) day(date);
       assert(modelAlerts && Object.keys(modelAlerts).length === metadata.models.length &&
         metadata.models.every((model) => Object.hasOwn(modelAlerts, model) && typeof modelAlerts[model] === 'boolean'));
+      preparation.inputCases += 1;
       const identity = canonicalLinkKey(url) || url;
-      assert(!seen.has(identity));
-      seen.add(identity);
-      cases.push({ url, phishing, campaign, date, modelAlerts });
+      const previous = unique.get(identity);
+      const row = { url, phishing, campaign, date, modelAlerts };
+      if (previous === undefined) unique.set(identity, row);
+      else {
+        preparation.canonicalRepeatRows += 1;
+        if (previous && previous.phishing !== phishing) {
+          preparation.canonicalConflicts += 1;
+          unique.set(identity, null);
+        } else if (previous && date && previous.date && date < previous.date) {
+          unique.set(identity, row);
+        }
+      }
     } else {
       assert(false);
     }
   }
+  const cases = [...unique.values()].filter(Boolean);
   assert(metadata && cases.length > 0);
-  return { metadata, history, cases };
+  return { metadata, history, cases, preparation };
 }
 
 async function openHistory(metadata, history) {
@@ -157,7 +168,7 @@ function shapeStatistics(labels, classifiers) {
   }]));
 }
 
-async function aggregate({ metadata, history, cases }, resamples = 1500) {
+async function aggregate({ metadata, history, cases, preparation }, resamples = 1500) {
   const local = await openHistory(metadata, history);
   const results = [];
   const snapshotStatuses = { 'not-checked': 0, unavailable: 0, stale: 0, miss: 0, match: 0 };
@@ -200,6 +211,7 @@ async function aggregate({ metadata, history, cases }, resamples = 1500) {
   return {
     source: metadata.source,
     examples: labels.length,
+    preparation,
     groups: new Set(labels.map((item) => item.campaign)).size,
     snapshot: { entries: local.count, expiry: local.expiry, bytes: local.bytes, conflicts: local.conflicts,
       statuses: snapshotStatuses, ...snapshotClassCounts },
