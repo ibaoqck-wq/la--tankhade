@@ -149,6 +149,8 @@ const LinkIntelligence = (() => {
   function acceptedEvidence(kind, input, key, allowTest) {
     if (!input || input.kind !== kind || (input.scope === 'test' && !allowTest)) return evidence(kind, 'not-checked');
     if (kind === 'model') {
+      // The research model has no public attestation or deployment contract yet.
+      if (allowTest !== true || input.scope !== 'test') return evidence(kind, 'not-checked');
       if (!['alert', 'below-threshold', 'abstain', 'unavailable'].includes(input.status)) {
         return evidence(kind, 'unavailable');
       }

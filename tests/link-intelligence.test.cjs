@@ -96,6 +96,9 @@ test('rejects invalid manifests and never revives expired evidence within a snap
 test('one local model signal can add suspicion, and abstentions never reduce suspicion', () => {
   const model = {kind: 'model', status: 'alert', source: 'study-v1', scope: 'test'};
   assert.equal(combineEvidence(clean, {model}).verdict, 'unknown');
+  assert.equal(combineEvidence(clean, {model: {...model, scope: 'production'}}).verdict, 'unknown');
+  assert.equal(combineEvidence(clean, {model: {...model, scope: 'production'}, allowTest: true}).verdict, 'unknown');
+  assert.equal(combineEvidence(clean, {model: {...model, scope: undefined}, allowTest: true}).verdict, 'unknown');
   assert.equal(combineEvidence(clean, {model, allowTest: true}).verdict, 'suspicious');
   assert.equal(combineEvidence(suspicious, {model: {...model, status: 'abstain'}, allowTest: true}).verdict,
     'suspicious');
