@@ -4,11 +4,10 @@ import argparse
 from collections import Counter
 import ctypes
 import ctypes.util
-import gzip
 import hashlib
 import json
+import os
 from pathlib import Path
-import pickle
 import subprocess
 import sys
 
@@ -20,11 +19,12 @@ from scipy.special import expit, logit
 from scipy.stats import binom
 
 import study_generalization as study
+from reproduce_link_model import FUNCTIONAL_SHA as MODEL_SHA, load_numeric_model
 
 
-MODEL_SHA = "26badcfa27e73e45784c2d4335cc19486ab7dd0b9d4d72d734ebf5d02c4475d1"
 DEVELOPMENT_SHA = "f9d8649308cd06d5c868dc27892d521df26d40ff7ac0f1d1379103343af12b42"
 TRANSFER_SHA = "aa2570958e98e3af67cac09245ad469a5d92907b0eac4f5290dc1588b2acdd87"
+UCI_TRANSFER_SHA = "463541daa94b111315959d5e5935b6bd72754958a8719e69f6fc7bbaa1b1334b"
 COMPPHISH_SHA = "019e04cf76c6163ac2f41696787b7d08fa418f9f73d1e41bae95a001bf95e072"
 OLD_COMPLEMENTARY_SHA = "403f77ef1d2413381e11ad77c39e251d9030b8d29b760681234374a538f30fba"
 DEVELOPMENT_MONTH = "2025-10"
@@ -33,17 +33,6 @@ GROUP_SEED = b"la-tankhade-phase3-calibration-v1\0"
 BUDGETS = (0.01, 0.05)
 FAILURE_PROBABILITY = 0.05
 BINS = 10
-
-
-def load_frozen_model(filename):
-    payload = filename.read_bytes()
-    if hashlib.sha256(payload).hexdigest() != MODEL_SHA:
-        raise ValueError("Expected the known locally generated model")
-    artifact = pickle.loads(gzip.decompress(payload))
-    if artifact["metadata"]["scriptSha256"] != study.digest_file(Path(study.__file__)):
-        raise ValueError("The frozen feature generator changed")
-    name = artifact["metadata"]["selectedChallenger"]
-    return name, artifact["models"][name]
 
 
 def dependency_metadata(repo):
@@ -60,7 +49,8 @@ def dependency_metadata(repo):
         "node": subprocess.check_output(["node", "--version"], text=True).strip(),
         "linkCanonicalizerSha256": study.digest_file(repo / "link-intelligence.js"),
         "sourceFilesSha256": {name: study.digest_file(repo / "scripts" / name) for name in
-                              ("study_generalization.py", "study-link-model.py", "prepare_link_evaluation.py")}
+                              ("study_generalization.py", "study-link-model.py", "prepare_link_evaluation.py",
+                               "reproduce_link_model.py")}
     }
 
 
@@ -105,7 +95,7 @@ def purge_connected(cases, known, counts):
 
 def prepare_rows(args, prepare, grouping):
     expected_sha = {"calibrate": DEVELOPMENT_SHA, "evaluate": TRANSFER_SHA,
-                    "evaluate-uci": args.source_sha, "evaluate-compphish": COMPPHISH_SHA}[args.stage]
+                    "evaluate-uci": UCI_TRANSFER_SHA, "evaluate-compphish": COMPPHISH_SHA}[args.stage]
     if args.source_sha != expected_sha or study.digest_file(args.source) != expected_sha:
         raise ValueError("The assigned source differs from the sealed sample")
     known = known_index(args, prepare, grouping)
@@ -361,7 +351,8 @@ def calibrate(args, rows, y, raw, groups, model_name, old_thresholds, exclusions
                      "npBoundScope": "legitimate cluster exchangeability and stable score distribution; no time or source-shift guarantee"}
     }
     content = (json.dumps(artifact, sort_keys=True, indent=2) + "\n").encode()
-    with args.calibrator.open("xb") as output:
+    descriptor = os.open(args.calibrator, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "wb") as output:
         output.write(content)
     print(json.dumps({"calibratorSha256": hashlib.sha256(content).hexdigest(), **artifact,
                       "developmentExclusions": exclusions, "plattFit": study.counts_for(fit_rows),
@@ -381,8 +372,11 @@ def main():
     parser.add_argument("--previous-transfer-source", type=Path, help="Full PhreshPhish transfer extract for UCI exclusions")
     parser.add_argument("--stack", action="store_true", help="Send later cases only through a local evaluator pipe")
     args = parser.parse_args()
-    if args.stage == "calibrate" and args.stack:
-        parser.error("--stack is available for evaluation only")
+    if args.stage == "calibrate":
+        if args.stack:
+            parser.error("--stack is available for evaluation only")
+        if args.calibrator.resolve().is_relative_to(args.repo.resolve()):
+            parser.error("Store the research calibration outside the checkout")
 
     dependency_versions = dependency_metadata(args.repo)
     artifact = None
@@ -395,7 +389,7 @@ def main():
                 artifact["dependencies"] != dependency_versions):
             raise ValueError("A frozen component changed")
 
-    model_name, (feature_set, fitted, old_thresholds) = load_frozen_model(args.model)
+    model_name, (feature_set, fitted, old_thresholds) = load_numeric_model(args.model)
     prepare, prior = study.import_repo(args.repo)
     grouping = prepare.make_grouping()
     rows, exclusions = prepare_rows(args, prepare, grouping)
