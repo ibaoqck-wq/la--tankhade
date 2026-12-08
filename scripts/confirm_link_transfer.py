@@ -66,9 +66,7 @@ def cohort(args, prepare, grouping):
                                          "excluded": dict(counts)}
 
 
-def evaluate_local(repo, records, experiment):
-    if not experiment:
-        return calibrated.run_stack(repo, records)
+def evaluate_fusion(repo, records):
     data = "\n".join(json.dumps(row, ensure_ascii=True, separators=(",", ":")) for row in records) + "\n"
     process = subprocess.run(
         ["node", str(repo / "scripts/evaluate-link-fusion.cjs")],
@@ -101,10 +99,10 @@ def main():
     groups = calibrated.study.clusters(rows)
     scores = calibrated.study.probabilities(model, calibrated.study.matrices(rows, prior)[feature_set])
     controls = artifact["alertControl"]
-    records = calibrated.stack_payload(rows, scores, groups, old_thresholds, controls, SOURCE,
-                                       calibrated.TRANSFER_CUTOFF, history)
-    stack = evaluate_local(args.repo, records, args.experimental_fusion)
-    print(json.dumps({
+    records = list(calibrated.stack_payload(rows, scores, groups, old_thresholds, controls, SOURCE,
+                                            calibrated.TRANSFER_CUTOFF, history))
+    stack = calibrated.run_stack(args.repo, records)
+    report = {
         "modelSha256": calibrated.MODEL_SHA,
         "calibratorSha256": CALIBRATOR_SHA,
         "sourceSha256": CONFIRMATION_SHA,
@@ -114,7 +112,11 @@ def main():
         "transfer": calibrated.calibration_report(rows, labels, scores, groups, artifact["platt"],
                                                   old_thresholds, controls),
         "stack": stack
-    }, indent=2))
+    }
+    if args.experimental_fusion:
+        report["fusionExperiment"] = evaluate_fusion(args.repo, records)
+        report["fusionScriptSha256"] = calibrated.study.digest_file(args.repo / "scripts/evaluate-link-fusion.cjs")
+    print(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":
