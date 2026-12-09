@@ -1,0 +1,41 @@
+name: Mobile store scaffold checks
+
+on:
+  push:
+    branches:
+      - mobile-store-foundation
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/mobile-store-prep.yml'
+      - 'index.html'
+      - 'assets/**'
+      - '*.js'
+      - '*.css'
+
+permissions:
+  contents: read
+
+jobs:
+  prepare-mobile-bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check mobile configuration and scripts
+        run: |
+          node --check mobile/scripts/sync-web.mjs
+          node --test mobile/tests/*.test.mjs
+          node mobile/scripts/sync-web.mjs
+      - name: Verify packaged content excludes PWA registration
+        run: |
+          test -f mobile/www/index.html
+          test -f mobile/www/link-scanner.js
+          test -f mobile/www/assets/pwa/icon-512.png
+          ! grep -q 'src="pwa.js"' mobile/www/index.html
