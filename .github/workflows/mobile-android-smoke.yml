@@ -1,0 +1,40 @@
+name: Android native build smoke
+
+on:
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/mobile-android-smoke.yml'
+      - 'index.html'
+      - 'assets/**'
+
+permissions:
+  contents: read
+
+jobs:
+  android-debug-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Capacitor and assemble local web assets
+        working-directory: mobile
+        run: |
+          npm install --no-audit --no-fund
+          npm run test:prep
+          npm run sync:web
+          npx cap add android
+          npx cap sync android
+      - name: Compile unsigned Android debug build (not a store release)
+        working-directory: mobile/android
+        run: ./gradlew --no-daemon assembleDebug
