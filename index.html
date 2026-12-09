@@ -8,6 +8,9 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; manifest-src 'self'; worker-src 'self'; media-src 'self'" />
   <meta name="referrer" content="no-referrer" />
   <meta name="theme-color" content="#10382e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="لا تنخدع" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="description" content="منصة عربية لفحص مؤشرات الاحتيال محلياً والتدرّب على الوقاية الرقمية ودعم كبار السن والأسرة." />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="ar_SA" />
@@ -247,6 +250,12 @@
               <button id="pwaUpdateBtn" class="btn btn-outline" type="button" hidden>حدّث التطبيق</button>
             </div>
             <p id="pwaInstallStatus" role="status">إذا وجدت خيار التثبيت في قائمة المتصفح، يمكنك إضافة «لا تنخدع» إلى جهازك.</p>
+            <details id="mobile-install-guide" class="scan-disclosure">
+              <summary>طريقة تثبيت «لا تنخدع» على أندرويد وآيفون</summary>
+              <p><strong>أندرويد:</strong> افتح هذا الموقع في Chrome، ثم افتح قائمة المتصفح واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». قد يظهر زر «ثبّت التطبيق» أعلاه مباشرة إذا كان المتصفح يدعم ذلك.</p>
+              <p><strong>آيفون:</strong> افتح الموقع في Safari، واضغط «مشاركة»، ثم «إضافة إلى الشاشة الرئيسية»، وفعّل «فتح كتطبيق ويب» إذا ظهر الخيار، ثم اضغط «إضافة».</p>
+              <p>النسخة الحالية تطبيق ويب قابل للتثبيت وليست تطبيقاً منشوراً في Google Play أو App Store. بعض الميزات، ومنها استقبال المشاركة والأوامر الصوتية، تختلف حسب الجهاز والمتصفح. لا تثبّت أي ملف APK يُرسل لك من جهة غير موثوقة.</p>
+            </details>
             <p id="pwaOfflineStatus" class="accessibility-status" role="status"></p>
             <p id="pwaUpdateStatus" class="accessibility-status" role="status"></p>
             <p id="pwaShareStatus" class="accessibility-status" role="status"></p>
@@ -749,6 +758,15 @@
           </details>
         </div>
         <p class="status-note">تمت مراجعة روابط الإبلاغ والتحقق مع مصادر الجهات في 5 ديسمبر 2026.</p>
+      </div>
+    </section>
+
+    <section id="site-trust" class="policy-section" aria-labelledby="trust-title">
+      <div class="container">
+        <h2 class="section-title" id="trust-title">عن «لا تنخدع» وكيف تتحقق من هويته</h2>
+        <p>«لا تنخدع» مشروع توعوي مستقل، وليس خدمة حكومية أو بنكية أو جهة اعتماد رسمية. لا نطلب منك كلمة المرور أو رمز التحقق أو بيانات البطاقة لفحص الرابط. الفحص الحالي محلي وإرشادي، ولا يفحص محتوى المواقع أو سمعتها المباشرة.</p>
+        <p>يمكنك مراجعة <a href="https://github.com/ibaoqck-wq/la--tankhade" target="_blank" rel="noopener noreferrer">الكود المصدري للمشروع على GitHub</a> وقراءة سياسة الخصوصية أدناه. ظهور اسم جهة داخل رابط لا يثبت أن الرابط تابع لها؛ تحقّق من نطاقها عبر موقعها المعروف أو تطبيقها الرسمي.</p>
+        <p>عنوان المشروع الحالي هو <code dir="ltr">https://ibaoqck-wq.github.io/la--tankhade/</code>. لا توجد شهادة تصنيف أمان مستقلة أو اعتماد رسمي معلن للمشروع؛ ولا يجب فهم محتوى التوعية على أنه ضمان سلامة أي رابط.</p>
       </div>
     </section>
 
