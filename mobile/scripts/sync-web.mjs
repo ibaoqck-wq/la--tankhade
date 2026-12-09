@@ -1,4 +1,4 @@
-import {cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, lstatSync} from 'node:fs';
+import {cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, lstatSync} from 'node:fs';
 import {resolve, join, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -21,7 +21,7 @@ export function buildBundle(source = projectRoot, output = dest) {
   if (resolve(output) === resolve(source) || resolve(source).startsWith(resolve(output) + '/')) throw new Error('Unsafe build location');
   for (const name of entries) {
     const path = join(source, name);
-    if (!existsSync(path)) throw new Error('Missing required web asset: ' + name);
+    if (!lstatSync(path, {throwIfNoEntry: false})) throw new Error('Missing required web asset: ' + name);
     ensureNoSymlinks(path);
   }
   rmSync(output, {recursive:true, force:true});
