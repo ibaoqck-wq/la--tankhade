@@ -1,6 +1,8 @@
 name: Android native build smoke
 
 on:
+  push:
+    branches: [mobile-store-foundation]
   pull_request:
     paths:
       - 'mobile/**'
