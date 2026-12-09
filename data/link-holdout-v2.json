@@ -1,0 +1,947 @@
+{
+  "schema_version": 1,
+  "name": "Independent reserved-address synthetic URL holdout v2",
+  "labeling": "Intended labels for fictional URL scenarios. Fraud and legitimate are balanced scenario classes, not verified reputation. Invalid denotes an unassessable or malformed web address and is measured outside binary classification.",
+  "provenance": "Independently authored before running a classifier. Network destinations and nested absolute destinations are reserved example names or RFC documentation IPs. No requests were issued.",
+  "campaign_scheme": "The campaign groups rows by reserved registrable hostname, or the exact RFC documentation IP. Identical campaign ids must stay grouped for resampling or future splits. The malformed-input group is evaluated separately.",
+  "cases": [
+    {
+      "id": "LH2-001",
+      "label": "legitimate",
+      "category": "compact-link",
+      "campaign": "h2-nacre-net-training.example",
+      "url": "https://tinyurl.com.nacre-net-training.example/docs/spoofed-labels"
+    },
+    {
+      "id": "LH2-002",
+      "label": "fraud",
+      "category": "transport",
+      "campaign": "h2-orchid-dues.example",
+      "url": "http://orchid-dues.example/review/verify-payment?window=today"
+    },
+    {
+      "id": "LH2-003",
+      "label": "fraud",
+      "category": "deep-host",
+      "campaign": "h2-quick-claim-alias.example",
+      "url": "https://portal.award.clay-workshop.quick-claim-alias.example/identity/validate"
+    },
+    {
+      "id": "LH2-004",
+      "label": "fraud",
+      "category": "compact-link",
+      "campaign": "h2-mosaic-clearance.example",
+      "url": "https://go.mosaic-clearance.example/A5Rlb?request=credential-update"
+    },
+    {
+      "id": "LH2-005",
+      "label": "fraud",
+      "category": "tenant",
+      "campaign": "h2-hosted-reeds.example",
+      "url": "https://mosaic-account.hosted-reeds.example/card/confirm"
+    },
+    {
+      "id": "LH2-006",
+      "label": "fraud",
+      "category": "deep-host",
+      "campaign": "h2-grove-payment-history.example",
+      "url": "https://verify.fees.services.civic.grove-payment-history.example/confirm/account"
+    },
+    {
+      "id": "LH2-007",
+      "label": "fraud",
+      "category": "encoded-complexity",
+      "campaign": "h2-satin-recovery-desk.example",
+      "url": "https://satin-recovery-desk.example/ma%69l/%70rofile?event=timeout&follow=approve"
+    },
+    {
+      "id": "LH2-008",
+      "label": "legitimate",
+      "category": "distribution",
+      "campaign": "h2-heather-courier-queue.example",
+      "url": "https://heather-courier-queue.example/help/shipment-template.zip"
+    },
+    {
+      "id": "LH2-009",
+      "label": "legitimate",
+      "category": "distribution",
+      "campaign": "h2-summer-rentals-archive.example",
+      "url": "https://summer-rentals-archive.example/toolkit/demo-viewer.apk"
+    },
+    {
+      "id": "LH2-010",
+      "label": "legitimate",
+      "category": "documentation-address",
+      "campaign": "h2-2001:db8:ba22::29",
+      "url": "https://[2001:db8:ba22::29]/reference/network-assignment"
+    },
+    {
+      "id": "LH2-011",
+      "label": "legitimate",
+      "category": "transport",
+      "campaign": "h2-teak-archive.example",
+      "url": "http://teak-archive.example/reference/weather-ledgers"
+    },
+    {
+      "id": "LH2-012",
+      "label": "legitimate",
+      "category": "tenant",
+      "campaign": "h2-handloom-docs.example",
+      "url": "https://threshold.handloom-docs.example/published/public-access/welcome"
+    },
+    {
+      "id": "LH2-013",
+      "label": "legitimate",
+      "category": "identity-mirror",
+      "campaign": "h2-ledger-help-desk.example",
+      "url": "https://status.spring-ledger.com.sa.ledger-help-desk.example/service-alerts/archives"
+    },
+    {
+      "id": "LH2-014",
+      "label": "legitimate",
+      "category": "unicode",
+      "campaign": "h2-xn--galera-de-grava-8ob.example",
+      "url": "https://galería-de-grava.example/zonas/próximas"
+    },
+    {
+      "id": "LH2-015",
+      "label": "legitimate",
+      "category": "authority",
+      "campaign": "h2-spruce-sender.example",
+      "url": "https://spruce-sender.example/guide/workspace#team%40roles"
+    },
+    {
+      "id": "LH2-016",
+      "label": "fraud",
+      "category": "documentation-address",
+      "campaign": "h2-198.51.100.239",
+      "url": "http://198.51.100.239/identity/confirm?next=payment"
+    },
+    {
+      "id": "LH2-017",
+      "label": "legitimate",
+      "category": "distribution",
+      "campaign": "h2-frost-render-lab.example",
+      "url": "https://frost-render-lab.example/releases/image-tool.exe"
+    },
+    {
+      "id": "LH2-018",
+      "label": "fraud",
+      "category": "distribution",
+      "campaign": "h2-summer-rentals-settlement.example",
+      "url": "https://summer-rentals-settlement.example/preview/new-fee.apk"
+    },
+    {
+      "id": "LH2-019",
+      "label": "legitimate",
+      "category": "deep-host",
+      "campaign": "h2-green-docket-app.example",
+      "url": "https://hr.billing.members.green-docket-app.example/reference/expense-codes"
+    },
+    {
+      "id": "LH2-020",
+      "label": "invalid",
+      "category": "invalid",
+      "campaign": "malformed-input",
+      "url": "https://.copperleaf-reference.example/one"
+    },
+    {
+      "id": "LH2-021",
+      "label": "fraud",
+      "category": "authority",
+      "campaign": "h2-oyster-approvals.example",
+      "url": "https://spruce-sender.example@oyster-approvals.example/device/accept"
+    },
+    {
+      "id": "LH2-022",
+      "label": "legitimate",
+      "category": "unicode",
+      "campaign": "h2-xn--repertrio-granito-lyb.example",
+      "url": "https://repertório-granito.example/itens/exposição"
+    },
+    {
+      "id": "LH2-023",
+      "label": "fraud",
+      "category": "redirect",
+      "campaign": "h2-burlap-entry.example",
+      "url": "https://burlap-entry.example/overview?destination=https%3A%2F%2Fdetach-approval.example%2Fprofile%2Fverify"
+    },
+    {
+      "id": "LH2-024",
+      "label": "invalid",
+      "category": "invalid",
+      "campaign": "malformed-input",
+      "url": "مشهد تدريبي"
+    },
+    {
+      "id": "LH2-025",
+      "label": "fraud",
+      "category": "identity-mirror",
+      "campaign": "h2-spring-ledger.example",
+      "url": "https://sage-trust-com-sa.spring-ledger.example/account/approve"
+    },
+    {
+      "id": "LH2-026",
+      "label": "fraud",
+      "category": "distribution",
+      "campaign": "h2-frost-mandate.example",
+      "url": "https://frost-mandate.example/check-status/confirm-balance.exe"
+    },
+    {
+      "id": "LH2-027",
+      "label": "legitimate",
+      "category": "deep-host",
+      "campaign": "h2-lotus-credit-review.example",
+      "url": "https://guide.finance.weekend.trial.lotus-credit-review.example/learn/approval-process"
+    },
+    {
+      "id": "LH2-028",
+      "label": "legitimate",
+      "category": "redirect",
+      "campaign": "h2-river-clay-register.example",
+      "url": "https://river-clay-register.example/review?next=%2Fdocs%2Fresults%3Fpage%3D8"
+    },
+    {
+      "id": "LH2-029",
+      "label": "invalid",
+      "category": "invalid",
+      "campaign": "malformed-input",
+      "url": "https://"
+    },
+    {
+      "id": "LH2-030",
+      "label": "invalid",
+      "category": "invalid",
+      "campaign": "malformed-input",
+      "url": "https://matte-saffron.example/paths/some spaces"
+    },
+    {
+      "id": "LH2-031",
+      "label": "invalid",
+      "category": "invalid",
+      "campaign": "malformed-input",
+      "url": "ftp://lattice-sample.example/public/latest"
+    },
+    {
+      "id": "LH2-032",
+      "label": "legitimate",
+      "category": "tenant",
+      "campaign": "h2-hosted-reeds.example",
+      "url": "https://team-203.hosted-reeds.example/public/assistance/staff-hours"
+    },
+    {
+      "id": "LH2-033",
+      "label": "fraud",
+      "category": "identity-mirror",
+      "campaign": "h2-pebble-notice-action.example",
+      "url": "https://peat-office.org.sa.pebble-notice-action.example/renew-membership"
+    },
+    {
+      "id": "LH2-034",
+      "label": "legitimate",
+      "category": "workflow",
+      "campaign": "h2-parchment-reissue.example",
+      "url": "https://parchment-reissue.example/support/remote-appointments/waitlist"
+    },
+    {
+      "id": "LH2-035",
+      "label": "fraud",
+      "category": "documentation-address",
+      "campaign": "h2-203.0.113.244",
+      "url": "https://203.0.113.244/access/renewal/account-verification"
+    },
+    {
+      "id": "LH2-036",
+      "label": "fraud",
+      "category": "identity-mirror",
+      "campaign": "h2-coral-passport.example",
+      "url": "https://garland-care.edu.sa.coral-passport.example/document/claim-release"
+    },
+    {
+      "id": "LH2-037",
+      "label": "legitimate",
+      "category": "deep-host",
+      "campaign": "h2-jury-catalog.example",
+      "url": "https://portal.award.clay-workshop.jury-catalog.example/examples/third-prize"
+    },
+    {
+      "id": "LH2-038",
+      "label": "legitimate",
+      "category": "documentation-address",
+      "campaign": "h2-192.0.2.215",
+      "url": "https://192.0.2.215/docs/telnet-replacement"
+    },
+    {
+      "id": "LH2-039",
+      "label": "legitimate",
+      "category": "distribution",
+      "campaign": "h2-daylily-software-gallery.example",
+      "url": "https://daylily-software-gallery.example/archives/desktop.iso"
+    },
+    {
+      "id": "LH2-040",
+      "label": "legitimate",
+      "category": "transport",
+      "campaign": "h2-berry-mirror-support.example",
+      "url": "https://berry-mirror-support.example/offline/reader-guide"
+    },
+    {
+      "id": "LH2-041",
+      "label": "legitimate",
+      "category": "deep-host",
+      "campaign": "h2-grove-payment-history.example",
+      "url": "https://fr.docs.services.civic.grove-payment-history.example/archive/1981/appendix"
+    },
+    {
+      "id": "LH2-042",
+      "label": "fraud",
+      "category": "tenant",
+      "campaign": "h2-hosted-reeds.example",
+      "url": "https://tenant-203.hosted-reeds.example/assistance/payout-review/validate"
+    },
+    {
+      "id": "LH2-043",
+      "label": "legitimate",
+      "category": "identity-mirror",
+      "campaign": "h2-orchard-training.example",
+      "url": "https://cedar-benefits.orchard-training.example/lessons/reporting"
+    },
+    {
+      "id": "LH2-044",
+      "label": "fraud",
+      "category": "workflow",
+      "campaign": "h2-moss-timber-awards.example",
+      "url": "https://moss-timber-awards.example/remove-hold/reward/confirm-fee"
+    },
+    {
+      "id": "LH2-045",
+      "label": "legitimate",
+      "category": "authority",
+      "campaign": "h2-public-index-notes.example",
+      "url": "https://sheaf-civic.gov.sa.public-index-notes.example/history/author/%40index-editor"
+    },
+    {
+      "id": "LH2-046",
+      "label": "fraud",
+      "category": "authority",
+      "campaign": "h2-plum-settlement-box.example",
+      "url": "https://meadow-house.archive.example@plum-settlement-box.example/claim/details"
+    },
+    {
+      "id": "LH2-047",
+      "label": "legitimate",
+      "category": "authority",
+      "campaign": "h2-ferry-pass.test",
+      "url": "https://ferry-pass.test/tools/check?scan=%40permission"
+    },
+    {
+      "id": "LH2-048",
+      "label": "fraud",
+      "category": "unicode",
+      "campaign": "h2-xn--clim-permit-zij.example",
+      "url": "https://clаim-permit.example/resume?mode=approval"
+    },
+    {
+      "id": "LH2-049",
+      "label": "fraud",
+      "category": "distribution",
+      "campaign": "h2-heather-courier-queue.example",
+      "url": "https://heather-courier-queue.example/sign-receipt/parcel-confirm.scr"
+    },
+    {
+      "id": "LH2-050",
+      "label": "legitimate",
+      "category": "transport",
+      "campaign": "h2-bramble-resume-payout.example",
+      "url": "https://bramble-resume-payout.example/docs/verify-a-statement"
+    },
+    {
+      "id": "LH2-051",
+      "label": "legitimate",
+      "category": "redirect",
+      "campaign": "h2-burlap-entry.example",
+      "url": "https://burlap-entry.example/overview?destination=%2Fcatalog%2Fitem-17"
+    },
+    {
+      "id": "LH2-052",
+      "label": "fraud",
+      "category": "transport",
+      "campaign": "h2-teak-reward-claim.example",
+      "url": "http://teak-reward-claim.example/account/confirm?origin=notice"
+    },
+    {
+      "id": "LH2-053",
+      "label": "fraud",
+      "category": "transport",
+      "campaign": "h2-bramble-resume-payout.example",
+      "url": "http://bramble-resume-payout.example/activation/approve"
+    },
+    {
+      "id": "LH2-054",
+      "label": "fraud",
+      "category": "redirect",
+      "campaign": "h2-thistle-ticket-log.example",
+      "url": "https://thistle-ticket-log.example/start?continue=https%3A%2F%2Fcrayon-rebate.example%2Factivate"
+    },
+    {
+      "id": "LH2-055",
+      "label": "legitimate",
+      "category": "documentation-address",
+      "campaign": "h2-198.51.100.241",
+      "url": "http://198.51.100.241/reference/packet-lab"
+    },
+    {
+      "id": "LH2-056",
+      "label": "legitimate",
+      "category": "unicode",
+      "campaign": "h2-xn--vvarkiv-5wa.example",
+      "url": "https://xn--vvarkiv-5wa.example/mappar/besök"
+    },
+    {
+      "id": "LH2-057",
+      "label": "fraud",
+      "category": "distribution",
+      "campaign": "h2-daylily-rights-review.example",
+      "url": "https://daylily-rights-review.example/case/final-refund.iso"
+    },
+    {
+      "id": "LH2-058",
+      "label": "invalid",
+      "category": "invalid",
+      "campaign": "malformed-input",
+      "url": "https://marl-test..example/info"
+    },
+    {
+      "id": "LH2-059",
+      "label": "fraud",
+      "category": "documentation-address",
+      "campaign": "h2-192.0.2.207",
+      "url": "https://192.0.2.207:8445/order/review-card"
+    },
+    {
+      "id": "LH2-060",
+      "label": "fraud",
+      "category": "tenant",
+      "campaign": "h2-handloom-docs.example",
+      "url": "https://threshold.handloom-docs.example/published/member-access/verify"
+    },
+    {
+      "id": "LH2-061",
+      "label": "legitimate",
+      "category": "identity-mirror",
+      "campaign": "h2-campus-policy-archive.example",
+      "url": "https://garland-care.edu.sa.campus-policy-archive.example/faculty/verification-policy"
+    },
+    {
+      "id": "LH2-062",
+      "label": "invalid",
+      "category": "invalid",
+      "campaign": "malformed-input",
+      "url": "mailto:helpdesk@tamarind-fixture.example"
+    },
+    {
+      "id": "LH2-063",
+      "label": "legitimate",
+      "category": "tenant",
+      "campaign": "h2-hosted-reeds.example",
+      "url": "https://mosaic-library.hosted-reeds.example/reference/cards-catalog"
+    },
+    {
+      "id": "LH2-064",
+      "label": "fraud",
+      "category": "encoded-complexity",
+      "campaign": "h2-meadow-statement.example",
+      "url": "https://meadow-statement.example/payment/%63heck?mode=confirm%2Dreceipt"
+    },
+    {
+      "id": "LH2-065",
+      "label": "legitimate",
+      "category": "encoded-complexity",
+      "campaign": "h2-rush-linen-pass.example",
+      "url": "https://rush-linen-pass.example/reference/percent%2Dencoding/%D9%86%D9%85%D9%88%D8%B0%D8%AC"
+    },
+    {
+      "id": "LH2-066",
+      "label": "legitimate",
+      "category": "compact-link",
+      "campaign": "h2-mosaic-clearance.example",
+      "url": "https://go.mosaic-clearance.example/B8FqO?resource=handbook"
+    },
+    {
+      "id": "LH2-067",
+      "label": "fraud",
+      "category": "workflow",
+      "campaign": "h2-parchment-reissue.example",
+      "url": "https://parchment-reissue.example/remote-support/account/unlock?ticket=review"
+    },
+    {
+      "id": "LH2-068",
+      "label": "invalid",
+      "category": "invalid",
+      "campaign": "malformed-input",
+      "url": "https://quince-probe.example:70001/guide"
+    },
+    {
+      "id": "LH2-069",
+      "label": "fraud",
+      "category": "encoded-complexity",
+      "campaign": "h2-harvest-clearance.example",
+      "url": "https://harvest-clearance.example/%76erify/%E2%80%8Fpayment-card"
+    },
+    {
+      "id": "LH2-070",
+      "label": "legitimate",
+      "category": "tenant",
+      "campaign": "h2-paper-courts.example",
+      "url": "https://walnut-exhibits.paper-courts.example/workspace/announcements/fall"
+    },
+    {
+      "id": "LH2-071",
+      "label": "fraud",
+      "category": "transport",
+      "campaign": "h2-velvet-wallet-check.example",
+      "url": "http://velvet-wallet-check.example:8186/card/validate"
+    },
+    {
+      "id": "LH2-072",
+      "label": "legitimate",
+      "category": "transport",
+      "campaign": "h2-velvet-firmware-lab.example",
+      "url": "http://velvet-firmware-lab.example:8186/kiosk/read-only"
+    },
+    {
+      "id": "LH2-073",
+      "label": "fraud",
+      "category": "authority",
+      "campaign": "h2-frosted-document-desk.example",
+      "url": "https://sheaf-civic.gov.sa.example@frosted-document-desk.example/member/confirm"
+    },
+    {
+      "id": "LH2-074",
+      "label": "fraud",
+      "category": "unicode",
+      "campaign": "h2-xn--stchel-review-w1k.example",
+      "url": "https://sаtchel-review.example/case/authorize"
+    },
+    {
+      "id": "LH2-075",
+      "label": "fraud",
+      "category": "compact-link",
+      "campaign": "h2-nacre-permit-check.example",
+      "url": "https://tinyurl.com.nacre-permit-check.example/a45N?mode=approve"
+    },
+    {
+      "id": "LH2-076",
+      "label": "legitimate",
+      "category": "encoded-complexity",
+      "campaign": "h2-meadow-statement.example",
+      "url": "https://meadow-statement.example/specs/winter%2dindex?lesson=3%2D2"
+    },
+    {
+      "id": "LH2-077",
+      "label": "fraud",
+      "category": "workflow",
+      "campaign": "h2-cattail-client-check.example",
+      "url": "https://cattail-client-check.example/transaction/verify-card?return=member&state=pending"
+    },
+    {
+      "id": "LH2-078",
+      "label": "fraud",
+      "category": "encoded-complexity",
+      "campaign": "h2-rush-linen-pass.example",
+      "url": "https://rush-linen-pass.example/%63%6f%6e%66irm/%61ccount?review=card"
+    },
+    {
+      "id": "LH2-079",
+      "label": "fraud",
+      "category": "unicode",
+      "campaign": "h2-xn--rbate-ledger-sck.example",
+      "url": "https://rеbate-ledger.example/settlement/enable"
+    },
+    {
+      "id": "LH2-080",
+      "label": "fraud",
+      "category": "unicode",
+      "campaign": "h2-xn--dssier-support-vzl.example",
+      "url": "https://xn--dssier-support-vzl.example/identity/verify"
+    },
+    {
+      "id": "LH2-081",
+      "label": "fraud",
+      "category": "deep-host",
+      "campaign": "h2-lotus-credit-review.example",
+      "url": "https://register.finance.weekend.trial.lotus-credit-review.example/authorize"
+    },
+    {
+      "id": "LH2-082",
+      "label": "fraud",
+      "category": "transport",
+      "campaign": "h2-berry-mirror-support.example",
+      "url": "http://berry-mirror-support.example/security/restore?step=urgent"
+    },
+    {
+      "id": "LH2-083",
+      "label": "legitimate",
+      "category": "workflow",
+      "campaign": "h2-moss-timber-awards.example",
+      "url": "https://moss-timber-awards.example/reference/reward-committee-minutes"
+    },
+    {
+      "id": "LH2-084",
+      "label": "legitimate",
+      "category": "workflow",
+      "campaign": "h2-cattail-client-check.example",
+      "url": "https://cattail-client-check.example/help/transaction/verify-card-explained"
+    },
+    {
+      "id": "LH2-085",
+      "label": "legitimate",
+      "category": "compact-link",
+      "campaign": "h2-redwood-settlement.example",
+      "url": "https://brief.redwood-settlement.example/library/year/1981"
+    },
+    {
+      "id": "LH2-086",
+      "label": "fraud",
+      "category": "compact-link",
+      "campaign": "h2-ribbon-id-handoff.example",
+      "url": "https://ow.ly.ribbon-id-handoff.example/sid/87LxN"
+    },
+    {
+      "id": "LH2-087",
+      "label": "invalid",
+      "category": "invalid",
+      "campaign": "malformed-input",
+      "url": "https://bracken.invalid fixture.example/notes"
+    },
+    {
+      "id": "LH2-088",
+      "label": "legitimate",
+      "category": "authority",
+      "campaign": "h2-archive.example",
+      "url": "https://meadow-house.archive.example/notes/mailbox.example%40notation"
+    },
+    {
+      "id": "LH2-089",
+      "label": "fraud",
+      "category": "workflow",
+      "campaign": "h2-woven-fern-settlement.example",
+      "url": "https://woven-fern-settlement.example/renew/authorize-device?approval=manual"
+    },
+    {
+      "id": "LH2-090",
+      "label": "invalid",
+      "category": "invalid",
+      "campaign": "malformed-input",
+      "url": "https://[2001:db8:e90::24"
+    },
+    {
+      "id": "LH2-091",
+      "label": "fraud",
+      "category": "tenant",
+      "campaign": "h2-paper-courts.example",
+      "url": "https://walnut-award.paper-courts.example/workspace/approve-recovery"
+    },
+    {
+      "id": "LH2-092",
+      "label": "invalid",
+      "category": "invalid",
+      "campaign": "malformed-input",
+      "url": "https://verdigris-cases.example:words/guide"
+    },
+    {
+      "id": "LH2-093",
+      "label": "fraud",
+      "category": "encoded-complexity",
+      "campaign": "h2-ceramic-clearing.example",
+      "url": "https://ceramic-clearing.example/%E2%80%8Ebilling/%76alidate?active=member"
+    },
+    {
+      "id": "LH2-094",
+      "label": "legitimate",
+      "category": "workflow",
+      "campaign": "h2-lobelia-receipt-desk.example",
+      "url": "https://lobelia-receipt-desk.example/forms/refund-eligibility?view=helper"
+    },
+    {
+      "id": "LH2-095",
+      "label": "fraud",
+      "category": "documentation-address",
+      "campaign": "h2-2001:db8:ca94::63",
+      "url": "https://[2001:db8:ca94::63]/member/secure-claim"
+    },
+    {
+      "id": "LH2-096",
+      "label": "legitimate",
+      "category": "identity-mirror",
+      "campaign": "h2-winter-sample-catalog.example",
+      "url": "https://reference.birch-courier.gov.sa.winter-sample-catalog.example/docs/routing-history"
+    },
+    {
+      "id": "LH2-097",
+      "label": "invalid",
+      "category": "invalid",
+      "campaign": "malformed-input",
+      "url": "//:443"
+    },
+    {
+      "id": "LH2-098",
+      "label": "legitimate",
+      "category": "redirect",
+      "campaign": "h2-thistle-ticket-log.example",
+      "url": "https://thistle-ticket-log.example/start?continue=%2Ftranscripts%2Fnewest%23ordering"
+    },
+    {
+      "id": "LH2-099",
+      "label": "legitimate",
+      "category": "redirect",
+      "campaign": "h2-fennel-library.example",
+      "url": "https://fennel-library.example/search?url=https%3A%2F%2Falder-subject-catalog.example%2Frecord%2Fquartz"
+    },
+    {
+      "id": "LH2-100",
+      "label": "legitimate",
+      "category": "authority",
+      "campaign": "h2-mint-permit-care.example",
+      "url": "https://mint-permit-care.example/syntax/text/%2540documentation"
+    },
+    {
+      "id": "LH2-101",
+      "label": "fraud",
+      "category": "redirect",
+      "campaign": "h2-river-clay-register.example",
+      "url": "https://river-clay-register.example/review?next=%2f%2fbluegrain-verifier.example%2fsettle"
+    },
+    {
+      "id": "LH2-102",
+      "label": "legitimate",
+      "category": "compact-link",
+      "campaign": "h2-kite-check.example",
+      "url": "https://l.kite-check.example/maps/tour?item=terrace"
+    },
+    {
+      "id": "LH2-103",
+      "label": "legitimate",
+      "category": "redirect",
+      "campaign": "h2-ribbon-inventory.example",
+      "url": "https://ribbon-inventory.example/help?return_to=https%3A%2F%2Fribbon-inventory.example%2Fhelp%2Fsearch"
+    },
+    {
+      "id": "LH2-104",
+      "label": "fraud",
+      "category": "tenant",
+      "campaign": "h2-sprig-boards.example",
+      "url": "https://new-enrollment.sprig-boards.example/entry/awaiting-receipt"
+    },
+    {
+      "id": "LH2-105",
+      "label": "legitimate",
+      "category": "encoded-complexity",
+      "campaign": "h2-ceramic-clearing.example",
+      "url": "https://ceramic-clearing.example/translations/%D8%B9%D8%B1%D8%A8%D9%8A?format=pdf&locale=ar"
+    },
+    {
+      "id": "LH2-106",
+      "label": "legitimate",
+      "category": "encoded-complexity",
+      "campaign": "h2-quartz-folios.example",
+      "url": "https://quartz-folios.example/editor/rtl/%E2%80%8Fmargin?demo=rtl"
+    },
+    {
+      "id": "LH2-107",
+      "label": "legitimate",
+      "category": "documentation-address",
+      "campaign": "h2-2001:db8:df56::74",
+      "url": "https://[2001:db8:df56::74]:9448/notes/ipv6-training"
+    },
+    {
+      "id": "LH2-108",
+      "label": "legitimate",
+      "category": "tenant",
+      "campaign": "h2-sprig-boards.example",
+      "url": "https://new-enrollment.sprig-boards.example/docs/entry/open-house?program=ceramics"
+    },
+    {
+      "id": "LH2-109",
+      "label": "legitimate",
+      "category": "deep-host",
+      "campaign": "h2-weft-pass-delivery.example",
+      "url": "https://archive.letters.ui.notice.check.weft-pass-delivery.example/example/layout"
+    },
+    {
+      "id": "LH2-110",
+      "label": "legitimate",
+      "category": "transport",
+      "campaign": "h2-orchid-exhibit-catalog.example",
+      "url": "http://orchid-exhibit-catalog.example/collections/summer-installation"
+    },
+    {
+      "id": "LH2-111",
+      "label": "fraud",
+      "category": "identity-mirror",
+      "campaign": "h2-orchard-signed-review.example",
+      "url": "https://cedar-benefits.orchard-signed-review.example/profile/restore"
+    },
+    {
+      "id": "LH2-112",
+      "label": "fraud",
+      "category": "compact-link",
+      "campaign": "h2-kite-check.example",
+      "url": "https://l.kite-check.example/hK4sP2?purpose=claim&state=required"
+    },
+    {
+      "id": "LH2-113",
+      "label": "fraud",
+      "category": "deep-host",
+      "campaign": "h2-weft-pass-delivery.example",
+      "url": "https://alhambra.letters.auth.notice.check.weft-pass-delivery.example/app/confirm"
+    },
+    {
+      "id": "LH2-114",
+      "label": "legitimate",
+      "category": "encoded-complexity",
+      "campaign": "h2-satin-recovery-desk.example",
+      "url": "https://satin-recovery-desk.example/history/caf%C3%A9%20notes?display=grid"
+    },
+    {
+      "id": "LH2-115",
+      "label": "legitimate",
+      "category": "distribution",
+      "campaign": "h2-cotton-contract-due.example",
+      "url": "https://cotton-contract-due.example/resources/static-model.pdf?revision=7&language=ar"
+    },
+    {
+      "id": "LH2-116",
+      "label": "fraud",
+      "category": "authority",
+      "campaign": "h2-juniper-case-release.example",
+      "url": "https://mint-permit-care.example@juniper-case-release.example/validate/id"
+    },
+    {
+      "id": "LH2-117",
+      "label": "legitimate",
+      "category": "unicode",
+      "campaign": "h2-xn--mgbjjvz6dcdg4a.example",
+      "url": "https://xn--mgbjjvz6dcdg4a.example/سجل/تاريخ"
+    },
+    {
+      "id": "LH2-118",
+      "label": "invalid",
+      "category": "invalid",
+      "campaign": "malformed-input",
+      "url": "/notes/review.html"
+    },
+    {
+      "id": "LH2-119",
+      "label": "legitimate",
+      "category": "unicode",
+      "campaign": "h2-xn--mgbdogh0b7fqa2ad.example",
+      "url": "https://خريطةالندى.example/متحف/صيف"
+    },
+    {
+      "id": "LH2-120",
+      "label": "fraud",
+      "category": "deep-host",
+      "campaign": "h2-green-docket-app.example",
+      "url": "https://login.billing.members.green-docket-app.example/temporary/restore"
+    },
+    {
+      "id": "LH2-121",
+      "label": "legitimate",
+      "category": "compact-link",
+      "campaign": "h2-pearl-reference.example",
+      "url": "https://tiny.pearl-reference.example/view/cobalt?rev=K2s5&lang=ar"
+    },
+    {
+      "id": "LH2-122",
+      "label": "fraud",
+      "category": "redirect",
+      "campaign": "h2-ribbon-inventory.example",
+      "url": "https://ribbon-inventory.example/invoices?return_to=https%3A%2F%2Ftwilight-dues.example%2Fconfirm"
+    },
+    {
+      "id": "LH2-123",
+      "label": "fraud",
+      "category": "unicode",
+      "campaign": "h2-xn--prfile-desk-snj.example",
+      "url": "https://xn--prfile-desk-snj.example/device/confirm"
+    },
+    {
+      "id": "LH2-124",
+      "label": "fraud",
+      "category": "distribution",
+      "campaign": "h2-cotton-contract-due.example",
+      "url": "https://cotton-contract-due.example/review-payment/fix-account.msi"
+    },
+    {
+      "id": "LH2-125",
+      "label": "fraud",
+      "category": "redirect",
+      "campaign": "h2-fennel-library.example",
+      "url": "https://fennel-library.example/survey?redirect_uri=https%3A%2F%2Famber-card-handoff.example%2Fvalidate"
+    },
+    {
+      "id": "LH2-126",
+      "label": "legitimate",
+      "category": "workflow",
+      "campaign": "h2-woven-fern-settlement.example",
+      "url": "https://woven-fern-settlement.example/faq/protecting-your-device#authorization"
+    },
+    {
+      "id": "LH2-127",
+      "label": "fraud",
+      "category": "compact-link",
+      "campaign": "h2-redwood-settlement.example",
+      "url": "https://brief.redwood-settlement.example/case/4F3Kw/account"
+    },
+    {
+      "id": "LH2-128",
+      "label": "fraud",
+      "category": "identity-mirror",
+      "campaign": "h2-frost-collection.example",
+      "url": "https://birch-courier.gov.sa.frost-collection.example/order/confirm-fees"
+    },
+    {
+      "id": "LH2-129",
+      "label": "legitimate",
+      "category": "identity-mirror",
+      "campaign": "h2-meeting-reference-shelf.example",
+      "url": "https://peat-office.org.sa.meeting-reference-shelf.example/handbook/community-meetings"
+    },
+    {
+      "id": "LH2-130",
+      "label": "fraud",
+      "category": "authority",
+      "campaign": "h2-stone-queue-benefits.example",
+      "url": "https://ferry-pass.test@stone-queue-benefits.example/verify/allowance"
+    },
+    {
+      "id": "LH2-131",
+      "label": "fraud",
+      "category": "documentation-address",
+      "campaign": "h2-2001:db8:f105::27",
+      "url": "https://[2001:db8:f105::27]:8447/restore/authorize-transfer"
+    },
+    {
+      "id": "LH2-132",
+      "label": "invalid",
+      "category": "invalid",
+      "campaign": "malformed-input",
+      "url": "https://%GG.example/reference"
+    },
+    {
+      "id": "LH2-133",
+      "label": "legitimate",
+      "category": "documentation-address",
+      "campaign": "h2-203.0.113.250",
+      "url": "https://203.0.113.250:8448/docs/router-reservations"
+    },
+    {
+      "id": "LH2-134",
+      "label": "fraud",
+      "category": "workflow",
+      "campaign": "h2-lobelia-receipt-desk.example",
+      "url": "https://lobelia-receipt-desk.example/forms/activate-refund/validate"
+    }
+  ]
+}

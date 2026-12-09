@@ -1,6 +1,10 @@
 const OFFICIAL_HOTLINE = '+966118136644';
 const OFFICIAL_WA_BASE = 'https://wa.me/966118136644';
 const LOCAL_STORAGE_KEY = 'la_tankhade_anon_records_v1';
+const MAX_LOCAL_RECORDS = 250;
+const MAX_STORED_RECORDS_LENGTH = 250_000;
+const MAX_MESSAGE_LENGTH = document.getElementById('messageInput').maxLength;
+const SCORE_FIELDS = ['pre_score', 'post_score', 'retention_score', 'challenge_score'];
 
 const defaultLocalRecords = [
   { pre_score: 60, post_score: 75, retention_score: 74, challenge_score: 80, senior_mode: 0 },
@@ -11,9 +15,18 @@ const defaultLocalRecords = [
 ];
 
 let impactChart = null;
+let latestMetrics = null;
+let chartLoading = false;
+let metricsGeneration = 0;
+let messageGeneration = 0;
+let localAnalyzerScript;
+let cancelMessageWorker;
 let roundIdx = 0;
 let score = 0;
 let activeScenarios = [];
+let challengeGeneration = 0;
+let challengeResetTimer;
+let challengeSaving = false;
 
 const scenarioPool = {
   mixed: [
@@ -84,21 +97,112 @@ const scenarioPool = {
   ]
 };
 
-function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
+function textElement(tag, text, className) {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  if (className) element.className = className;
+  return element;
 }
 
-function escapeRegExp(str) {
-  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function resultMessage(box, label, message) {
+  box.replaceChildren(textElement('strong', label), ` ${message}`);
+}
+
+const RISK_STATES = {
+  high: {
+    label: 'اشتباه مرتفع',
+    symbol: '!',
+    advice: 'انتبه. توجد مؤشرات خطورة. لا تفتح الرابط ولا تشارك بياناتك.'
+  },
+  medium: {
+    label: 'يحتاج إلى تحقق',
+    symbol: '؟',
+    advice: 'توجد مؤشرات تستدعي الحذر. تحقّق من الجهة من خلال قناتها الرسمية.'
+  },
+  low: {
+    label: 'مؤشرات اشتباه منخفضة',
+    symbol: '◌',
+    advice: 'قد يفوّت الفحص حالات احتيال. تحقّق من المصدر قبل المتابعة.'
+  }
+};
+
+const riskClasses = { high: 'risk-high', medium: 'risk-med', low: 'risk-low' };
+
+function makeRiskBadge(state, band) {
+  const badge = textElement('span', '', riskClasses[band] ? `badge-risk ${riskClasses[band]}` : 'badge-risk');
+  badge.dataset.spokenLabel = state.label;
+  const icon = textElement('span', state.symbol, 'risk-symbol');
+  icon.setAttribute('aria-hidden', 'true');
+  badge.append(icon, state.label);
+  return badge;
+}
+
+function renderRisk(box, score, band) {
+  const state = RISK_STATES[band];
+  const badge = makeRiskBadge(state, band);
+  const level = riskClasses[band];
+
+  const summary = `درجة الاشتباه الإرشادية ${score} من 100`;
+  const meter = document.createElement('progress');
+  meter.className = `meter-bar ${level}`;
+  meter.max = 100;
+  meter.value = score;
+  meter.setAttribute('aria-label', summary);
+  box.replaceChildren(badge, textElement('p', state.advice, 'risk-advice'),
+    textElement('div', summary, 'risk-summary'), meter);
+  return `${state.label}. ${state.advice}`;
+}
+
+function resultActions(box, summary, resetId, inputId) {
+  const actions = textElement('div', '', 'result-actions');
+  const listen = textElement('button', 'اسمع النتيجة', 'btn btn-outline btn-sm');
+  const stop = textElement('button', 'أوقف القراءة', 'btn btn-outline btn-sm');
+  const reset = textElement('button', 'افحص من جديد', 'btn btn-outline btn-sm');
+  const help = textElement('a', 'خطوات التحقق', 'btn btn-outline btn-sm');
+  const status = textElement('p', '', 'scan-status');
+  const voice = window.speechSynthesis;
+  status.setAttribute('role', 'status');
+  help.href = '#what-to-do';
+  for (const control of [listen, stop, reset]) control.type = 'button';
+  stop.hidden = true;
+  listen.addEventListener('click', () => {
+    const playing = speakArabicText(summary, true);
+    stop.hidden = !playing;
+    status.textContent = playing ? 'تُقرأ النتيجة بصوت محلي.' : 'يمكنك قراءة النص عند عدم توفر صوت عربي محلي.';
+  });
+  stop.addEventListener('click', () => {
+    voice?.cancel();
+    stop.hidden = true;
+    status.textContent = 'توقفت القراءة.';
+    listen.focus();
+  });
+  reset.addEventListener('click', () => {
+    voice?.cancel();
+    document.getElementById(resetId)?.click();
+    document.getElementById(inputId)?.focus();
+  });
+  actions.append(listen, stop, reset, help);
+  box.append(actions, status);
+}
+
+function renderReasons(points) {
+  const list = document.createElement('ul');
+  list.className = 'reasons-list';
+  list.append(...points.map((point) => textElement('li', point)));
+  return list;
+}
+
+function verificationNote() {
+  const note = textElement('p', 'تحقّق من الجهة الرسمية أو البنك أو خدمة «تحقق» عبر واتساب على الرقم ', 'result-note');
+  const number = textElement('strong', OFFICIAL_HOTLINE);
+  number.dir = 'ltr';
+  note.append(number, '. النتيجة إرشادية.');
+  return note;
 }
 
 function isSeniorActive() {
-  return document.body.classList.contains('senior-mode');
+  return document.body.classList.contains('senior-mode') ||
+    document.documentElement.classList.contains('senior-experience');
 }
 
 function toggleSeniorMode() {
@@ -117,290 +221,241 @@ function copyHotlineNumber() {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(OFFICIAL_HOTLINE)
       .then(() => {
-        statusEl.textContent = `تم نسخ الرقم الرسمي: ${OFFICIAL_HOTLINE}`;
+        statusEl.textContent = `تم نسخ رقم خدمة «تحقق»: ${OFFICIAL_HOTLINE}`;
       })
       .catch(() => {
-        statusEl.textContent = `الرقم الرسمي: ${OFFICIAL_HOTLINE}`;
+        statusEl.textContent = `رقم خدمة «تحقق»: ${OFFICIAL_HOTLINE}`;
       });
   } else {
-    statusEl.textContent = `الرقم الرسمي: ${OFFICIAL_HOTLINE}`;
+    statusEl.textContent = `رقم خدمة «تحقق»: ${OFFICIAL_HOTLINE}`;
   }
 }
 
-function buildWhatsAppUrl(urlText) {
-  const cleanUrl = String(urlText || '').trim();
-  if (!cleanUrl) {
-    return OFFICIAL_WA_BASE;
-  }
-  const msg = `تحقق من الرابط التالي: ${cleanUrl}`;
-  return `${OFFICIAL_WA_BASE}?text=${encodeURIComponent(msg)}`;
+function buildWhatsAppUrl(origin) {
+  const message = `تحقق من الموقع التالي: ${origin}`;
+  return `${OFFICIAL_WA_BASE}?text=${encodeURIComponent(message)}`;
 }
 
-function openWhatsAppChat(urlText) {
-  const waUrl = buildWhatsAppUrl(urlText);
-  window.open(waUrl, '_blank', 'noopener,noreferrer');
+function linkScope(assessment) {
+  const snapshot = {
+    'not-checked': 'لم تُفعّل قائمة مؤشرات التهديد.',
+    unavailable: 'تعذّر فحص قائمة مؤشرات التهديد.',
+    stale: 'انتهت صلاحية قائمة مؤشرات التهديد.',
+    miss: 'لم يظهر تطابق في قائمة المؤشرات المتاحة.',
+    match: 'ظهر تطابق دقيق في قائمة مؤشرات التهديد.'
+  }[assessment.layers.snapshot.status];
+  const external = {
+    'not-checked': 'لم تُفحص السمعة الخارجية.',
+    unavailable: 'تعذّر فحص السمعة الخارجية.',
+    stale: 'انتهت صلاحية نتيجة السمعة الخارجية.',
+    miss: 'لم يظهر تطابق في فحص السمعة الخارجية.',
+    match: 'أكد مصدر السمعة تطابقاً مع مؤشر تهديد.'
+  }[assessment.layers.external.status];
+  return ['التحليل المحلي لبنية الرابط.', snapshot, external].filter(Boolean).join(' ');
+}
+const linkPrecaution = 'لا تُدخل كلمة المرور أو رمز التحقق عبر رابط جاءك في رسالة. افتح الموقع أو التطبيق من قناتك المعتادة.';
+
+function renderLinkVerdict(box, result, assessment) {
+  const { verdict } = assessment;
+  const band = verdict === 'known-threat' || result.riskLevel === 'high' ? 'high'
+    : verdict === 'suspicious' ? 'medium' : result.riskLevel;
+  const state = verdict === 'known-threat' ? {
+    ...RISK_STATES.high,
+    label: 'تهديد معروف',
+    advice: 'وجد الفاحص تطابقاً دقيقاً مع مؤشر تهديد. لا تفتح الرابط ولا تشارك بياناتك.'
+  } : verdict === 'unknown' ? {
+    label: band === 'low' ? 'غير معروف · مؤشرات اشتباه منخفضة' : 'لا تتوفر أدلة كافية للحكم',
+    symbol: '؟',
+    advice: 'قد يفوّت الفحص حالات احتيال. تحقّق من المرسل والوجهة عبر قناة تعرفها.'
+  } : RISK_STATES[band];
+  const scope = linkScope(assessment);
+  box.replaceChildren(makeRiskBadge(state, band), textElement('p', state.advice, 'risk-advice'),
+    textElement('div', scope, 'risk-summary'), textElement('p', linkPrecaution, 'result-note'));
+  return `${state.label}. ${state.advice} ${scope} ${linkPrecaution}`;
 }
 
-function inspectUrlDynamically(rawInput) {
-  const cleaned = String(rawInput || '').trim();
-  const normalized = /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
-
-  let parsed = null;
-  let validUrl = false;
-  try {
-    parsed = new URL(normalized);
-    validUrl = Boolean(parsed.hostname);
-  } catch (_) {
-    validUrl = false;
-  }
-
-  let riskScore = 15;
-  const findings = [];
-  const positives = [];
-
-  if (!/^https:\/\//i.test(cleaned)) {
-    if (/^http:\/\//i.test(cleaned)) {
-      riskScore += 22;
-      findings.push('الرابط يستخدم بروتوكول HTTP غير المشفر بدلاً من HTTPS.');
-    } else {
-      riskScore += 8;
-      findings.push('الرابط لم يبدأ ببروتوكول صريح؛ يُنصح بالتأكد من كتابته كاملاً.');
-    }
-  } else {
-    riskScore -= 8;
-    positives.push('يستخدم اتصال HTTPS المشفر.');
-  }
-
-  if (validUrl && parsed) {
-    const host = parsed.hostname.toLowerCase();
-    const pathAndQuery = `${parsed.pathname}${parsed.search}`.toLowerCase();
-    const subParts = host.split('.').filter(Boolean);
-    const paramCount = Array.from(parsed.searchParams.keys()).length;
-
-    document.getElementById('metaProto').textContent = parsed.protocol.replace(':', '').toUpperCase();
-    document.getElementById('metaHost').textContent = host;
-    document.getElementById('metaParams').textContent = String(paramCount);
-
-    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
-      riskScore += 38;
-      findings.push('النطاق عبارة عن عنوان IP مباشر بدلاً من اسم نطاق معروف.');
-    }
-
-    if (host.includes('xn--') || /[^\x00-\x7F]/.test(host)) {
-      riskScore += 32;
-      findings.push('وجود ترميز Punycode أو أحرف غير لاتينية قد تُستخدم لمحاكاة نطاقات أخرى.');
-    }
-
-    if (cleaned.includes('@')) {
-      riskScore += 30;
-      findings.push('وجود رمز (@) داخل الرابط قد يخفي الوجهة الفعلية للطلب.');
-    }
-
-    if (subParts.length >= 4) {
-      riskScore += 14;
-      findings.push(`تعدد النطاقات الفرعية (${subParts.length} مقاطع) قد يُستخدم للتمويه.`);
-    }
-
-    if (paramCount >= 3) {
-      riskScore += 10;
-      findings.push(`احتواء الرابط على ${paramCount} معاملات استعلام.`);
-    }
-
-    if (cleaned.length > 85) {
-      riskScore += 12;
-      findings.push(`طول الرابط مرتفع (${cleaned.length} حرفاً).`);
-    }
-
-    const riskyTokens = ['login', 'signin', 'verify', 'otp', 'claim', 'reward', 'prize', 'free', 'bonus', 'update-account', 'secure-', 'track', 'parcel'];
-    const matchedTokens = riskyTokens.filter((t) => `${host}${pathAndQuery}`.includes(t));
-    if (matchedTokens.length > 0) {
-      riskScore += Math.min(28, matchedTokens.length * 10);
-      findings.push(`رصد كلمات مرتبطة بالتحقق أو الشحن أو المكافآت (${matchedTokens.join('، ')}).`);
-    }
-
-    if (host.endsWith('.gov.sa') || host.endsWith('.edu.sa')) {
-      riskScore = Math.max(5, riskScore - 22);
-      positives.push('النطاق ينتهي بامتداد سعودي رسمي/تعليمي (.gov.sa / .edu.sa).');
-    }
-  } else {
-    document.getElementById('metaProto').textContent = 'غير محدد';
-    document.getElementById('metaHost').textContent = 'صيغة غير قياسية';
-    document.getElementById('metaParams').textContent = '0';
-    riskScore += 20;
-    findings.push('صيغة الرابط المدخلة غير قياسية أو تحتوي على مسافات/رموز غير معتادة.');
-  }
-
-  riskScore = Math.max(5, Math.min(96, riskScore));
-  const safetyScore = 100 - riskScore;
-
-  return { raw: cleaned, riskScore, safetyScore, findings, positives };
+function linkDomainLine(label, value) {
+  const line = textElement('div', label, 'link-host');
+  const isolated = textElement('bdi', value);
+  isolated.dir = 'ltr';
+  line.append(isolated);
+  return line;
 }
 
-function handleUrlAnalysis(openWa = false) {
-  const raw = document.getElementById('urlInput').value.trim();
+function handleUrlAnalysis(share = false) {
+  const input = document.getElementById('urlInput');
   const box = document.getElementById('linkResult');
+  const result = LinkScanner.inspectUrl(input.value);
+  const assessment = LinkIntelligence.combineEvidence(result);
+  box.setAttribute('data-checked', '');
 
-  if (!raw) {
-    box.innerHTML = '<strong>تنبيه:</strong> أدخل أو الصق رابطاً أولاً لحساب نسبة الأمان والخطر.';
+  document.getElementById('metaProto').textContent = result.valid ? result.protocol : '—';
+  document.getElementById('metaHost').textContent = result.valid ? result.hostname : '—';
+  document.getElementById('metaParams').textContent = result.valid ? String(result.paramCount) : '—';
+
+  if (assessment.verdict === 'unassessable') {
+    resultMessage(box, 'تعذّر التقييم', result.findings[0]);
+    box.append(textElement('p', linkScope(assessment), 'risk-summary'), textElement('p', linkPrecaution, 'result-note'));
+    resultActions(box, `تعذّر تقييم الرابط. ${result.findings[0]} ${linkPrecaution}`, 'clearLinkBtn', 'urlInput');
     return;
   }
 
-  const res = inspectUrlDynamically(raw);
-  let badgeClass = 'risk-low';
-  let label = 'مؤشرات منخفضة — يُنصح بالتحقق من الجهة الرسمية';
-  let fillColor = '#15803d';
+  const spokenResult = renderLinkVerdict(box, result, assessment);
 
-  if (res.riskScore >= 60) {
-    badgeClass = 'risk-high';
-    label = 'علامات اشتباه مرتفعة — تجنّب الضغط وتحقق رسمياً';
-    fillColor = '#b91c1c';
-  } else if (res.riskScore >= 30) {
-    badgeClass = 'risk-med';
-    label = 'علامات اشتباه متوسطة — تحقق قبل المتابعة';
-    fillColor = '#b45309';
+  const hostLine = linkDomainLine('اسم المضيف ', result.hostname);
+  const domainLine = linkDomainLine('النطاق القابل للتسجيل ', result.registrableDomain || '—');
+  const details = document.createElement('details');
+  details.className = 'risk-disclosure';
+  details.append(textElement('summary', 'عرض أسباب النتيجة واسم النطاق'), hostLine, domainLine,
+    renderReasons([...result.findings, ...result.notes]), verificationNote());
+  if (result.findings[0]) {
+    box.append(textElement('p', result.findings[0], 'result-note'));
+  }
+  box.append(details);
+  const spokenReason = result.findings[0] || '';
+  resultActions(box, `${spokenResult} ${spokenReason}`, 'clearLinkBtn', 'urlInput');
+
+  if (!result.shareableUrl) {
+    if (share) box.append(textElement('p', 'المشاركة متاحة لنطاقات المواقع العامة.', 'result-note'));
+    return;
   }
 
-  const allPoints = [...res.findings, ...res.positives];
-  const waUrl = buildWhatsAppUrl(raw);
-
-  box.innerHTML = `
-    <span class="badge-risk ${badgeClass}">${label}</span>
-    <div style="display:flex; justify-content:space-between; gap:0.5rem; flex-wrap:wrap; font-weight:800; font-size:0.95rem;">
-      <span>نسبة الخطر: ${res.riskScore}%</span>
-      <span>مؤشر الأمان الإرشادي: ${res.safetyScore}%</span>
-    </div>
-    <div class="meter-bar">
-      <div class="meter-fill" style="width:${res.riskScore}%; background:${fillColor};"></div>
-    </div>
-    <div style="font-size:0.88rem; color:var(--text-muted); word-break:break-all;">الرابط: <code>${escapeHtml(raw)}</code></div>
-    <ul class="reasons-list">
-      ${allPoints.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}
-    </ul>
-    <p style="margin-top:0.65rem; font-size:0.86rem; color:var(--text-muted);">
-      للتحقق الرسمي: تواصل مع الجهة المعنية أو البنك أو خدمة «تحقق» على واتساب (<strong>${OFFICIAL_HOTLINE}</strong>). النتيجة إرشادية وليست حكماً نهائياً.
-    </p>
-    <div class="controls-row" style="margin-top:0.75rem; margin-bottom:0;">
-      <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
-        💬 إرسال الرابط إلى خدمة «تحقق» في واتساب
-      </a>
-    </div>
-  `;
-
-  if (openWa) {
-    openWhatsAppChat(raw);
-  }
+  const waUrl = buildWhatsAppUrl(result.shareableUrl);
+  const controls = document.createElement('div');
+  controls.className = 'controls-row controls-flush result-controls';
+  const chat = textElement('a', '💬 مشاركة النطاق مع خدمة «تحقق»', 'btn btn-primary btn-sm');
+  chat.href = waUrl;
+  chat.target = '_blank';
+  chat.rel = 'noopener noreferrer';
+  controls.append(chat);
+  details.append(controls);
+  if (share) window.open(waUrl, '_blank', 'noopener,noreferrer');
 }
 
-function highlightMatchesInText(text, terms) {
-  let html = escapeHtml(text);
-  const uniqueTerms = Array.from(new Set(terms.filter(Boolean))).sort((a, b) => b.length - a.length);
-  for (const term of uniqueTerms) {
-    const escapedTerm = escapeHtml(term);
-    const re = new RegExp(`(${escapeRegExp(escapedTerm)})`, 'gi');
-    html = html.replace(re, '<mark class="flag-hit">$1</mark>');
+function renderHighlightedText(text, matches) {
+  const preview = textElement('div', '', 'highlighted-preview');
+  let cursor = 0;
+
+  for (const { start, end } of matches) {
+    preview.append(text.slice(cursor, start), textElement('mark', text.slice(start, end), 'flag-hit'));
+    cursor = end;
   }
-  return html;
+  preview.append(text.slice(cursor));
+  return preview;
 }
 
-function analyzeMessageDynamically() {
-  const text = document.getElementById('messageInput').value.trim();
+function analyzeInWorker(text) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker('analysis-worker.js');
+    const finish = (callback, value) => {
+      clearTimeout(timer);
+      if (cancelMessageWorker === cancel) cancelMessageWorker = undefined;
+      worker.terminate();
+      callback(value);
+    };
+    const cancel = () => finish(reject, new Error('Local analysis cancelled'));
+    const timer = setTimeout(() => finish(reject, new Error('Local analysis timed out')), 5_000);
+    worker.addEventListener('message', (event) => finish(resolve, event.data), {once: true});
+    worker.addEventListener('error', (event) => {
+      event.preventDefault();
+      finish(reject, new Error('Local worker unavailable'));
+    }, {once: true});
+    cancelMessageWorker = cancel;
+    worker.postMessage(text);
+  });
+}
+
+function loadLocalAnalyzer() {
+  if (typeof FraudAnalyzer !== 'undefined') return Promise.resolve();
+  if (!localAnalyzerScript) {
+    localAnalyzerScript = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'fraud-analyzer.js';
+      script.addEventListener('load', resolve, {once: true});
+      script.addEventListener('error', () => {
+        script.remove();
+        localAnalyzerScript = undefined;
+        reject(new Error('Local analyzer unavailable'));
+      }, {once: true});
+      document.head.append(script);
+    });
+  }
+  return localAnalyzerScript;
+}
+
+async function analyzeMessageDynamically() {
+  const text = document.getElementById('messageInput').value;
   const box = document.getElementById('msgResult');
+  const button = document.getElementById('analyzeMsgBtn');
+  const generation = ++messageGeneration;
+  box.removeAttribute('data-checked');
+  resultMessage(box, 'جارٍ التحليل', 'يجري فحص الرسالة على جهازك.');
+  button.disabled = true;
 
-  if (!text) {
-    box.innerHTML = '<strong>تنبيه:</strong> اكتب نص رسالة تجريبية أولاً.';
+  let result;
+  try {
+    try {
+      result = await analyzeInWorker(text);
+    } catch (_) {
+      if (generation !== messageGeneration) return;
+      await loadLocalAnalyzer();
+      if (generation !== messageGeneration) return;
+      result = FraudAnalyzer.analyzeMessage(text);
+    }
+  } catch (_) {
+    result = {valid: false, error: 'تعذّر تحميل الفاحص. تحقق من الاتصال ثم أعد المحاولة.'};
+  } finally {
+    if (generation === messageGeneration) button.disabled = false;
+  }
+  if (generation !== messageGeneration) return;
+
+  box.setAttribute('data-checked', '');
+  if (!result.valid) {
+    resultMessage(box, 'تعذّر التقييم', result.error);
+    resultActions(box, `تعذّر تقييم الرسالة. ${result.error}`, 'clearMsgBtn', 'messageInput');
     return;
   }
 
-  let risk = 10;
-  const reasons = [];
-  const flaggedTerms = [];
+  const reasons = result.indicators.map(({ label, explanation }) => `${label}. ${explanation}`);
+  if (!reasons.length) reasons.push('لم ترصد القواعد المحلية علامات واضحة في هذه الصياغة.');
+  const spokenResult = renderRisk(box, result.score, result.level);
 
-  const urgencyMatches = text.match(/(عاجل|فوراً|خلال|إغلاق|تعليق|حظر|تهديد|آخر فرصة|سارع|دقيقة|ساعة)/gi) || [];
-  if (urgencyMatches.length > 0) {
-    risk += Math.min(30, urgencyMatches.length * 14);
-    flaggedTerms.push(...urgencyMatches);
-    reasons.push(`استعجال أو ضغط زمني (${Array.from(new Set(urgencyMatches)).join('، ')}).`);
+  const details = textElement('details', '', 'risk-disclosure');
+  details.append(textElement('summary', 'عرض أسباب النتيجة'), renderReasons(reasons), verificationNote());
+  if (result.indicators.length) {
+    box.append(textElement('p', result.indicators[0].label, 'result-note'));
   }
-
-  const secretMatches = text.match(/(رمز التحقق|otp|كلمة المرور|رقم البطاقة|cvv|pin|بياناتك|تحديث بيانات|الرقم السري)/gi) || [];
-  if (secretMatches.length > 0) {
-    risk += Math.min(40, secretMatches.length * 20);
-    flaggedTerms.push(...secretMatches);
-    reasons.push(`طلب بيانات حساسة أو رموز تحقق أو تحديث بيانات (${Array.from(new Set(secretMatches)).join('، ')}).`);
-  }
-
-  const localScamMatches = text.match(/(شحن|توصيل|طرد|رسوم|سداد|وظيفة|توظيف|استثمار|عائد|جائزة|ربحت|مكافأة|هدية|مجاني|خصم|عرض)/gi) || [];
-  if (localScamMatches.length > 0) {
-    risk += Math.min(28, localScamMatches.length * 12);
-    flaggedTerms.push(...localScamMatches);
-    reasons.push(`مؤشرات شائعة في الرسائل والعروض مثل الشحن أو الرسوم أو الوظائف/الاستثمار أو الجوائز (${Array.from(new Set(localScamMatches)).join('، ')}).`);
-  }
-
-  const linkMatches = text.match(/(https?:\/\/[^\s]+|www\.[^\s]+)/gi) || [];
-  if (linkMatches.length > 0) {
-    risk += Math.min(25, linkMatches.length * 15);
-    flaggedTerms.push(...linkMatches);
-    reasons.push('وجود رابط داخل الرسالة؛ يُنصح بفحصه عبر خدمة «تحقق» قبل فتحه.');
-  }
-
-  risk = Math.max(5, Math.min(96, risk));
-  const safety = 100 - risk;
-
-  let badgeClass = 'risk-low';
-  let statusText = 'مؤشرات منخفضة — يُنصح بالتحقق من المصدر';
-  let barColor = '#15803d';
-
-  if (risk >= 60) {
-    badgeClass = 'risk-high';
-    statusText = 'علامات اشتباه مرتفعة — لا تشارك أي بيانات';
-    barColor = '#b91c1c';
-  } else if (risk >= 30) {
-    badgeClass = 'risk-med';
-    statusText = 'علامات اشتباه متوسطة — تحقق قبل الاستجابة';
-    barColor = '#b45309';
-  }
-
-  if (reasons.length === 0) {
-    reasons.push('لم تُرصد كلمات استعجال أو طلب بيانات أو روابط في النص المدخل؛ تحقق دائماً من الجهة المرسلة.');
-  }
-
-  const highlightedText = highlightMatchesInText(text, flaggedTerms);
-
-  box.innerHTML = `
-    <span class="badge-risk ${badgeClass}">${statusText}</span>
-    <div style="display:flex; justify-content:space-between; gap:0.5rem; flex-wrap:wrap; font-weight:800; font-size:0.95rem;">
-      <span>نسبة الاشتباه: ${risk}%</span>
-      <span>مؤشر الحذر الإرشادي: ${safety}%</span>
-    </div>
-    <div class="meter-bar">
-      <div class="meter-fill" style="width:${risk}%; background:${barColor};"></div>
-    </div>
-    <div class="highlighted-preview">${highlightedText}</div>
-    <ul class="reasons-list">
-      ${reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join('')}
-    </ul>
-    <p style="margin-top:0.65rem; font-size:0.85rem; color:var(--text-muted);">
-      عند الشك، تواصل مع الجهة الرسمية أو البنك أو خدمة «تحقق» عبر واتساب (<strong>${OFFICIAL_HOTLINE}</strong>). النتيجة إرشادية وليست حكماً نهائياً.
-    </p>
-  `;
+  box.append(renderHighlightedText(text.slice(0, MAX_MESSAGE_LENGTH), result.matches), details);
+  resultActions(box, spokenResult, 'clearMsgBtn', 'messageInput');
 }
 
-function speakArabicText(text) {
-  const clean = String(text || '').trim();
-  if (!clean || !('speechSynthesis' in window)) return;
+function speakArabicText(text, localOnly = false) {
+  const clean = text.trim();
+  if (!clean || clean.length > MAX_MESSAGE_LENGTH || !('speechSynthesis' in window)) return false;
+
+  const voice = localOnly
+    ? window.speechSynthesis.getVoices().find((item) => item.localService && /^ar(?:-|_|$)/i.test(item.lang))
+    : undefined;
+  if (localOnly && !voice) return false;
+
   window.speechSynthesis.cancel();
   const utter = new SpeechSynthesisUtterance(clean);
-  utter.lang = 'ar-SA';
+  if (voice) utter.voice = voice;
+  utter.lang = voice ? voice.lang : 'ar-SA';
   utter.rate = 0.95;
   window.speechSynthesis.speak(utter);
+  return true;
 }
 
 function loadScenarioSet(mode) {
-  activeScenarios = scenarioPool[mode] || scenarioPool.mixed;
+  challengeGeneration += 1;
+  clearTimeout(challengeResetTimer);
+  setChallengeSaving(false);
+  activeScenarios = Object.hasOwn(scenarioPool, mode) ? scenarioPool[mode] : scenarioPool.mixed;
   roundIdx = 0;
   score = 0;
   renderScenario();
-  document.getElementById('gameFeedback').innerHTML = 'حدد هل الرسالة احتيالية أم آمنة.';
+  document.getElementById('gameFeedback').textContent = 'في هذا التدريب، اختر ما إذا ظهرت علامة اشتباه.';
 }
 
 function renderScenario() {
@@ -411,18 +466,33 @@ function renderScenario() {
   document.getElementById('scenarioText').textContent = s.text;
 }
 
+function normalizeAssessment(record) {
+  if (!record || typeof record !== 'object') return null;
+  const normalized = {};
+  for (const field of SCORE_FIELDS) {
+    const value = record[field];
+    if (!Number.isInteger(value) || value < 0 || value > 100) return null;
+    normalized[field] = value;
+  }
+  if (![0, 1, false, true].includes(record.senior_mode)) return null;
+  normalized.senior_mode = Number(record.senior_mode);
+  return normalized;
+}
+
 function getLocalRecords() {
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(defaultLocalRecords));
-      return [...defaultLocalRecords];
+    if (raw && raw.length <= MAX_STORED_RECORDS_LENGTH) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const records = parsed.slice(-MAX_LOCAL_RECORDS).map(normalizeAssessment).filter(Boolean);
+        if (records.length) return records;
+      }
     }
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : [...defaultLocalRecords];
   } catch (_) {
-    return [...defaultLocalRecords];
+    // The dashboard can still show sample data when browser storage is unavailable.
   }
+  return [...defaultLocalRecords];
 }
 
 function computeMetricsFromRecords(records) {
@@ -430,7 +500,7 @@ function computeMetricsFromRecords(records) {
   if (!total) {
     return { total_participants: 0, avg_pre: 0, avg_post: 0, avg_retention: 0, avg_challenge: 0, relative_gain: 0 };
   }
-  const avg = (key) => Math.round((records.reduce((acc, r) => acc + Number(r[key] || 0), 0) / total) * 10) / 10;
+  const avg = (key) => Math.round((records.reduce((acc, r) => acc + r[key], 0) / total) * 10) / 10;
   const avg_pre = avg('pre_score');
   const avg_post = avg('post_score');
   const relative_gain = avg_pre > 0 ? Math.round(((avg_post - avg_pre) / avg_pre) * 1000) / 10 : 0;
@@ -445,14 +515,11 @@ function computeMetricsFromRecords(records) {
 }
 
 function applyMetricsToUI(m) {
+  latestMetrics = m;
   document.getElementById('statParticipants').textContent = m.total_participants;
-  document.getElementById('heroBeneficiaries').textContent = `${m.total_participants}+`;
   document.getElementById('statPreScore').textContent = `${m.avg_pre}%`;
   document.getElementById('statPostScore').textContent = `${m.avg_post}%`;
   document.getElementById('statRetentionScore').textContent = `${m.avg_retention}%`;
-
-  const gainText = `${m.relative_gain >= 0 ? '+' : ''}${m.relative_gain}%`;
-  document.getElementById('heroGain').textContent = gainText;
 
   if (impactChart) {
     impactChart.data.datasets[0].data = [m.avg_pre, m.avg_post, m.avg_retention, m.avg_challenge];
@@ -460,95 +527,163 @@ function applyMetricsToUI(m) {
   }
 }
 
+function hasAssessmentApi() {
+  return Boolean(document.querySelector('meta[name="assessment-api"][content="enabled"]'));
+}
+
 async function refreshMetrics() {
-  try {
-    const res = await fetch('/api/metrics');
-    if (res.ok) {
-      const m = await res.json();
-      applyMetricsToUI(m);
-      return 'server';
-    }
-  } catch (_) {
-    // السقوط التلقائي إلى التخزين المحلي عند العمل على استضافة ثابتة مثل GitHub Pages
+  if (!hasAssessmentApi()) {
+    applyMetricsToUI(computeMetricsFromRecords(getLocalRecords()));
+    return;
   }
-  applyMetricsToUI(computeMetricsFromRecords(getLocalRecords()));
-  return 'local';
+
+  const generation = ++metricsGeneration;
+  try {
+    const response = await fetch('api/metrics', { cache: 'no-store', redirect: 'error' });
+    if (!response.ok) return;
+    const metrics = await response.json();
+    if (generation === metricsGeneration) applyMetricsToUI(metrics);
+  } catch (_) {
+    // Leave the last known dashboard values visible if the API is temporarily offline.
+  }
 }
 
 async function saveAnonymousAssessment(payload) {
-  try {
-    const res = await fetch('/api/assessments', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    if (res.ok) {
-      await refreshMetrics();
-      return 'server';
+  const record = normalizeAssessment(payload);
+  if (!record) throw new Error('أدخل درجات صحيحة من 0 إلى 100.');
+
+  if (hasAssessmentApi()) {
+    let response;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12_000);
+    try {
+      response = await fetch('api/assessments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        redirect: 'error',
+        signal: controller.signal,
+        body: JSON.stringify(record)
+      });
+    } catch (_) {
+      throw new Error('تعذّر تأكيد حفظ التقييم. تحقّق من الاتصال قبل إعادة المحاولة.');
+    } finally {
+      clearTimeout(timeout);
     }
-  } catch (_) {
-    // السقوط التلقائي إلى التخزين المحلي عند غياب الخادم الخلفي
+    if (response.status === 429) throw new Error('تكررت محاولات الحفظ. انتظر قليلاً ثم أعد المحاولة.');
+    if (response.status !== 201) throw new Error('تعذّر حفظ النتيجة في خادم التقييم.');
+    void refreshMetrics();
+    return 'server';
   }
 
-  const records = getLocalRecords();
-  records.push({
-    pre_score: Number(payload.pre_score || 60),
-    post_score: Number(payload.post_score || 75),
-    retention_score: Number(payload.retention_score || payload.post_score || 75),
-    challenge_score: Number(payload.challenge_score || 0),
-    senior_mode: payload.senior_mode ? 1 : 0
-  });
-  localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(records));
+  try {
+    const records = [...getLocalRecords(), record].slice(-MAX_LOCAL_RECORDS);
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(records));
+  } catch (_) {
+    throw new Error('تعذّر حفظ النتيجة في هذا المتصفح.');
+  }
   await refreshMetrics();
   return 'local';
 }
 
-async function answerScenario(userSaidScam) {
-  const s = activeScenarios[roundIdx];
-  const fb = document.getElementById('gameFeedback');
-  const correct = userSaidScam === s.isScam;
-  const stepPoints = Math.round(100 / activeScenarios.length);
+function setChallengeSaving(saving) {
+  challengeSaving = saving;
+  document.getElementById('btnScam').disabled = saving;
+  document.getElementById('btnSafe').disabled = saving;
+}
 
-  if (correct) {
-    score = Math.min(100, score + stepPoints);
-    fb.innerHTML = `<strong style="color:#15803d;">إجابة صحيحة:</strong> ${escapeHtml(s.explanation)}`;
-  } else {
-    fb.innerHTML = `<strong style="color:#b91c1c;">إجابة تحتاج مراجعة:</strong> ${escapeHtml(s.explanation)}`;
+async function answerScenario(userSaidScam) {
+  if (challengeSaving) return;
+
+  const scenario = activeScenarios[roundIdx];
+  const feedback = document.getElementById('gameFeedback');
+  const correct = userSaidScam === scenario.isScam;
+  if (correct) score = Math.min(100, score + Math.round(100 / activeScenarios.length));
+
+  const answer = correct ? 'إجابة صحيحة' : 'إجابة تحتاج مراجعة';
+  const colorClass = correct ? 'feedback-success' : 'feedback-error';
+  feedback.replaceChildren(textElement('strong', answer, colorClass), ` ${scenario.explanation}`);
+
+  if (roundIdx + 1 < activeScenarios.length) {
+    roundIdx += 1;
+    renderScenario();
+    return;
   }
 
-  roundIdx += 1;
-  if (roundIdx < activeScenarios.length) {
-    renderScenario();
-  } else {
-    const finalScore = score;
-    document.getElementById('scoreLabel').textContent = `النقاط: ${finalScore}`;
-    fb.innerHTML += `<br/><strong>أنهيت المجموعة (${finalScore}/100) — جارٍ حفظ النتيجة المجهولة...</strong>`;
+  setChallengeSaving(true);
+  const generation = challengeGeneration;
+  document.getElementById('scoreLabel').textContent = `النقاط: ${score}`;
+  feedback.append(document.createElement('br'), textElement('strong', `أنهيت المجموعة (${score}/100). جارٍ حفظ النتيجة المجهولة…`));
 
-    try {
-      const modeUsed = await saveAnonymousAssessment({
-        pre_score: 60,
-        post_score: Math.max(60, finalScore),
-        retention_score: Math.max(55, Math.min(100, finalScore - 2)),
-        challenge_score: finalScore,
-        senior_mode: isSeniorActive()
-      });
-      const note = modeUsed === 'server'
-        ? 'تم تسجيل النتيجة المجهولة في قاعدة البيانات.'
-        : 'تم حفظ النتيجة المجهولة محلياً في المتصفح.';
-      fb.innerHTML += `<br/><span style="color:#15803d; font-weight:700;">${note}</span>`;
-    } catch (err) {
-      fb.innerHTML += `<br/><span style="color:#b91c1c;">${escapeHtml(err.message)}</span>`;
-    }
+  let note;
+  let noteClass = 'feedback-success';
+  try {
+    const modeUsed = await saveAnonymousAssessment({
+      pre_score: 60,
+      post_score: Math.max(60, score),
+      retention_score: Math.max(55, score - 2),
+      challenge_score: score,
+      senior_mode: isSeniorActive()
+    });
+    note = modeUsed === 'server'
+      ? 'تم تسجيل النتيجة المجهولة في قاعدة البيانات.'
+      : 'تم حفظ النتيجة المجهولة محلياً في المتصفح.';
+  } catch (error) {
+    note = error.message;
+    noteClass = 'feedback-error';
+  }
 
+  if (generation !== challengeGeneration) return;
+  feedback.append(document.createElement('br'), textElement('strong', note, noteClass));
+  challengeResetTimer = setTimeout(() => {
     roundIdx = 0;
     score = 0;
-    setTimeout(renderScenario, 2000);
+    setChallengeSaving(false);
+    renderScenario();
+  }, 2000);
+}
+
+function loadImpactChartWhenNear() {
+  const canvas = document.getElementById('impactChart');
+  if (!canvas) return;
+  document.getElementById('retryImpactChart').addEventListener('click', requestImpactChart);
+  if (!('IntersectionObserver' in window)) {
+    requestImpactChart();
+    return;
   }
+  const observer = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
+    requestImpactChart();
+  }, {rootMargin: '240px'});
+  observer.observe(canvas);
+}
+
+function requestImpactChart() {
+  if (impactChart || chartLoading) return;
+  chartLoading = true;
+  const retry = document.getElementById('retryImpactChart');
+  retry.hidden = true;
+  const script = document.createElement('script');
+  script.src = 'assets/vendor/chart.umd-4.6.2.min.js';
+  script.integrity = 'sha384-wFIO1nJgUOP2XDesMi2Xqyej8+jLnzOfBrJbdvz7Pp+UI88xOiL08fKFupi2KqR0';
+  script.addEventListener('load', initChart, {once: true});
+  script.addEventListener('error', () => {
+    chartLoading = false;
+    script.remove();
+    retry.hidden = false;
+    const status = document.getElementById('chartLoadStatus');
+    status.textContent = 'تعذّر تحميل الرسم. تبقى الأرقام متاحة في البطاقات أعلاه.';
+    status.hidden = false;
+  }, {once: true});
+  document.head.append(script);
 }
 
 function initChart() {
   const canvas = document.getElementById('impactChart');
-  if (!canvas || typeof Chart === 'undefined') return;
+  if (impactChart || !canvas || typeof Chart === 'undefined') return;
+  const status = document.getElementById('chartLoadStatus');
+  if (status) status.hidden = true;
   const ctx = canvas.getContext('2d');
   impactChart = new Chart(ctx, {
     type: 'bar',
@@ -557,7 +692,9 @@ function initChart() {
       datasets: [
         {
           label: 'متوسط الدرجات (%)',
-          data: [60, 77, 75, 80],
+          data: latestMetrics
+            ? [latestMetrics.avg_pre, latestMetrics.avg_post, latestMetrics.avg_retention, latestMetrics.avg_challenge]
+            : [],
           backgroundColor: ['#94a3b8', '#0f5c4c', '#0284c7', '#b48a3c'],
           borderRadius: 8
         }
@@ -565,6 +702,7 @@ function initChart() {
     },
     options: {
       responsive: true,
+      animation: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? false : undefined,
       scales: {
         y: {
           beginAtZero: true,
@@ -581,6 +719,7 @@ function initChart() {
       }
     }
   });
+  canvas.dataset.ready = 'true';
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -590,31 +729,97 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const urlInput = document.getElementById('urlInput');
-  if (urlInput) {
-    urlInput.addEventListener('paste', () => {
-      const autoOpen = document.getElementById('autoOpenWaOnPaste')?.checked || false;
-      setTimeout(() => {
-        handleUrlAnalysis(autoOpen);
-      }, 50);
-    });
+  const linkResult = document.getElementById('linkResult');
+  const clearLink = document.getElementById('clearLinkBtn');
+  const paste = document.getElementById('primaryPasteBtn');
+  const pasteStatus = document.getElementById('primaryPasteStatus');
+
+  function clearLinkDetails() {
+    window.speechSynthesis?.cancel();
+    linkResult.removeAttribute('data-checked');
+    for (const id of ['metaProto', 'metaHost', 'metaParams']) {
+      document.getElementById(id).textContent = '—';
+    }
+    resultMessage(linkResult, 'النتيجة', 'تظهر هنا بعد الفحص.');
   }
 
-  document.getElementById('checkLinkBtn')?.addEventListener('click', () => handleUrlAnalysis(false));
-  document.getElementById('sendToWaBtn')?.addEventListener('click', () => handleUrlAnalysis(true));
+  urlInput.addEventListener('input', () => {
+    clearLink.disabled = !urlInput.value;
+    clearLink.hidden = !urlInput.value;
+    pasteStatus.textContent = '';
+    if (linkResult.hasAttribute('data-checked')) clearLinkDetails();
+  });
+  urlInput.addEventListener('paste', () => setTimeout(handleUrlAnalysis, 0));
+  urlInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.isComposing) handleUrlAnalysis();
+  });
+
+  clearLink.addEventListener('click', () => {
+    urlInput.value = '';
+    urlInput.dispatchEvent(new Event('input', {bubbles: true}));
+    clearLinkDetails();
+    pasteStatus.textContent = 'مُسح الرابط والنتيجة.';
+    urlInput.focus();
+  });
+  paste.addEventListener('click', async () => {
+    paste.disabled = true;
+    pasteStatus.textContent = 'جارٍ قراءة الحافظة…';
+    try {
+      const value = await navigator.clipboard.readText();
+      if (!value.trim()) {
+        pasteStatus.textContent = 'الحافظة فارغة. انسخ الرابط أولاً.';
+        return;
+      }
+      if (value.length > LinkScanner.MAX_URL_LENGTH) {
+        pasteStatus.textContent = 'الرابط في الحافظة أطول من الحد المسموح.';
+        return;
+      }
+      urlInput.value = value;
+      urlInput.dispatchEvent(new Event('input', {bubbles: true}));
+      handleUrlAnalysis();
+    } catch (_) {
+      pasteStatus.textContent = 'الصق الرابط يدوياً في الحقل، ثم اضغط «افحص الرابط».';
+      urlInput.focus();
+    } finally {
+      paste.disabled = false;
+    }
+  });
+
+  document.getElementById('checkLinkBtn').addEventListener('click', () => handleUrlAnalysis());
+  document.getElementById('sendToWaBtn').addEventListener('click', () => handleUrlAnalysis(true));
   document.getElementById('copyHotlineBtn')?.addEventListener('click', copyHotlineNumber);
 
-  document.getElementById('analyzeMsgBtn')?.addEventListener('click', analyzeMessageDynamically);
-  document.getElementById('speakMsgBtn')?.addEventListener('click', () => {
-    const msgText = document.getElementById('messageInput')?.value || '';
-    speakArabicText(msgText);
+  const analyzeMessageButton = document.getElementById('analyzeMsgBtn');
+  analyzeMessageButton.addEventListener('click', analyzeMessageDynamically);
+  const messageInput = document.getElementById('messageInput');
+  const speechStatus = document.getElementById('messageSpeakStatus');
+  if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+  document.getElementById('speakMsgBtn').addEventListener('click', () => {
+    const spoken = speakArabicText(messageInput.value, true);
+    speechStatus.textContent = messageInput.value.trim()
+      ? 'تتطلب قراءة الرسالة صوتاً عربياً محلياً في جهازك.'
+      : 'اكتب رسالة أولاً.';
+    speechStatus.hidden = spoken;
   });
-  document.getElementById('clearMsgBtn')?.addEventListener('click', () => {
-    const msgInput = document.getElementById('messageInput');
-    if (msgInput) msgInput.value = '';
-    const msgRes = document.getElementById('msgResult');
-    if (msgRes) {
-      msgRes.innerHTML = '<strong>جاهز:</strong> اكتب أي رسالة ليتم حساب نسبة الاشتباه، وتلوين المؤشرات داخل النص، وعرض خطوات التحقق الرسمية.';
-    }
+  const messageResult = document.getElementById('msgResult');
+  messageInput.addEventListener('input', () => {
+    const wasBusy = analyzeMessageButton.disabled;
+    messageGeneration += 1;
+    cancelMessageWorker?.();
+    analyzeMessageButton.disabled = false;
+    if (!messageResult.hasAttribute('data-checked') && !wasBusy) return;
+    messageResult.removeAttribute('data-checked');
+    resultMessage(messageResult, 'بانتظار التحليل', 'حلّل النص المحدّث لعرض مؤشرات الاشتباه.');
+  });
+  document.getElementById('clearMsgBtn').addEventListener('click', () => {
+    messageInput.value = '';
+    messageGeneration += 1;
+    cancelMessageWorker?.();
+    analyzeMessageButton.disabled = false;
+    speechStatus.hidden = true;
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    messageResult.removeAttribute('data-checked');
+    resultMessage(messageResult, 'جاهز', 'اكتب رسالة لعرض مؤشرات الاشتباه وخطوات التحقق.');
   });
 
   document.getElementById('speakScenarioBtn')?.addEventListener('click', () => {
@@ -638,9 +843,14 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('assessmentForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const statusEl = document.getElementById('saveStatus');
-    const preVal = parseInt(document.getElementById('preScoreInput').value, 10);
-    const postVal = parseInt(document.getElementById('postScoreInput').value, 10);
-    const retVal = parseInt(document.getElementById('retentionScoreInput').value, 10);
+    const submitButton = e.currentTarget.querySelector('button[type="submit"]');
+    if (submitButton.disabled) return;
+    submitButton.disabled = true;
+    statusEl.textContent = 'جارٍ حفظ التقييم…';
+
+    const preVal = document.getElementById('preScoreInput').valueAsNumber;
+    const postVal = document.getElementById('postScoreInput').valueAsNumber;
+    const retVal = document.getElementById('retentionScoreInput').valueAsNumber;
 
     try {
       const modeUsed = await saveAnonymousAssessment({
@@ -650,19 +860,17 @@ document.addEventListener('DOMContentLoaded', () => {
         challenge_score: postVal,
         senior_mode: isSeniorActive()
       });
-      if (statusEl) {
-        statusEl.textContent = modeUsed === 'server'
-          ? 'تم حفظ النتيجة المجهولة (قبلي / بعدي / تثبيت 3–4 أسابيع) في قاعدة البيانات بنجاح.'
-          : 'تم حفظ النتيجة المجهولة (قبلي / بعدي / تثبيت 3–4 أسابيع) محلياً في المتصفح بنجاح.';
-      }
-    } catch (err) {
-      if (statusEl) {
-        statusEl.textContent = err.message;
-      }
+      statusEl.textContent = modeUsed === 'server'
+        ? 'تم حفظ النتيجة المجهولة (قبلي / بعدي / تثبيت 3–4 أسابيع) في قاعدة البيانات بنجاح.'
+        : 'تم حفظ النتيجة المجهولة (قبلي / بعدي / تثبيت 3–4 أسابيع) محلياً في المتصفح بنجاح.';
+    } catch (error) {
+      statusEl.textContent = error.message;
+    } finally {
+      submitButton.disabled = false;
     }
   });
 
   loadScenarioSet('mixed');
-  initChart();
+  loadImpactChartWhenNear();
   refreshMetrics();
 });

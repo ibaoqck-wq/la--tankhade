@@ -1,0 +1,11 @@
+Third-party notice for tldts 7.6.5
+
+The tldts and tldts-core code is MIT-licensed. The accompanying license is in
+tldts-LICENSE.txt. The tldts source for this build is available at:
+https://github.com/remusao/tldts/tree/94ff64dbf7c5488b2a9e3b9d7449db4b4cda54cb
+
+The embedded Public Suffix List is available under the Mozilla Public License,
+version 2.0. The license text is in public-suffix-list-LICENSE.txt. Obtain the
+corresponding Public Suffix List Source Code Form at no charge from:
+https://raw.githubusercontent.com/publicsuffix/list/ac5bc7fb4ad642a1911190bed1d4d059e7db1ed0/public_suffix_list.dat
+Source SHA-256: 6453d03fd10fc2eff28442cb5dd72371111d173f61c2eb618d23c5a080d630a0

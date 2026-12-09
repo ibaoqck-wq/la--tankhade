@@ -1,0 +1,343 @@
+{
+  "schema_version": 1,
+  "name": "Independent synthetic URL structure benchmark v1",
+  "labeling": "Intended labels for synthetic URL scenarios, not reputation verdicts. All hosts and redirect values use reserved example names or documentation addresses. No requests were sent.",
+  "cases": [
+    {
+      "id": "LB1-001",
+      "category": "navigation",
+      "label": "legitimate",
+      "url": "https://status-desk.example/docs?next=%2Fdetails%2Fservice"
+    },
+    {
+      "id": "LB1-002",
+      "category": "encoding",
+      "label": "fraud",
+      "url": "https://bіlling-portal.example/%72eview/%70rofile"
+    },
+    {
+      "id": "LB1-003",
+      "category": "structure",
+      "label": "fraud",
+      "url": "https://services.ops.example@account-restoration.example/verification"
+    },
+    {
+      "id": "LB1-004",
+      "category": "navigation",
+      "label": "fraud",
+      "url": "https://status-desk.example/details?return=https%3A%2F%2Freconnect-account.example%2Frequest"
+    },
+    {
+      "id": "LB1-005",
+      "category": "branding",
+      "label": "legitimate",
+      "url": "https://campus.edu.sa.example/academic/calendar"
+    },
+    {
+      "id": "LB1-006",
+      "category": "encoding",
+      "label": "fraud",
+      "url": "https://account-dispatch.example/%E2%80%8Fsession/%76erify"
+    },
+    {
+      "id": "LB1-007",
+      "category": "delivery",
+      "label": "legitimate",
+      "url": "https://desktop-lab.example/releases/illustrator-demo.exe"
+    },
+    {
+      "id": "LB1-008",
+      "category": "structure",
+      "label": "legitimate",
+      "url": "https://services.ops.example/faq/addresses#mentions"
+    },
+    {
+      "id": "LB1-009",
+      "category": "branding",
+      "label": "fraud",
+      "url": "https://notice.gov.sa.account-resolver.example/member/renewal"
+    },
+    {
+      "id": "LB1-010",
+      "category": "branding",
+      "label": "fraud",
+      "url": "https://support.com.sa.service-claim.example/live/activation"
+    },
+    {
+      "id": "LB1-011",
+      "category": "transport",
+      "label": "legitimate",
+      "url": "http://museum-archive.example/exhibits/woodcuts"
+    },
+    {
+      "id": "LB1-012",
+      "category": "branding",
+      "label": "legitimate",
+      "url": "https://commons.org.sa.example/programs/community-grants"
+    },
+    {
+      "id": "LB1-013",
+      "category": "destination",
+      "label": "fraud",
+      "url": "https://192.0.2.75/confirm/profile/recovery"
+    },
+    {
+      "id": "LB1-014",
+      "category": "delivery",
+      "label": "legitimate",
+      "url": "https://backup-museum.example/reference/archival-media.iso"
+    },
+    {
+      "id": "LB1-015",
+      "category": "branding",
+      "label": "legitimate",
+      "url": "https://reference.gov.sa.example/docs/about-suffixes"
+    },
+    {
+      "id": "LB1-016",
+      "category": "encoding",
+      "label": "fraud",
+      "url": "https://rеcord-review.example/%63onfirm/%61ccess"
+    },
+    {
+      "id": "LB1-017",
+      "category": "structure",
+      "label": "fraud",
+      "url": "https://materials.example@verified-envelope.example/award/confirm"
+    },
+    {
+      "id": "LB1-018",
+      "category": "transport",
+      "label": "legitimate",
+      "url": "https://checkout-support.example/help/review-privacy"
+    },
+    {
+      "id": "LB1-019",
+      "category": "delivery",
+      "label": "legitimate",
+      "url": "https://foss-archive.example/android/language-study.apk"
+    },
+    {
+      "id": "LB1-020",
+      "category": "structure",
+      "label": "fraud",
+      "url": "https://archive.education.example@campus-allowance.example/fee/approval"
+    },
+    {
+      "id": "LB1-021",
+      "category": "delivery",
+      "label": "fraud",
+      "url": "https://secure-notice.example/update/payout-form.iso"
+    },
+    {
+      "id": "LB1-022",
+      "category": "navigation",
+      "label": "legitimate",
+      "url": "https://intake-station.example/read?continue=%2Fguide%2Foverview"
+    },
+    {
+      "id": "LB1-023",
+      "category": "delivery",
+      "label": "legitimate",
+      "url": "https://reading-room.example/bundle/monthly-notes.zip"
+    },
+    {
+      "id": "LB1-024",
+      "category": "encoding",
+      "label": "fraud",
+      "url": "https://sеrvice-desk.example/%65nter/%72equest"
+    },
+    {
+      "id": "LB1-025",
+      "category": "encoding",
+      "label": "legitimate",
+      "url": "https://أرشيف.example/%D9%83%D8%AA%D8%A7%D8%A8"
+    },
+    {
+      "id": "LB1-026",
+      "category": "navigation",
+      "label": "fraud",
+      "url": "https://renewal-check.example/terms?redirect_url=https%3A%2F%2Freward-release.example%2Factivate"
+    },
+    {
+      "id": "LB1-027",
+      "category": "destination",
+      "label": "legitimate",
+      "url": "https://198.51.100.149:8443/diagnostics/network-examples"
+    },
+    {
+      "id": "LB1-028",
+      "category": "encoding",
+      "label": "legitimate",
+      "url": "https://standard.example/caf%C3%A9/covers"
+    },
+    {
+      "id": "LB1-029",
+      "category": "branding",
+      "label": "fraud",
+      "url": "https://approval.edu.sa.campus-record-check.example/session/continue"
+    },
+    {
+      "id": "LB1-030",
+      "category": "destination",
+      "label": "legitimate",
+      "url": "https://203.0.113.107/docs/router-lab"
+    },
+    {
+      "id": "LB1-031",
+      "category": "transport",
+      "label": "legitimate",
+      "url": "https://identity-review.gov.sa.example/open-data/reference"
+    },
+    {
+      "id": "LB1-032",
+      "category": "transport",
+      "label": "fraud",
+      "url": "http://reward-release.example/request/access"
+    },
+    {
+      "id": "LB1-033",
+      "category": "delivery",
+      "label": "fraud",
+      "url": "https://job-confirmation.example/certificate/status-viewer.exe"
+    },
+    {
+      "id": "LB1-034",
+      "category": "structure",
+      "label": "fraud",
+      "url": "https://records.gov.sa.example@individual-renewal.example/profile/confirm"
+    },
+    {
+      "id": "LB1-035",
+      "category": "delivery",
+      "label": "fraud",
+      "url": "https://undelivered-record.example/hold/claim-check.apk"
+    },
+    {
+      "id": "LB1-036",
+      "category": "destination",
+      "label": "fraud",
+      "url": "https://203.0.113.81:8444/reward/redemption"
+    },
+    {
+      "id": "LB1-037",
+      "category": "destination",
+      "label": "legitimate",
+      "url": "https://[2001:db8:80::7]/technical/ipv6-notes"
+    },
+    {
+      "id": "LB1-038",
+      "category": "branding",
+      "label": "legitimate",
+      "url": "https://status.com.sa.example/support/incident-history"
+    },
+    {
+      "id": "LB1-039",
+      "category": "structure",
+      "label": "legitimate",
+      "url": "https://records.gov.sa.example/reference/contacts"
+    },
+    {
+      "id": "LB1-040",
+      "category": "navigation",
+      "label": "legitimate",
+      "url": "https://search-notes.example/?url=https%3A%2F%2Fcatalog.example%2Fitem"
+    },
+    {
+      "id": "LB1-041",
+      "category": "structure",
+      "label": "legitimate",
+      "url": "https://materials.example/engineering/routing?notation=%40log"
+    },
+    {
+      "id": "LB1-042",
+      "category": "navigation",
+      "label": "legitimate",
+      "url": "https://renewal-check.example/terms?redirect_url=https%3A%2F%2Frenewal-check.example%2Fprivacy"
+    },
+    {
+      "id": "LB1-043",
+      "category": "destination",
+      "label": "fraud",
+      "url": "https://[2001:db8::384]/approval/access/form"
+    },
+    {
+      "id": "LB1-044",
+      "category": "transport",
+      "label": "legitimate",
+      "url": "http://reading-room.example/docs/offline-kiosk"
+    },
+    {
+      "id": "LB1-045",
+      "category": "navigation",
+      "label": "fraud",
+      "url": "https://portal-notes.example/about?next=%2F%2Furgency-billing.example%2Fconfirm"
+    },
+    {
+      "id": "LB1-046",
+      "category": "branding",
+      "label": "fraud",
+      "url": "https://portal.org.sa.benefit-payout.example/action/identity"
+    },
+    {
+      "id": "LB1-047",
+      "category": "navigation",
+      "label": "fraud",
+      "url": "https://intake-station.example/read?continue=https%3A%2F%2Faccess-review.example%2Fverify"
+    },
+    {
+      "id": "LB1-048",
+      "category": "transport",
+      "label": "fraud",
+      "url": "http://checkout-support.example:8083/update/preferences?confirm=required"
+    },
+    {
+      "id": "LB1-049",
+      "category": "structure",
+      "label": "legitimate",
+      "url": "https://archive.education.example/authors/by-handle/%40studio"
+    },
+    {
+      "id": "LB1-050",
+      "category": "destination",
+      "label": "legitimate",
+      "url": "https://192.0.2.186/reference/network-addresses"
+    },
+    {
+      "id": "LB1-051",
+      "category": "transport",
+      "label": "fraud",
+      "url": "http://urgent-invoice.example/confirm/payment?case=review"
+    },
+    {
+      "id": "LB1-052",
+      "category": "delivery",
+      "label": "fraud",
+      "url": "https://limited-payout.example/bundle/confirm-account.scr"
+    },
+    {
+      "id": "LB1-053",
+      "category": "encoding",
+      "label": "legitimate",
+      "url": "https://fixtures.example/syntax/value%20with%20spaces?layout=arabic"
+    },
+    {
+      "id": "LB1-054",
+      "category": "destination",
+      "label": "fraud",
+      "url": "https://198.51.100.66:9443/verify-card/case/incomplete"
+    },
+    {
+      "id": "LB1-055",
+      "category": "encoding",
+      "label": "legitimate",
+      "url": "https://münze.example/collection/%C3%9Cbersicht"
+    },
+    {
+      "id": "LB1-056",
+      "category": "transport",
+      "label": "fraud",
+      "url": "http://identity-review.gov.sa.example/vault/check?dispatch=tonight"
+    }
+  ]
+}

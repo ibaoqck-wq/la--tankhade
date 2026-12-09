@@ -1,0 +1,220 @@
+.accessibility-tools {
+  display: grid;
+  gap: 1rem;
+}
+
+.accessibility-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem;
+}
+
+.accessibility-group,
+.accessibility-install {
+  border-block-start: 1px solid var(--border);
+  min-width: 0;
+  padding-block-start: 0.85rem;
+}
+
+.accessibility-group > *,
+.accessibility-install > * {
+  margin-block-end: 0.55rem;
+}
+
+.accessibility-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.accessibility-group select {
+  min-width: 0;
+}
+
+.accessibility-tools .btn {
+  min-height: 44px;
+}
+
+.accessibility-tools .btn[hidden] {
+  display: none;
+}
+
+.accessibility-tools button:disabled {
+  cursor: not-allowed;
+}
+
+.accessibility-status {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.accessibility-status:empty {
+  margin: 0;
+}
+
+.accessibility-tools :focus-visible,
+.high-contrast :focus-visible {
+  outline: 3px solid #004e9d;
+  outline-offset: 3px;
+}
+
+.high-contrast {
+  --bg-page: #fff;
+  --bg-surface: #fff;
+  --bg-tint: #fff;
+  --primary: #003b2f;
+  --primary-dark: #002b22;
+  --gold: #5c3900;
+  --danger: #861510;
+  --success: #104922;
+  --text-main: #0a0a0a;
+  --text-muted: #202020;
+  --border: #242424;
+}
+
+.high-contrast body,
+.high-contrast .official-box,
+.high-contrast .phone-frame,
+.high-contrast .pill {
+  background: #fff;
+}
+
+.high-contrast .pill {
+  border-color: var(--border);
+}
+
+.high-contrast .badge-risk {
+  border-color: currentColor;
+}
+
+.high-contrast .feedback-error {
+  color: var(--danger);
+}
+
+.high-contrast .feedback-success {
+  color: var(--success);
+}
+
+.high-contrast .top-utility-bar a:focus-visible {
+  outline-color: #ffe27f;
+}
+
+.high-contrast #highContrastBtn[aria-pressed="true"] {
+  background: var(--primary-dark);
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .btn { transition: none; }
+  .btn:hover { transform: none; }
+}
+
+.senior-experience body > header,
+.senior-experience body > footer,
+.senior-experience body > .top-utility-bar,
+.senior-experience main > :not(#accessibility-tools) {
+  display: none;
+}
+
+.senior-experience #accessibility-tools {
+  padding-block: clamp(1rem, 5vw, 3rem);
+}
+
+.senior-experience-section .accessibility-tools {
+  --senior-control-size: 1.2rem;
+  font-size: var(--senior-control-size);
+  gap: 1.1rem;
+}
+
+.senior-experience-section [data-senior-text-size="normal"] { --senior-control-size: 1.05rem; }
+.senior-experience-section [data-senior-text-size="larger"] { --senior-control-size: 1.45rem; }
+
+.senior-experience-section h2 {
+  font-size: 1.55em;
+}
+
+.senior-experience-section h3 {
+  font-size: 1.2em;
+}
+
+.senior-experience-section .btn,
+.senior-experience-section input[type="text"],
+.senior-experience-section select,
+.senior-experience-section .result-box {
+  font-size: 1em;
+  line-height: 1.6;
+}
+
+.senior-experience-section .btn,
+.senior-experience-section input[type="text"],
+.senior-experience-section select {
+  min-height: 60px;
+}
+
+.senior-experience-section .btn-outline,
+.senior-experience-section input[type="text"],
+.senior-experience-section select {
+  border-color: #62736b;
+}
+
+.senior-experience-section .btn {
+  padding-inline: 0.9em;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.senior-experience-section select {
+  width: 100%;
+}
+
+.senior-heading,
+.senior-preferences {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.senior-heading {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.senior-heading h2 {
+  margin: 0;
+}
+
+.senior-exit {
+  display: none;
+}
+
+.senior-experience .senior-exit {
+  display: inline-flex;
+}
+
+.senior-preferences > div {
+  flex: 1 1 12rem;
+  max-width: min(100%, 18rem);
+  min-width: 0;
+}
+
+.senior-help[open] summary,
+.senior-help[open] p {
+  margin-block-end: 0.55rem;
+}
+
+.senior-help summary::before {
+  content: "+";
+  color: var(--primary-dark);
+  font-weight: 800;
+}
+
+.senior-help[open] summary::before {
+  content: "−";
+}
+
+#voiceCommandPrivacy {
+  color: var(--text-main);
+}

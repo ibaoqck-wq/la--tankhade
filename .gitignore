@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+/instance/
+/assessment.db
+/assessment.db-journal
+/assessment.db-shm
+/assessment.db-wal
