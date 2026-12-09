@@ -1,0 +1,9 @@
+{
+  "appId": "sa.latenkhade.awareness",
+  "appName": "لا تنخدع",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {}
+}
