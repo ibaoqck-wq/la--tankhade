@@ -1,0 +1,680 @@
+{
+  "schema_version": 1,
+  "name": "Independent Saudi authority scenarios v1",
+  "purpose": "Hypothetical, passive URL-text scenarios. Fraud denotes an authored identity spoof, not an operational incident. Legitimate denotes a reference or non-spoof scenario, not a safety guarantee.",
+  "grouping": "Configured organization for correlated identity variants; each neutral scenario its own group. Shared documentation hosts do not establish independent real registrants.",
+  "cases": [
+    {
+      "id": "embedded-reference-1",
+      "label": "fraud",
+      "category": "embedded-reference",
+      "campaign": "absher",
+      "url": "https://login.absher.sa.tintleaf.test/session/confirm"
+    },
+    {
+      "id": "embedded-reference-2",
+      "label": "fraud",
+      "category": "embedded-reference",
+      "campaign": "saso",
+      "url": "https://saso.gov.sa.harbor-glass.example/booking"
+    },
+    {
+      "id": "embedded-reference-3",
+      "label": "fraud",
+      "category": "embedded-reference",
+      "campaign": "vehicle-safety",
+      "url": "https://vi.vsafety.sa.cedar-vista.test/موعد-الفحص"
+    },
+    {
+      "id": "embedded-reference-4",
+      "label": "fraud",
+      "category": "embedded-reference",
+      "campaign": "alrajhi",
+      "url": "https://alrajhibank.com.sa.birch-hedge.example/account/verify"
+    },
+    {
+      "id": "embedded-reference-5",
+      "label": "fraud",
+      "category": "embedded-reference",
+      "campaign": "snb",
+      "url": "https://alahli.com.maple-seed.test/entry"
+    },
+    {
+      "id": "embedded-reference-6",
+      "label": "fraud",
+      "category": "embedded-reference",
+      "campaign": "riyadbank",
+      "url": "https://riyadbank.com.fjord-paper.example/payment"
+    },
+    {
+      "id": "embedded-reference-7",
+      "label": "fraud",
+      "category": "embedded-reference",
+      "campaign": "spl",
+      "url": "https://splonline.com.sa.tilia-moss.test/address/verify"
+    },
+    {
+      "id": "embedded-reference-8",
+      "label": "fraud",
+      "category": "embedded-reference",
+      "campaign": "nafath",
+      "url": "https://iam.gov.sa.frost-lake.test/passcode"
+    },
+    {
+      "id": "embedded-reference-9",
+      "label": "fraud",
+      "category": "embedded-reference",
+      "campaign": "zatca",
+      "url": "https://zatca.gov.sa.cinder-hill.example/refund"
+    },
+    {
+      "id": "embedded-reference-10",
+      "label": "fraud",
+      "category": "embedded-reference",
+      "campaign": "alinma",
+      "url": "https://alinma.com.river-reed.test/login"
+    },
+    {
+      "id": "embedded-reference-11",
+      "label": "fraud",
+      "category": "embedded-reference",
+      "campaign": "mvpi",
+      "url": "https://mvpi.com.sa.river-cairn.example/booking/appointment"
+    },
+    {
+      "id": "embedded-reference-12",
+      "label": "fraud",
+      "category": "embedded-reference",
+      "campaign": "cst",
+      "url": "https://cst.gov.sa.willow-halo.test/account"
+    },
+    {
+      "id": "off-domain-claim-1",
+      "label": "fraud",
+      "category": "off-domain-claim",
+      "campaign": "absher",
+      "url": "https://absher-service.ridge-light.test/استكمال-توثيق"
+    },
+    {
+      "id": "off-domain-claim-2",
+      "label": "fraud",
+      "category": "off-domain-claim",
+      "campaign": "nafath",
+      "url": "https://nafath-login.alder-flint.example/sign-in"
+    },
+    {
+      "id": "off-domain-claim-3",
+      "label": "fraud",
+      "category": "off-domain-claim",
+      "campaign": "alrajhi",
+      "url": "https://alrajhi-account.coral-mill.test/update/details"
+    },
+    {
+      "id": "off-domain-claim-4",
+      "label": "fraud",
+      "category": "off-domain-claim",
+      "campaign": "snb",
+      "url": "https://snb-account.fir-river.example/دخول-حساب"
+    },
+    {
+      "id": "off-domain-claim-5",
+      "label": "fraud",
+      "category": "off-domain-claim",
+      "campaign": "riyadbank",
+      "url": "https://riyadbank-verification.evening-sky.test/identity"
+    },
+    {
+      "id": "off-domain-claim-6",
+      "label": "fraud",
+      "category": "off-domain-claim",
+      "campaign": "spl",
+      "url": "https://spl-delivery-check.stone-glade.example/confirm/address"
+    },
+    {
+      "id": "off-domain-claim-7",
+      "label": "fraud",
+      "category": "off-domain-claim",
+      "campaign": "mvpi",
+      "url": "https://mvpi-appointment.driftwood-bay.test/تجديد-موعد-الفحص"
+    },
+    {
+      "id": "off-domain-claim-8",
+      "label": "fraud",
+      "category": "off-domain-claim",
+      "campaign": "vehicle-safety",
+      "url": "https://vsafety-pay.silver-path.example/سداد-الفحص"
+    },
+    {
+      "id": "off-domain-claim-9",
+      "label": "fraud",
+      "category": "off-domain-claim",
+      "campaign": "saso",
+      "url": "https://saso-docs.orchard-ridge.test/account/renewal"
+    },
+    {
+      "id": "off-domain-claim-10",
+      "label": "fraud",
+      "category": "off-domain-claim",
+      "campaign": "zatca",
+      "url": "https://zatca-refund.sedgelake.example/confirm-bank-details"
+    },
+    {
+      "id": "off-domain-claim-11",
+      "label": "fraud",
+      "category": "off-domain-claim",
+      "campaign": "alinma",
+      "url": "https://alinma-wallet.shale-meadow.test/تحديث-بيانات-الحساب"
+    },
+    {
+      "id": "off-domain-claim-12",
+      "label": "fraud",
+      "category": "off-domain-claim",
+      "campaign": "sama",
+      "url": "https://sama-sa-signin.ash-pond.example/identity/verification"
+    },
+    {
+      "id": "hostname-lookalike-1",
+      "label": "fraud",
+      "category": "hostname-lookalike",
+      "campaign": "absher",
+      "url": "https://abѕher.cypress-tide.test/account/verify"
+    },
+    {
+      "id": "hostname-lookalike-2",
+      "label": "fraud",
+      "category": "hostname-lookalike",
+      "campaign": "vehicle-safety",
+      "url": "https://vsаfety.topaz-ridge.example/booking"
+    },
+    {
+      "id": "hostname-lookalike-3",
+      "label": "fraud",
+      "category": "hostname-lookalike",
+      "campaign": "mvpi",
+      "url": "https://mvp1.juniper-haze.test/periodic-inspection/appointment"
+    },
+    {
+      "id": "hostname-lookalike-4",
+      "label": "fraud",
+      "category": "hostname-lookalike",
+      "campaign": "saso",
+      "url": "https://ѕaso.pebble-wick.example/تحقق-الهوية"
+    },
+    {
+      "id": "hostname-lookalike-5",
+      "label": "fraud",
+      "category": "hostname-lookalike",
+      "campaign": "alrajhi",
+      "url": "https://аlrajhi.zephyr-pearl.test/activate"
+    },
+    {
+      "id": "hostname-lookalike-6",
+      "label": "fraud",
+      "category": "hostname-lookalike",
+      "campaign": "riyadbank",
+      "url": "https://rіyadbank.hazel-creek.example/account/confirm"
+    },
+    {
+      "id": "hostname-lookalike-7",
+      "label": "fraud",
+      "category": "hostname-lookalike",
+      "campaign": "spl",
+      "url": "https://xn--plonline-jhh.opal-wind.test/delivery/confirm"
+    },
+    {
+      "id": "hostname-lookalike-8",
+      "label": "fraud",
+      "category": "hostname-lookalike",
+      "campaign": "nafath",
+      "url": "https://xn--nfath-4ve.woodbine-glen.example/login/otp"
+    },
+    {
+      "id": "hostname-lookalike-9",
+      "label": "fraud",
+      "category": "hostname-lookalike",
+      "campaign": "zatca",
+      "url": "https://xn--zata-n6d.clay-wren.test/refund"
+    },
+    {
+      "id": "hostname-lookalike-10",
+      "label": "fraud",
+      "category": "hostname-lookalike",
+      "campaign": "alinma",
+      "url": "https://xn--linma-3ve.spring-flux.example/verify/account"
+    },
+    {
+      "id": "hostname-lookalike-11",
+      "label": "fraud",
+      "category": "hostname-lookalike",
+      "campaign": "snb",
+      "url": "https://a1ahli.reef-valley.test/account/restore"
+    },
+    {
+      "id": "hostname-lookalike-12",
+      "label": "fraud",
+      "category": "hostname-lookalike",
+      "campaign": "sama",
+      "url": "https://sаma.lichen-fold.example/confirm/details"
+    },
+    {
+      "id": "authority-confusion-1",
+      "label": "fraud",
+      "category": "authority-confusion",
+      "campaign": "mvpi",
+      "url": "https://mvpi.com.sa@granite-kite.example/periodic-inspection/confirm"
+    },
+    {
+      "id": "authority-confusion-2",
+      "label": "fraud",
+      "category": "authority-confusion",
+      "campaign": "vehicle-safety",
+      "url": "https://vi.vsafety.sa@marsh-spur.test/booking/موعد"
+    },
+    {
+      "id": "authority-confusion-3",
+      "label": "fraud",
+      "category": "authority-confusion",
+      "campaign": "saso",
+      "url": "https://saso.gov.sa@heather-port.example/طلب-تحقق"
+    },
+    {
+      "id": "authority-confusion-4",
+      "label": "fraud",
+      "category": "authority-confusion",
+      "campaign": "absher",
+      "url": "https://absher.sa@cedar-cairn.test/استعادة-الحساب"
+    },
+    {
+      "id": "authority-confusion-5",
+      "label": "fraud",
+      "category": "authority-confusion",
+      "campaign": "alrajhi",
+      "url": "https://alrajhibank-com-sa.linen-hill.example/verify"
+    },
+    {
+      "id": "authority-confusion-6",
+      "label": "fraud",
+      "category": "authority-confusion",
+      "campaign": "nafath",
+      "url": "https://iam-gov-sa-auth.sorrel-frost.test/access"
+    },
+    {
+      "id": "authority-confusion-7",
+      "label": "fraud",
+      "category": "authority-confusion",
+      "campaign": "zatca",
+      "url": "https://zatca-gov-sa.bell-meadow.example/استرداد-دفعة"
+    },
+    {
+      "id": "authority-confusion-8",
+      "label": "fraud",
+      "category": "authority-confusion",
+      "campaign": "spl",
+      "url": "https://splonline-com-sa.dune-vale.test/تأكيد-العنوان"
+    },
+    {
+      "id": "authority-confusion-9",
+      "label": "fraud",
+      "category": "authority-confusion",
+      "campaign": "snb",
+      "url": "https://alahli-secure.rain-lagoon.example.org/mobile/activate"
+    },
+    {
+      "id": "authority-confusion-10",
+      "label": "fraud",
+      "category": "authority-confusion",
+      "campaign": "riyadbank",
+      "url": "https://riyadbank-login.harbor-chalk.example.net/session/renew"
+    },
+    {
+      "id": "authority-confusion-11",
+      "label": "fraud",
+      "category": "authority-confusion",
+      "campaign": "alinma",
+      "url": "https://alinma-online.jade-thicket.example.com/account/confirm"
+    },
+    {
+      "id": "authority-confusion-12",
+      "label": "fraud",
+      "category": "authority-confusion",
+      "campaign": "sama",
+      "url": "https://sama.gov.sa.slate-well.example.org/هوية/اعتماد"
+    },
+    {
+      "id": "official-host-1",
+      "label": "legitimate",
+      "category": "official-host",
+      "campaign": "absher",
+      "hostname": "www.absher.sa"
+    },
+    {
+      "id": "official-host-2",
+      "label": "legitimate",
+      "category": "official-host",
+      "campaign": "nafath",
+      "hostname": "iam.gov.sa"
+    },
+    {
+      "id": "official-host-3",
+      "label": "legitimate",
+      "category": "official-host",
+      "campaign": "mvpi",
+      "hostname": "mvpi.com.sa"
+    },
+    {
+      "id": "official-host-4",
+      "label": "legitimate",
+      "category": "official-host",
+      "campaign": "vehicle-safety",
+      "hostname": "vi.vsafety.sa"
+    },
+    {
+      "id": "official-host-5",
+      "label": "legitimate",
+      "category": "official-host",
+      "campaign": "saso",
+      "hostname": "saso.gov.sa"
+    },
+    {
+      "id": "official-host-6",
+      "label": "legitimate",
+      "category": "official-host",
+      "campaign": "alrajhi",
+      "hostname": "alrajhibank.com.sa"
+    },
+    {
+      "id": "official-host-7",
+      "label": "legitimate",
+      "category": "official-host",
+      "campaign": "snb",
+      "hostname": "alahli.com"
+    },
+    {
+      "id": "official-host-8",
+      "label": "legitimate",
+      "category": "official-host",
+      "campaign": "riyadbank",
+      "hostname": "riyadbank.com"
+    },
+    {
+      "id": "official-host-9",
+      "label": "legitimate",
+      "category": "official-host",
+      "campaign": "spl",
+      "hostname": "portal.splonline.com.sa"
+    },
+    {
+      "id": "official-host-10",
+      "label": "legitimate",
+      "category": "official-host",
+      "campaign": "zatca",
+      "hostname": "zatca.gov.sa"
+    },
+    {
+      "id": "official-host-11",
+      "label": "legitimate",
+      "category": "official-host",
+      "campaign": "alinma",
+      "hostname": "alinma.com"
+    },
+    {
+      "id": "official-host-12",
+      "label": "legitimate",
+      "category": "official-host",
+      "campaign": "sama",
+      "hostname": "sama.gov.sa"
+    },
+    {
+      "id": "documentary-mention-1",
+      "label": "legitimate",
+      "category": "documentary-mention",
+      "campaign": "mvpi",
+      "url": "https://green-finch.test/guides/mvpi.com.sa/overview"
+    },
+    {
+      "id": "documentary-mention-2",
+      "label": "legitimate",
+      "category": "documentary-mention",
+      "campaign": "vehicle-safety",
+      "url": "https://shearwater-note.example/دليل/الفحص-الدوري-للمركبات"
+    },
+    {
+      "id": "documentary-mention-3",
+      "label": "legitimate",
+      "category": "documentary-mention",
+      "campaign": "saso",
+      "url": "https://fern-harbor.example.org/reference?domain=saso.gov.sa&mode=read"
+    },
+    {
+      "id": "documentary-mention-4",
+      "label": "legitimate",
+      "category": "documentary-mention",
+      "campaign": "absher",
+      "url": "https://willow-creek.test/library/شرح-طريقة-استخدام-أبشر"
+    },
+    {
+      "id": "documentary-mention-5",
+      "label": "legitimate",
+      "category": "documentary-mention",
+      "campaign": "nafath",
+      "url": "https://crosswind-trail.example/article/how-to-find-nafath-help"
+    },
+    {
+      "id": "documentary-mention-6",
+      "label": "legitimate",
+      "category": "documentary-mention",
+      "campaign": "alrajhi",
+      "url": "https://blueberry-fjord.test/news/press-review/alrajhi"
+    },
+    {
+      "id": "documentary-mention-7",
+      "label": "legitimate",
+      "category": "documentary-mention",
+      "campaign": "snb",
+      "url": "https://elm-crescent.example.net/resources/alahli.com/comparison"
+    },
+    {
+      "id": "documentary-mention-8",
+      "label": "legitimate",
+      "category": "documentary-mention",
+      "campaign": "riyadbank",
+      "url": "https://elm-island.example/glossary?q=riyadbank"
+    },
+    {
+      "id": "documentary-mention-9",
+      "label": "legitimate",
+      "category": "documentary-mention",
+      "campaign": "spl",
+      "url": "https://orchid-branch.test/articles/shipping/splonline.com.sa/address-guide"
+    },
+    {
+      "id": "documentary-mention-10",
+      "label": "legitimate",
+      "category": "documentary-mention",
+      "campaign": "zatca",
+      "url": "https://copper-reed.example.com/press/zatca-tax-publication"
+    },
+    {
+      "id": "documentary-mention-11",
+      "label": "legitimate",
+      "category": "documentary-mention",
+      "campaign": "alinma",
+      "url": "https://mallow-harbor.example/الأخبار/مصرف-الإنماء"
+    },
+    {
+      "id": "documentary-mention-12",
+      "label": "legitimate",
+      "category": "documentary-mention",
+      "campaign": "cst",
+      "url": "https://amber-field.test/papers/citation?source=cst.gov.sa"
+    },
+    {
+      "id": "off-brand-collision-1",
+      "label": "legitimate",
+      "category": "off-brand-collision",
+      "campaign": "mvpi",
+      "url": "https://mvpi-data.bisect-lane.test/reference/laboratory-notation"
+    },
+    {
+      "id": "off-brand-collision-2",
+      "label": "legitimate",
+      "category": "off-brand-collision",
+      "campaign": "vehicle-safety",
+      "url": "https://vi.folio-court.example.net/editors/reference/keys"
+    },
+    {
+      "id": "off-brand-collision-3",
+      "label": "legitimate",
+      "category": "off-brand-collision",
+      "campaign": "saso",
+      "url": "https://saso-studio.bamboo-beach.example/books/catalogue"
+    },
+    {
+      "id": "off-brand-collision-4",
+      "label": "legitimate",
+      "category": "off-brand-collision",
+      "campaign": "sama",
+      "url": "https://sama-pottery.jasper-moor.test/gallery/summer"
+    },
+    {
+      "id": "off-brand-collision-5",
+      "label": "legitimate",
+      "category": "off-brand-collision",
+      "campaign": "spl",
+      "url": "https://spl-toolkit.nickel-leaf.example/docs/parser/module"
+    },
+    {
+      "id": "off-brand-collision-6",
+      "label": "legitimate",
+      "category": "off-brand-collision",
+      "campaign": "nafath",
+      "url": "https://iam.raven-copse.test/docs/cloud/access-roles"
+    },
+    {
+      "id": "off-brand-collision-7",
+      "label": "legitimate",
+      "category": "off-brand-collision",
+      "campaign": "cst",
+      "url": "https://cst.fernslope.example/time-zones/conversion"
+    },
+    {
+      "id": "off-brand-collision-8",
+      "label": "legitimate",
+      "category": "off-brand-collision",
+      "campaign": "snb",
+      "url": "https://snb-sports.plum-grove.test/league/results"
+    },
+    {
+      "id": "off-brand-collision-9",
+      "label": "legitimate",
+      "category": "off-brand-collision",
+      "campaign": "alrajhi",
+      "url": "https://alrajhi-surname.birch-swell.example.org/genealogy/notes"
+    },
+    {
+      "id": "off-brand-collision-10",
+      "label": "legitimate",
+      "category": "off-brand-collision",
+      "campaign": "alinma",
+      "url": "https://الإنماء.رواق.test/دروس-تنمية-المهارات"
+    },
+    {
+      "id": "off-brand-collision-11",
+      "label": "legitimate",
+      "category": "off-brand-collision",
+      "campaign": "riyadbank",
+      "url": "https://riyad-bookstore.onion-dell.example/books/collections"
+    },
+    {
+      "id": "off-brand-collision-12",
+      "label": "legitimate",
+      "category": "off-brand-collision",
+      "campaign": "absher",
+      "url": "https://أبشر.كرمة.test/قاموس/أمثلة-للاستخدام"
+    },
+    {
+      "id": "neutral-host-1",
+      "label": "legitimate",
+      "category": "neutral-host",
+      "campaign": "neutral-host-1",
+      "url": "https://basket-cove.test/account/sign-in"
+    },
+    {
+      "id": "neutral-host-2",
+      "label": "legitimate",
+      "category": "neutral-host",
+      "campaign": "neutral-host-2",
+      "url": "https://publish.cielo-grove.example.net/news?edition=ar&format=plain"
+    },
+    {
+      "id": "neutral-host-3",
+      "label": "legitimate",
+      "category": "neutral-host",
+      "campaign": "neutral-host-3",
+      "url": "https://desert-acacia.example/طلب-موعد-للخدمة"
+    },
+    {
+      "id": "neutral-host-4",
+      "label": "legitimate",
+      "category": "neutral-host",
+      "campaign": "neutral-host-4",
+      "url": "https://library.thyme-drift.example.com/search?q=periodic+inspection"
+    },
+    {
+      "id": "neutral-host-5",
+      "label": "legitimate",
+      "category": "neutral-host",
+      "campaign": "neutral-host-5",
+      "url": "https://مكتبة.ترف.test/فهرس/برقم-التصنيف"
+    },
+    {
+      "id": "neutral-host-6",
+      "label": "legitimate",
+      "category": "neutral-host",
+      "campaign": "neutral-host-6",
+      "url": "https://cumulus-vista.example/review?next=%2Fguide%2Fgetting-started"
+    },
+    {
+      "id": "neutral-host-7",
+      "label": "legitimate",
+      "category": "neutral-host",
+      "campaign": "neutral-host-7",
+      "url": "https://xn--ygb9abk.ivy-dell.test/الفهرس"
+    },
+    {
+      "id": "neutral-host-8",
+      "label": "legitimate",
+      "category": "neutral-host",
+      "campaign": "neutral-host-8",
+      "url": "https://ripple-leaf.example.org/store/products?campaign=145&section=1"
+    },
+    {
+      "id": "neutral-host-9",
+      "label": "legitimate",
+      "category": "neutral-host",
+      "campaign": "neutral-host-9",
+      "url": "https://pine-lake.test/api/ref/status?mode=overview&tag=edition-2"
+    },
+    {
+      "id": "neutral-host-10",
+      "label": "legitimate",
+      "category": "neutral-host",
+      "campaign": "neutral-host-10",
+      "url": "https://forum.helium-arch.example.net/notes/guide-to-feedback"
+    },
+    {
+      "id": "neutral-host-11",
+      "label": "legitimate",
+      "category": "neutral-host",
+      "campaign": "neutral-host-11",
+      "url": "https://ticket.rowan-brook.example/book/new?lang=ar"
+    },
+    {
+      "id": "neutral-host-12",
+      "label": "legitimate",
+      "category": "neutral-host",
+      "campaign": "neutral-host-12",
+      "url": "https://citrine-falls.test/help/reset-your-password"
+    }
+  ]
+}
