@@ -1,0 +1,25 @@
+{
+  "name": "la-tankhade-mobile",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Native Android and iOS store preparation for لا تنخدع",
+  "scripts": {
+    "sync:web": "node ./scripts/sync-web.mjs",
+    "test:prep": "node --test ./tests/*.test.mjs",
+    "native:android": "npm run sync:web && npx cap sync android",
+    "native:ios": "npm run sync:web && npx cap sync ios",
+    "open:android": "npx cap open android",
+    "open:ios": "npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^8.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.0.0",
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/ios": "^8.0.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
