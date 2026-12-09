@@ -1,0 +1,12 @@
+node_modules/
+www/
+android/
+ios/
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+*.p8
+.env
+.env.*
+!.env.example
