@@ -400,3 +400,34 @@ header .nav-wrap {
   gap: var(--space-control);
   margin-block-start: 0.7rem;
 }
+
+
+/* Illustrated guidance stays fully local, readable and responsive. */
+.visual-safety {
+  grid-column: 1 / -1;
+  background: #f4f8f5;
+  color: #17372f;
+  border: 1px solid #cad9ce;
+  border-radius: 1.15rem;
+  padding: clamp(1rem, 3vw, 1.7rem);
+}
+.visual-safety h2 { color: #10372f; font-size: clamp(1.25rem, 2.3vw, 1.65rem); }
+.visual-safety > p { max-width: 80ch; line-height: 1.75; }
+.visual-safety-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; margin-block: 1rem; }
+.visual-safety-card { background: #fff; border: 1px solid #cfddd3; border-radius: .9rem; padding: 1rem; min-width: 0; }
+.visual-safety-card h3 { margin-block: .4rem; font-size: 1.06rem; color: #153d31; }
+.visual-safety-card p { line-height: 1.65; }
+.visual-safety-symbol { display: inline-flex; width: 3rem; height: 3rem; border-radius: .85rem; background: #e2f1e8; align-items: center; justify-content: center; font-size: 1.6rem; }
+.visual-safety-url, .visual-safety-example { overflow-wrap: anywhere; padding: .6rem; background: #f3f6f4; border: 1px dashed #b0c3b6; border-radius: .5rem; font-weight: 700; }
+.visual-safety-footnote { font-size: .9rem; }
+@media (max-width: 49rem) {
+  .visual-safety-grid { grid-template-columns: 1fr; }
+  .visual-safety-card { display: grid; grid-template-columns: 3.3rem 1fr; align-items: start; column-gap: .65rem; }
+  .visual-safety-card h3 { grid-column: 2; grid-row: 1; }
+  .visual-safety-card .visual-safety-symbol { grid-column: 1; grid-row: 1; }
+  .visual-safety-card p { grid-column: 1 / -1; }
+}
+@media (max-width: 28rem) {
+  .scan-actions { display: grid; grid-template-columns: 1fr; }
+  .scan-actions .btn { width: 100%; white-space: normal; }
+}
