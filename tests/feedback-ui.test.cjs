@@ -7,10 +7,11 @@ const html = readFileSync(join(root, 'index.html'), 'utf8');
 const css = readFileSync(join(root, 'experience.css'), 'utf8');
 const worker = readFileSync(join(root, 'sw.js'), 'utf8');
 
-test('brand presents a single name and a decorative shield', () => {
-  assert.match(html, /class="brand-badge" aria-hidden="true">🛡<\/div>/);
-  assert.match(html, /class="brand-title">لا تنخدع<\/div>/);
+test('brand presents the exact requested name without an icon', () => {
+  assert.doesNotMatch(html, /class="brand-badge"/);
+  assert.match(html, /class="brand-title">لاتنخدع<\/div>/);
 });
+
 test('scan actions have distinct purpose while retaining existing event handler IDs', () => {
   assert.match(html, /id="checkLinkBtn"[^>]+>🔎 افحص الرابط المكتوب/);
   assert.match(html, /id="primaryPasteBtn"[^>]+>📋 لصق من الحافظة وفحص/);
