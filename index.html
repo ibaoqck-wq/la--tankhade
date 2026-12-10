@@ -51,7 +51,7 @@
   <header>
     <div class="container nav-wrap">
       <a class="brand" href="#top">
-        <div class="brand-badge">لا</div>
+        <div class="brand-badge" aria-hidden="true">🛡</div>
         <div class="brand-text">
           <div class="brand-title">لا تنخدع</div>
           <div class="brand-sub">حصانة رقمية لمجتمع واعٍ</div>
@@ -101,8 +101,8 @@
             <button id="clearLinkBtn" class="btn scan-clear" type="button" disabled hidden>امسح</button>
           </div>
           <div class="scan-actions">
-            <button id="checkLinkBtn" class="btn btn-primary" type="button">افحص الرابط</button>
-            <button id="primaryPasteBtn" class="btn btn-outline" type="button">الصق وافحص</button>
+            <button id="checkLinkBtn" class="btn btn-primary" type="button">🔎 افحص الرابط المكتوب</button>
+            <button id="primaryPasteBtn" class="btn btn-outline" type="button">📋 لصق من الحافظة وفحص</button>
           </div>
           <p id="primaryPasteStatus" class="scan-status" role="status"></p>
           <div id="linkResult" class="result-box scan-result" aria-live="polite">
@@ -133,6 +133,32 @@
           </div>
             <p class="scan-share-note">عند اختيار مشاركة النطاق يصل إلى واتساب عنوان الموقع فقط. يبقى المسار والاستعلام ومقطع الرابط على جهازك.</p>
           </details>
+        </section>
+
+        <section class="visual-safety" aria-labelledby="visual-safety-title">
+          <h2 id="visual-safety-title">شوف الفرق قبل ما تضغط</h2>
+          <p>ثلاث خطوات بصرية تساعدك تفهم أين يكون الخداع. الأمثلة التالية خيالية للتدريب، وليست روابط قابلة للفتح.</p>
+          <div class="visual-safety-grid">
+            <article class="visual-safety-card">
+              <span class="visual-safety-symbol" aria-hidden="true">🔎</span>
+              <h3>١. اقرأ النطاق الحقيقي</h3>
+              <p class="visual-safety-url" dir="ltr">service.example.org</p>
+              <p>الاسم المكتوب في وسط الرابط لا يكفي؛ تحقّق من اسم النطاق الفعلي.</p>
+            </article>
+            <article class="visual-safety-card">
+              <span class="visual-safety-symbol" aria-hidden="true">⚠️</span>
+              <h3>٢. انتبه للتقليد</h3>
+              <p class="visual-safety-url" dir="ltr">service.example.org.login.example</p>
+              <p>هنا النطاق الفعلي ينتهي بـ <bdi dir="ltr">login.example</bdi>، وليس <bdi dir="ltr">example.org</bdi>.</p>
+            </article>
+            <article class="visual-safety-card">
+              <span class="visual-safety-symbol" aria-hidden="true">🛑</span>
+              <h3>٣. لا تعطِ رمز التحقق</h3>
+              <p class="visual-safety-example">«أرسل الرمز خلال دقيقتين»</p>
+              <p>الاستعجال وطلب الرمز علامتان تستدعيان التوقف والتحقق من القناة الرسمية.</p>
+            </article>
+          </div>
+          <p class="visual-safety-footnote">الروابط هنا بأسماء محجوزة للأمثلة؛ لا تدخل بيانات شخصية في أي رابط لم تتحقق من مصدره.</p>
         </section>
 
         <div class="platform-wayfinding">
@@ -304,9 +330,9 @@
 
         <div class="card" id="challenge">
           <div class="section-header compact-section-header">
-            <h2 class="section-title">تحدي «اكتشف الخدعة» على شاشة الجوال</h2>
+            <h2 class="section-title">اكتشف الخدعة: هل في الرسالة علامة احتيال؟</h2>
             <p class="section-desc">
-              جميع السيناريوهات تدريبية وخيالية. اختر نوع السيناريوهات واختبر قدرتك على كشف الخداع في رسائل محلية وعروض زائفة، مع شرح فوري بعد كل إجابة وتسجيل النتيجة المجهولة.
+              هذه أمثلة خيالية للتعلّم، وليست رسائل حقيقية. اقرأ الرسالة، ثم اختر هل فيها علامة احتيال واضحة. بعد الإجابة سنشرح السبب. غياب العلامات في التدريب لا يثبت سلامة رسالة حقيقية.
             </p>
           </div>
 
@@ -337,12 +363,12 @@
             </div>
 
             <div class="game-btns">
-              <button id="btnScam" class="btn btn-danger" type="button">⚠️ تظهر علامة اشتباه</button>
-              <button id="btnSafe" class="btn btn-primary" type="button">لا تظهر علامة في المثال</button>
+              <button id="btnScam" class="btn btn-danger" type="button">⚠️ نعم، فيها علامة احتيال</button>
+              <button id="btnSafe" class="btn btn-primary" type="button">لا، لا تظهر علامة واضحة</button>
             </div>
 
             <div id="gameFeedback" class="result-box section-spacing-top" aria-live="polite">
-              في هذا التدريب، اختر ما إذا ظهرت علامة اشتباه.
+              اختر إجابتك اعتماداً على الرسالة المعروضة. ثم اقرأ سبب الإجابة؛ هذه أمثلة للتوعية وليست فحصاً لرسائل حقيقية.
             </div>
           </div>
         </div>
