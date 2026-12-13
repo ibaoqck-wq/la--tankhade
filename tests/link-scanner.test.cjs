@@ -4,6 +4,24 @@ const test = require('node:test');
 const vm = require('node:vm');
 const { inspectUrl, MAX_URL_LENGTH } = require('../link-scanner.js');
 
+const fixtureRegistry = [{
+  id: 'atlas', name: 'منصة السجلات التجريبية', aliases: ['atlas', 'أطلس', 'records', 'North Archive'],
+  domains: [
+    { host: 'atlas.example.com', scope: 'exact' },
+    { host: 'services.example.com', scope: 'subdomains' }
+  ]
+}];
+
+function loadClassicScanner(registry, globals = {}) {
+  const browser = vm.createContext({ URL, ...globals });
+  for (const filename of ['assets/vendor/tldts-7.6.5.umd.min.js', 'domain-boundaries.js',
+    'authority-registry.js', 'authority-identity.js', 'link-scanner.js']) {
+    if (filename === 'authority-registry.js' && registry) browser.AuthorityRegistry = registry;
+    else vm.runInContext(fs.readFileSync(require.resolve('../' + filename), 'utf8'), browser, { filename });
+  }
+  return vm.runInContext('LinkScanner.inspectUrl', browser);
+}
+
 function check(url, level, ...evidence) {
   const result = inspectUrl(url);
   assert.equal(result.riskLevel, level, url);
@@ -39,6 +57,7 @@ test('abstains on incomplete, unsupported, oversized, and ambiguous syntax', () 
     assert.equal(result.hostname, '');
     assert.equal(result.shareableUrl, '');
     assert.equal(result.findings.length, 1);
+    assert.equal(result.identity, null);
   }
   const prefix = 'https://portal.example/';
   const atLimit = prefix + 'a'.repeat(MAX_URL_LENGTH - prefix.length);
@@ -59,7 +78,7 @@ test('flags masked syntax without recovering a navigable URL', () => {
 });
 
 test('uses Public Suffix List boundaries and distinguishes shared hosting tenants', () => {
-  const government = check('https://forms.nca.gov.sa/services', 'low');
+  const government = check('https://forms.nca.gov.sa/services', 'unknown');
   assert.equal(government.registrableDomain, 'nca.gov.sa');
   assert.equal(government.publicSuffix, 'gov.sa');
   assert.equal(government.subdomain, 'forms');
@@ -71,19 +90,99 @@ test('uses Public Suffix List boundaries and distinguishes shared hosting tenant
   assert.equal(check('https://portal.example/nca.gov.sa', 'unknown').evidence.length, 0);
 });
 
-test('compares references in the authority without equating a reference with safety', () => {
-  check('https://nca.gov.sa.placeholder.example/services', 'high', 'embedded-reference');
+test('reports authority evidence without suppressing structural alerts on matching hosts', () => {
+  const inspect = loadClassicScanner(fixtureRegistry);
+  const exact = inspect('https://atlas.example.com/');
+  assert.equal(exact.identity.status, 'exact');
+  assert.equal(exact.riskLevel, 'unknown');
+  const exactWithSignals = inspect('https://atlas.example.com/confirm/update/account/identity');
+  assert.equal(exactWithSignals.identity.status, 'exact');
+  assert.equal(exactWithSignals.riskLevel, 'medium');
+  assert.ok(exactWithSignals.evidence.includes('paired-actions'));
+  const scoped = inspect('http://client.services.example.com/confirm/identity');
+  assert.equal(scoped.identity.status, 'scoped-subdomain');
+  assert.equal(scoped.riskLevel, 'medium');
+  assert.ok(scoped.evidence.includes('http'));
+  assert.equal(inspect('https://preview.atlas.example.com/').identity.status, 'unlisted-subdomain');
+  const embedded = inspect('https://atlas.example.com.placeholder.example/services');
+  assert.equal(embedded.identity.status, 'embedded');
+  assert.equal(embedded.riskLevel, 'high');
+  assert.ok(embedded.evidence.includes('embedded-reference'));
+  const query = inspect('https://other.example.org/guide?label=atlas.example.com');
+  assert.equal(query.identity.status, 'none');
+  assert.equal(query.riskLevel, 'unknown');
+  assert.ok(!query.evidence.includes('embedded-reference'));
+});
+
+test('keeps generic country-suffix and action patterns separate from authority identity', () => {
   check('https://registry.gov.sa.placeholder.example/reference/suffix', 'unknown', 'embedded-suffix');
   check('https://registry.gov.sa.placeholder.example/verify/identity', 'medium', 'embedded-suffix');
-  check('https://absher-account.placeholder.example/verify', 'medium', 'off-domain-brand');
+  const alias = check('https://business-account.fixture.example/verify', 'unknown', 'sensitive-action');
+  assert.equal(alias.identity.status, 'none');
   check('https://payout-support.com.sa.placeholder.example/action/confirm', 'medium', 'embedded-suffix');
   check('https://public.example/guide/about-haseen', 'unknown');
 });
 
+test('requires an independent sensitive request before raising an off-site authority alias', () => {
+  const inspect = loadClassicScanner(fixtureRegistry);
+  for (const input of [
+    'https://atlas-notice.example.net/en/login',
+    'https://atlas-account.example.net/verify.php',
+    'https://atlas-notice.example.net/session/update/account',
+    'https://northarchive-panel.example.net/pay',
+    'https://north-archive-panel.example.net/sign-in',
+    'https://أطلس-حساب.example.net/التحقق'
+  ]) {
+    const result = inspect(input);
+    assert.equal(result.identity.status, 'none', input);
+    assert.equal(result.riskLevel, 'medium', input);
+    assert.ok(result.evidence.includes('off-domain-brand'), input);
+  }
+});
+
+test('keeps navigation, documentation, query values, and partial names out of the alias cue', () => {
+  const inspect = loadClassicScanner(fixtureRegistry);
+  for (const input of [
+    'https://atlas-notice.example.net/appointment',
+    'https://atlas-notice.example.net/status',
+    'https://atlas-notice.example.net/verify',
+    'https://atlas-details.example.net/verify/details',
+    'https://atlas-account.example.net/en-US/help/login',
+    'https://atlas-account.example.net/ar/news/verify',
+    'https://atlas-notice.example.net/signup?view=login#pay',
+    'https://atrium.example.org/atlas/login',
+    'https://myatlas-panel.example.net/pay',
+    'https://north-community-archive.example.net/sign-in'
+  ]) {
+    const result = inspect(input);
+    assert.equal(result.riskLevel, 'unknown', input);
+    assert.ok(!result.evidence.includes('off-domain-brand'), input);
+  }
+});
+
+test('keeps official scope and a shared registrable boundary separate from an alias request', () => {
+  const inspect = loadClassicScanner(fixtureRegistry);
+  for (const [input, status] of [
+    ['https://atlas.example.com/login', 'exact'],
+    ['https://atlas.services.example.com/login', 'scoped-subdomain'],
+    ['https://atlas.preview.atlas.example.com/login', 'unlisted-subdomain'],
+    ['https://atlas-panel.example.com/login', 'none']
+  ]) {
+    const result = inspect(input);
+    assert.equal(result.identity.status, status, input);
+    assert.ok(!result.evidence.includes('off-domain-brand'), input);
+    assert.ok(!result.evidence.includes('near-reference'), input);
+  }
+});
+
 test('detects homographs consistently for Unicode and ASCII representations', () => {
-  const original = 'https://s\u0430ma.placeholder.example/verify';
-  const unicode = check(original, 'high', 'reference-lookalike', 'mixed-script');
-  const punycode = check(new URL(original).href, 'high', 'reference-lookalike', 'mixed-script');
+  const inspect = loadClassicScanner(fixtureRegistry);
+  const original = 'https://at\u04cfas.example.com/verify';
+  const unicode = inspect(original);
+  const punycode = inspect(new URL(original).href);
+  assert.equal(unicode.identity.status, 'homograph');
+  assert.equal(unicode.riskLevel, 'high');
+  assert.ok(unicode.evidence.includes('reference-lookalike'));
   assert.equal(unicode.hostname, punycode.hostname);
   assert.deepEqual(unicode.evidence, punycode.evidence);
   const arabic = check('https://بوابة.example/', 'unknown');
@@ -165,16 +264,11 @@ test('runs classic browser scripts without a network, navigation or persistent s
     outside.push(args);
     throw new Error('Unexpected external access by link scanner');
   }
-  const browser = vm.createContext({
-    URL, fetch: forbidden, XMLHttpRequest: forbidden, WebSocket: forbidden, open: forbidden,
+  const inspect = loadClassicScanner(undefined, {
+    fetch: forbidden, XMLHttpRequest: forbidden, WebSocket: forbidden, open: forbidden,
     navigator: { sendBeacon: forbidden }, localStorage: {setItem: forbidden}, indexedDB: {open: forbidden}
   });
-  for (const filename of ['assets/vendor/tldts-7.6.5.umd.min.js', 'domain-boundaries.js', 'link-scanner.js']) {
-    vm.runInContext(fs.readFileSync(require.resolve('../' + filename), 'utf8'), browser, {filename});
-  }
-  const result = vm.runInContext(
-    "LinkScanner.inspectUrl('https://tenant.github.io/track?return=https://other.example/confirm/identity')", browser
-  );
+  const result = inspect('https://tenant.github.io/track?return=https://other.example/confirm/identity');
   assert.equal(result.riskLevel, 'medium');
   assert.equal(result.registrableDomain, 'tenant.github.io');
   assert.deepEqual(outside, []);

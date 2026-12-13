@@ -128,8 +128,8 @@ const RISK_STATES = {
 
 const riskClasses = { high: 'risk-high', medium: 'risk-med', low: 'risk-low' };
 
-function makeRiskBadge(state, band) {
-  const badge = textElement('span', '', riskClasses[band] ? `badge-risk ${riskClasses[band]}` : 'badge-risk');
+function makeRiskBadge(state, band, tag = 'span') {
+  const badge = textElement(tag, '', riskClasses[band] ? `badge-risk ${riskClasses[band]}` : 'badge-risk');
   badge.dataset.spokenLabel = state.label;
   const icon = textElement('span', state.symbol, 'risk-symbol');
   icon.setAttribute('aria-hidden', 'true');
@@ -249,11 +249,64 @@ function linkScope(assessment) {
     unavailable: 'تعذّر فحص السمعة الخارجية.',
     stale: 'انتهت صلاحية نتيجة السمعة الخارجية.',
     miss: 'لم يظهر تطابق في فحص السمعة الخارجية.',
-    match: 'أكد مصدر السمعة تطابقاً مع مؤشر تهديد.'
+    match: 'أكد مصدر السمعة تطابقاً مع مؤشر تهديد.',
+    alert: 'سجّل مصدر السمعة قرينة تحتاج إلى تحقق.'
   }[assessment.layers.external.status];
-  return ['التحليل المحلي لبنية الرابط.', snapshot, external].filter(Boolean).join(' ');
+  const destination = {
+    reachable: 'توفرت ملاحظة عن وصول الموقع.',
+    unreachable: 'تعذّر الوصول إلى الموقع.',
+    blocked: 'تعذّر التحقق من الوجهة ضمن حدود الفحص.',
+    unavailable: 'لا تتوفر نتيجة عن الوصول إلى الموقع.',
+    stale: 'انتهت صلاحية نتيجة الوصول إلى الموقع.'
+  }[assessment.layers.destination?.status] || 'لم يُتحقق من الوصول إلى الموقع.';
+  const content = {
+    alert: 'رُصد مؤشر في محتوى الصفحة.',
+    'no-alert': 'لم يظهر مؤشر في نموذج الصفحة المقروء.',
+    unassessable: 'تعذّر فحص محتوى الصفحة.',
+    unavailable: 'لا تتوفر نتيجة عن محتوى الصفحة.',
+    stale: 'انتهت صلاحية نتيجة فحص المحتوى.'
+  }[assessment.layers.content?.status] || 'لم يُفحص محتوى الصفحة.';
+  return ['التحليل المحلي لبنية الرابط.', snapshot, external, destination, content].filter(Boolean).join(' ');
 }
 const linkPrecaution = 'لا تُدخل كلمة المرور أو رمز التحقق عبر رابط جاءك في رسالة. افتح الموقع أو التطبيق من قناتك المعتادة.';
+
+const linkIdentityStatus = {
+  exact: 'المضيف يطابق مضيفاً رسمياً مدرجاً في السجل.',
+  'scoped-subdomain': 'المضيف الفرعي يقع ضمن نطاق رسمي موثّق في السجل.',
+  'unlisted-subdomain': 'المضيف فرعي ولم يُوثّق في السجل.',
+  embedded: 'يظهر اسم الجهة داخل العنوان بينما يختلف النطاق الفعلي.',
+  homograph: 'يشبه المضيف اسم الجهة بأحرف متقاربة شكلاً ويختلف عن المضيف الرسمي.',
+  'near-match': 'يقترب اسم المضيف من اسم الجهة ويختلف عن المضيف الرسمي.'
+};
+
+function linkDomainLine(label, value) {
+  const line = textElement('div', label, 'link-host');
+  const isolated = textElement('bdi', value);
+  isolated.dir = 'ltr';
+  line.append(isolated);
+  return line;
+}
+
+function renderLinkIdentity(result) {
+  const details = textElement('div', '', 'link-identity');
+  details.append(linkDomainLine('النطاق القابل للتسجيل ', result.registrableDomain || 'غير متاح'));
+  const identity = result.identity;
+  const status = identity && Object.hasOwn(linkIdentityStatus, identity.status)
+    ? linkIdentityStatus[identity.status] : '';
+  if (!status || !identity.authorityName || !identity.referenceHost) return details;
+
+  details.append(textElement('div', `الجهة التي يوحي بها الرابط ${identity.authorityName}`, 'link-host'),
+    linkDomainLine('المضيف الرسمي المدرج ', identity.referenceHost), textElement('p', status, 'link-host'));
+  if (identity.verifiedOn) {
+    const reviewLine = textElement('div', 'آخر مراجعة للمرجع ', 'link-host');
+    const date = textElement('time', identity.verifiedOn);
+    date.dateTime = identity.verifiedOn;
+    date.dir = 'ltr';
+    reviewLine.append(date);
+    details.append(reviewLine);
+  }
+  return details;
+}
 
 function renderLinkVerdict(box, result, assessment) {
   const { verdict } = assessment;
@@ -264,22 +317,18 @@ function renderLinkVerdict(box, result, assessment) {
     label: 'تهديد معروف',
     advice: 'وجد الفاحص تطابقاً دقيقاً مع مؤشر تهديد. لا تفتح الرابط ولا تشارك بياناتك.'
   } : verdict === 'unknown' ? {
-    label: band === 'low' ? 'غير معروف · مؤشرات اشتباه منخفضة' : 'لا تتوفر أدلة كافية للحكم',
+    label: 'لا تظهر مؤشرات واضحة',
     symbol: '؟',
-    advice: 'قد يفوّت الفحص حالات احتيال. تحقّق من المرسل والوجهة عبر قناة تعرفها.'
+    advice: 'لا تتوفر أدلة كافية للحكم على سلامة الرابط. قد يفوّت الفحص حالات احتيال. تحقّق من المرسل والوجهة عبر قناة تعرفها.'
   } : RISK_STATES[band];
+  const identity = renderLinkIdentity(result);
+  const identitySpeech = [...identity.children].map((line) => line.textContent.trim().replace(/\.$/, '')).join('. ');
   const scope = linkScope(assessment);
-  box.replaceChildren(makeRiskBadge(state, band), textElement('p', state.advice, 'risk-advice'),
-    textElement('div', scope, 'risk-summary'), textElement('p', linkPrecaution, 'result-note'));
-  return `${state.label}. ${state.advice} ${scope} ${linkPrecaution}`;
-}
-
-function linkDomainLine(label, value) {
-  const line = textElement('div', label, 'link-host');
-  const isolated = textElement('bdi', value);
-  isolated.dir = 'ltr';
-  line.append(isolated);
-  return line;
+  const summary = textElement('div', scope, 'risk-summary');
+  summary.dataset.spokenLabel = `${identitySpeech}. ${scope}`.replace(/\.$/, '');
+  box.replaceChildren(makeRiskBadge(state, band, 'h3'), textElement('p', state.advice, 'risk-advice'),
+    identity, summary, textElement('p', linkPrecaution, 'result-note'));
+  return `${state.label}. ${state.advice} ${identitySpeech}. ${scope} ${linkPrecaution}`;
 }
 
 function handleUrlAnalysis(share = false) {
@@ -294,8 +343,10 @@ function handleUrlAnalysis(share = false) {
   document.getElementById('metaParams').textContent = result.valid ? String(result.paramCount) : '—';
 
   if (assessment.verdict === 'unassessable') {
-    resultMessage(box, 'تعذّر التقييم', result.findings[0]);
-    box.append(textElement('p', linkScope(assessment), 'risk-summary'), textElement('p', linkPrecaution, 'result-note'));
+    const label = textElement('h3', 'تعذّر التقييم', 'badge-risk');
+    label.dataset.spokenLabel = label.textContent;
+    box.replaceChildren(label, textElement('p', result.findings[0], 'risk-advice'),
+      textElement('p', linkScope(assessment), 'risk-summary'), textElement('p', linkPrecaution, 'result-note'));
     resultActions(box, `تعذّر تقييم الرابط. ${result.findings[0]} ${linkPrecaution}`, 'clearLinkBtn', 'urlInput');
     return;
   }
@@ -303,11 +354,11 @@ function handleUrlAnalysis(share = false) {
   const spokenResult = renderLinkVerdict(box, result, assessment);
 
   const hostLine = linkDomainLine('اسم المضيف ', result.hostname);
-  const domainLine = linkDomainLine('النطاق القابل للتسجيل ', result.registrableDomain || '—');
   const details = document.createElement('details');
   details.className = 'risk-disclosure';
-  details.append(textElement('summary', 'عرض أسباب النتيجة واسم النطاق'), hostLine, domainLine,
-    renderReasons([...result.findings, ...result.notes]), verificationNote());
+  details.append(textElement('summary', 'عرض أسباب النتيجة واسم المضيف'), hostLine);
+  if (result.identity?.source) details.append(linkDomainLine('مصدر التوثيق ', result.identity.source));
+  details.append(renderReasons([...result.findings, ...result.notes]), verificationNote());
   if (result.findings[0]) {
     box.append(textElement('p', result.findings[0], 'result-note'));
   }
@@ -679,6 +730,17 @@ function requestImpactChart() {
   document.head.append(script);
 }
 
+function updateChartTheme() {
+  if (!impactChart) return;
+  const style = getComputedStyle(document.documentElement);
+  impactChart.options.color = style.getPropertyValue('--text-muted').trim();
+  impactChart.options.borderColor = style.getPropertyValue('--border').trim();
+  impactChart.data.datasets[0].backgroundColor = document.documentElement.dataset.theme === 'dark'
+    ? ['#c9b0f4', '#aa87df', '#9dc7f4', '#efba8a']
+    : ['#8b6ab3', '#644394', '#3c77a7', '#a06539'];
+  impactChart.update('none');
+}
+
 function initChart() {
   const canvas = document.getElementById('impactChart');
   if (impactChart || !canvas || typeof Chart === 'undefined') return;
@@ -719,8 +781,11 @@ function initChart() {
       }
     }
   });
+  updateChartTheme();
   canvas.dataset.ready = 'true';
 }
+
+document.addEventListener('themechange', updateChartTheme);
 
 document.addEventListener('DOMContentLoaded', () => {
   const seniorBtn = document.getElementById('seniorToggle');

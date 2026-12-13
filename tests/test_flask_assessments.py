@@ -97,6 +97,34 @@ class FlaskSecurityTests(unittest.TestCase):
         self.assertEqual(self.database.parent.stat().st_mode & 0o777, 0o700)
         self.assertEqual(self.database.stat().st_mode & 0o777, 0o600)
 
+    @unittest.skipUnless(hasattr(os, "fchmod"), "Descriptor-based file permissions require POSIX")
+    def test_existing_regular_database_permissions_are_tightened(self):
+        self.database.parent.mkdir()
+        self.database.touch()
+        self.database.chmod(0o644)
+        response = self.client.get("/api/metrics")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["total_participants"], 5)
+        self.assertEqual(self.database.stat().st_mode & 0o777, 0o600)
+
+    @unittest.skipIf(os.name == "nt", "Symlinks can require extra privileges on Windows")
+    def test_assessment_database_requires_a_direct_regular_file(self):
+        self.database.parent.mkdir()
+        sample = self.database.parent / "separate-fixture.txt"
+        sample.write_text("separate local fixture", encoding="utf-8")
+        self.database.symlink_to(sample)
+        response = self.client.get("/api/metrics")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.headers["Cache-Control"], "private, no-store")
+        self.assertEqual(sample.read_text(encoding="utf-8"), "separate local fixture")
+
+    def test_missing_initialized_database_remains_unavailable(self):
+        self.assertEqual(self.client.get("/api/metrics").status_code, 200)
+        self.database.unlink()
+        response = self.client.get("/api/metrics")
+        self.assertEqual(response.status_code, 503)
+        self.assertFalse(self.database.exists())
+
     def test_invalid_input_does_not_change_metrics(self):
         baseline = self.client.get("/api/metrics").get_json()
         for payload in (
@@ -131,8 +159,13 @@ class FlaskSecurityTests(unittest.TestCase):
         assets = target.parent / "public"
         assets.mkdir()
         (assets / "styles.css").symlink_to(target)
+        (assets / "index.html").symlink_to(target)
         with patch("app.BASE_DIR", assets):
-            self.assertEqual(self.client.get("/styles.css").status_code, 404)
+            for route in ("/", "/index.html", "/styles.css"):
+                with self.subTest(route=route):
+                    response = self.client.get(route)
+                    self.assertEqual(response.status_code, 404)
+                    self.assertNotIn(b"private fixture", response.data)
 
     def test_browser_submission_is_scoped_to_same_origin(self):
         data = {"pre_score": 60, "post_score": 75}

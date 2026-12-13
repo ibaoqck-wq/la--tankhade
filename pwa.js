@@ -110,7 +110,7 @@
       waitingForReload = false;
       updateButton.disabled = false;
       updateNote.textContent = reply?.update === 'other-tabs'
-        ? 'أغلق صفحات «لا تنخدع» الأخرى ثم اختر التحديث مجدداً.'
+        ? 'أغلق صفحات «لاتنخدع» الأخرى ثم اختر التحديث مجدداً.'
         : 'تعذّر تطبيق التحديث. حاول مرة أخرى.';
     }
   });

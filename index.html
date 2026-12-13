@@ -3,22 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>لا تنخدع | حصانة رقمية لمجتمع واعٍ — صيتاثون 2027</title>
+  <title>لاتنخدع | حصانة رقمية لمجتمع واعٍ — صيتاثون 2027</title>
 
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; manifest-src 'self'; worker-src 'self'; media-src 'self'" />
   <meta name="referrer" content="no-referrer" />
-  <meta name="theme-color" content="#10382e" />
+  <meta name="theme-color" content="#f5effc" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="لا تنخدع" />
+  <meta name="apple-mobile-web-app-title" content="لاتنخدع" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="description" content="منصة عربية لفحص مؤشرات الاحتيال محلياً والتدرّب على الوقاية الرقمية ودعم كبار السن والأسرة." />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="ar_SA" />
-  <meta property="og:title" content="لا تنخدع — حصانة رقمية" />
+  <meta property="og:title" content="لاتنخدع — حصانة رقمية" />
   <meta property="og:description" content="افحص مؤشرات الاحتيال وتدرّب على قرارات تحميك وتحمي أسرتك." />
   <meta property="og:url" content="https://ibaoqck-wq.github.io/la--tankhade/" />
   <meta property="og:image" content="https://ibaoqck-wq.github.io/la--tankhade/assets/community/share.png" />
-  <meta property="og:image:alt" content="لا تنخدع — حصانة رقمية لمجتمع واعٍ" />
+  <meta property="og:image:alt" content="لاتنخدع — حصانة رقمية لمجتمع واعٍ" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -51,9 +51,8 @@
   <header>
     <div class="container nav-wrap">
       <a class="brand" href="#top">
-        <div class="brand-badge">لا</div>
         <div class="brand-text">
-          <div class="brand-title">لا تنخدع</div>
+          <div class="brand-title">لاتنخدع</div>
           <div class="brand-sub">حصانة رقمية لمجتمع واعٍ</div>
         </div>
       </a>
@@ -68,6 +67,7 @@
         <a href="#studies">الدراسات والمخاطر</a>
         <a href="#impact-study">قياس الأثر</a>
         <a href="#initiative-card">بطاقة المبادرة</a>
+        <button id="themeToggle" class="btn btn-outline btn-sm" type="button" data-theme-toggle aria-pressed="false">الوضع الداكن</button>
       </nav>
 
       <button id="seniorToggle" class="btn btn-outline btn-sm" type="button" aria-pressed="false">
@@ -80,7 +80,7 @@
     <section class="hero experience-hero" aria-labelledby="welcome-title">
       <div class="container experience-landing">
         <div class="welcome-copy">
-          <h1 id="welcome-title">افحص الرابط<br class="welcome-break" /> قبل أن تفتحه</h1>
+          <h1 id="welcome-title">افحص قبل<br class="welcome-break" /> ما تضغط</h1>
           <p class="welcome-lead">تحقّق من الروابط والرسائل المشبوهة، وتدرّب على قرارات تحميك وتحمي أسرتك.</p>
           <div class="welcome-links">
             <a class="btn welcome-secondary" href="#accessibility-tools"><span aria-hidden="true">◉</span> واجهة مبسّطة</a>
@@ -91,7 +91,7 @@
         <section id="link-check" class="scan-workspace" aria-labelledby="scan-title" tabindex="-1">
           <div class="scan-intro">
             <h2 id="scan-title">فاحص الروابط</h2>
-            <p id="scan-privacy">يفحص الموقع مؤشرات الاشتباه على جهازك دون فتح الرابط أو حفظه. <strong>تنبيه مهم:</strong> هذا فحص أولي توعوي، وقد لا يكتشف كثيراً من روابط التصيد. انخفاض مؤشرات الاشتباه لا يعني أن الرابط آمن. لم تُفحص سمعة الرابط أو محتوى صفحته مباشرة؛ تحقّق من عنوان الجهة عبر قنواتها الرسمية، ولا تدخل كلمات المرور أو رموز التحقق اعتماداً على النتيجة وحدها.</p>
+            <p id="scan-privacy">الفحص أولي ويعمل على جهازك دون فتح الرابط أو حفظه. قد تفوته روابط احتيال. إذا شككت، افتح تطبيق الجهة أو موقعها من عنوان تعرفه ولا تدخل بياناتك من رابط الرسالة.</p>
           </div>
           <label for="urlInput">الرابط الذي تريد فحصه</label>
           <div class="scan-input-line">
@@ -101,13 +101,22 @@
             <button id="clearLinkBtn" class="btn scan-clear" type="button" disabled hidden>امسح</button>
           </div>
           <div class="scan-actions">
-            <button id="checkLinkBtn" class="btn btn-primary" type="button">افحص الرابط</button>
-            <button id="primaryPasteBtn" class="btn btn-outline" type="button">الصق وافحص</button>
+            <button id="checkLinkBtn" class="btn btn-primary" type="button">🔎 افحص الرابط المكتوب</button>
+            <button id="primaryPasteBtn" class="btn btn-outline" type="button">📋 لصق من الحافظة وفحص</button>
           </div>
           <p id="primaryPasteStatus" class="scan-status" role="status"></p>
           <div id="linkResult" class="result-box scan-result" aria-live="polite">
             <strong>النتيجة</strong> تظهر هنا بعد الفحص.
           </div>
+
+          <aside id="prize-warning" class="prize-warning" aria-labelledby="prize-warning-title">
+            <span class="prize-symbol" aria-hidden="true">🎁</span>
+            <div>
+              <h3 id="prize-warning-title">انتبه لوعود المال والجوائز!</h3>
+              <p>وعد بفلوس مقابل نسخ رمز، أو رسوم لاستلام جائزة، أو طلب رمز تحقق؟ توقّف وتأكد.</p>
+              <p>بعض العروض حقيقية. تأكد من العرض في التطبيق أو الموقع الرسمي، ولا تشارك رمز التحقق أو كلمة المرور.</p>
+            </div>
+          </aside>
 
           <details class="scan-disclosure">
             <summary>بيانات النطاق وخيارات التحقق</summary>
@@ -135,6 +144,32 @@
           </details>
         </section>
 
+        <section class="visual-safety" aria-labelledby="visual-safety-title">
+          <h2 id="visual-safety-title">شوف الفرق قبل ما تضغط</h2>
+          <p>ثلاث خطوات بصرية تساعدك تفهم أين يكون الخداع. الأمثلة التالية خيالية للتدريب، وليست روابط قابلة للفتح.</p>
+          <div class="visual-safety-grid">
+            <article class="visual-safety-card">
+              <span class="visual-safety-symbol" aria-hidden="true">🔎</span>
+              <h3>١. اقرأ النطاق الحقيقي</h3>
+              <p class="visual-safety-url" dir="ltr">service.example.org</p>
+              <p>الاسم المكتوب في وسط الرابط لا يكفي؛ تحقّق من اسم النطاق الفعلي.</p>
+            </article>
+            <article class="visual-safety-card">
+              <span class="visual-safety-symbol" aria-hidden="true">⚠️</span>
+              <h3>٢. انتبه للتقليد</h3>
+              <p class="visual-safety-url" dir="ltr">service.example.org.login.example</p>
+              <p>هنا النطاق الفعلي ينتهي بـ <bdi dir="ltr">login.example</bdi>، وليس <bdi dir="ltr">example.org</bdi>.</p>
+            </article>
+            <article class="visual-safety-card">
+              <span class="visual-safety-symbol" aria-hidden="true">🛑</span>
+              <h3>٣. لا تعطِ رمز التحقق</h3>
+              <p class="visual-safety-example">«أرسل الرمز خلال دقيقتين»</p>
+              <p>الاستعجال وطلب الرمز علامتان تستدعيان التوقف والتحقق من القناة الرسمية.</p>
+            </article>
+          </div>
+          <p class="visual-safety-footnote">الروابط هنا بأسماء محجوزة للأمثلة؛ لا تدخل بيانات شخصية في أي رابط لم تتحقق من مصدره.</p>
+        </section>
+
         <div class="platform-wayfinding">
           <nav class="platform-links" aria-label="التدريب والمشاركة المجتمعية">
             <a href="#analyzer">حلّل رسالة</a>
@@ -145,7 +180,7 @@
           </nav>
           <details class="about-platform">
             <summary>عن المبادرة وأهدافها</summary>
-            <h2>لا تنخدع — احمِ نفسك وأسرتك من المواقع الزائفة والعروض الوهمية</h2>
+            <h2>لاتنخدع — احمِ نفسك وأسرتك من المواقع الزائفة والعروض الوهمية</h2>
             <p>حصانة رقمية لمجتمع واعٍ — توعية ضد الاحتيال والعروض الزائفة والسرقات الإلكترونية.</p>
             <p class="about-motto">«فكّر قبل أن تضغط.. وتحقق قبل أن تثق»</p>
             <p>منصة تفاعلية لفحص الروابط والرسائل لحظياً، وتلوين المؤشرات المشبوهة داخل النص، ومشاركة نطاق الرابط مع خدمة «تحقق» عبر واتساب، مع تحدٍ عملي على شاشة الجوال وقياس للأثر القبلي والبعدي والتثبيت ببيانات مجهولة الهوية.</p>
@@ -199,6 +234,7 @@
                   </select>
                 </div>
                 <button id="highContrastBtn" class="btn btn-outline" type="button" aria-pressed="false">تباين عالٍ</button>
+                <button id="seniorThemeToggle" class="btn btn-outline" type="button" data-theme-toggle aria-pressed="false">الوضع الداكن</button>
               </div>
             </div>
 
@@ -235,7 +271,7 @@
 
           <details id="seniorHelp" class="senior-help">
             <summary class="btn btn-outline">أحتاج مساعدة</summary>
-            <p>إذا شككت في الرابط، توقّف وتحقّق من الجهة عبر رقمها أو تطبيقها الرسمي.</p>
+            <p>إذا شككت في الرابط، توقّف وتحقّق من الجهة عبر رقمها أو تطبيقها الرسمي. <a href="#prize-warning">كيف أتحقق من جائزة؟</a></p>
             <div class="accessibility-actions">
               <a class="btn btn-outline" href="#what-to-do">خطوات المساعدة والإبلاغ</a>
               <a class="btn btn-outline" href="#analyzer">محلل الرسائل</a>
@@ -249,9 +285,9 @@
               <button id="pwaInstallBtn" class="btn btn-outline" type="button" hidden>ثبّت التطبيق</button>
               <button id="pwaUpdateBtn" class="btn btn-outline" type="button" hidden>حدّث التطبيق</button>
             </div>
-            <p id="pwaInstallStatus" role="status">إذا وجدت خيار التثبيت في قائمة المتصفح، يمكنك إضافة «لا تنخدع» إلى جهازك.</p>
+            <p id="pwaInstallStatus" role="status">إذا وجدت خيار التثبيت في قائمة المتصفح، يمكنك إضافة «لاتنخدع» إلى جهازك.</p>
             <details id="mobile-install-guide" class="scan-disclosure">
-              <summary>طريقة تثبيت «لا تنخدع» على أندرويد وآيفون</summary>
+              <summary>طريقة تثبيت «لاتنخدع» على أندرويد وآيفون</summary>
               <p><strong>أندرويد:</strong> افتح هذا الموقع في Chrome، ثم افتح قائمة المتصفح واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». قد يظهر زر «ثبّت التطبيق» أعلاه مباشرة إذا كان المتصفح يدعم ذلك.</p>
               <p><strong>آيفون:</strong> افتح الموقع في Safari، واضغط «مشاركة»، ثم «إضافة إلى الشاشة الرئيسية»، وفعّل «فتح كتطبيق ويب» إذا ظهر الخيار، ثم اضغط «إضافة».</p>
               <p>النسخة الحالية تطبيق ويب قابل للتثبيت وليست تطبيقاً منشوراً في Google Play أو App Store. بعض الميزات، ومنها استقبال المشاركة والأوامر الصوتية، تختلف حسب الجهاز والمتصفح. لا تثبّت أي ملف APK يُرسل لك من جهة غير موثوقة.</p>
@@ -264,11 +300,11 @@
       </div>
     </section>
 
-    <section id="analyzer">
+    <section id="analyzer" class="message-section" aria-labelledby="message-title">
       <div class="container two-col">
-        <div class="card">
+        <div class="card message-workspace">
           <div class="section-header compact-section-header">
-            <h2 class="section-title">محلل النصوص والرسائل التفاعلي (مع تلوين المؤشرات)</h2>
+            <h2 id="message-title" class="section-title">محلل الرسائل</h2>
             <p class="section-desc">
               أدخل رسالة غير حساسة لإبراز مؤشرات الاشتباه وشرحها محلياً. قد يفوّت الفحص حالات احتيال أو يلفت نظرك إلى رسالة سليمة. تحقّق من المصدر قبل الاستجابة.
             </p>
@@ -286,7 +322,7 @@
 
           <div class="controls-row">
             <button id="analyzeMsgBtn" class="btn btn-primary" type="button">
-              🧠 تحليل النص وتلوين المؤشرات
+              🔎 حلّل الرسالة
             </button>
             <button id="speakMsgBtn" class="btn btn-outline btn-sm" type="button">
               🔊 قراءة النص
@@ -298,15 +334,15 @@
 
           <p id="messageSpeakStatus" class="status-note" aria-live="polite" hidden></p>
           <div id="msgResult" class="result-box" aria-live="polite">
-            <strong>جاهز:</strong> اكتب أي رسالة لتظهر درجة الاشتباه والمؤشرات داخل النص وخطوات التحقق الرسمية.
+            <strong>النتيجة</strong> تظهر هنا مع أسباب الاشتباه وخطوات التحقق.
           </div>
         </div>
 
-        <div class="card" id="challenge">
+        <div class="card challenge-workspace" id="challenge">
           <div class="section-header compact-section-header">
-            <h2 class="section-title">تحدي «اكتشف الخدعة» على شاشة الجوال</h2>
+            <h2 class="section-title">اكتشف الخدعة: هل في الرسالة علامة احتيال؟</h2>
             <p class="section-desc">
-              جميع السيناريوهات تدريبية وخيالية. اختر نوع السيناريوهات واختبر قدرتك على كشف الخداع في رسائل محلية وعروض زائفة، مع شرح فوري بعد كل إجابة وتسجيل النتيجة المجهولة.
+              هذه أمثلة خيالية للتعلّم، وليست رسائل حقيقية. اقرأ الرسالة، ثم اختر هل فيها علامة احتيال واضحة. بعد الإجابة سنشرح السبب. غياب العلامات في التدريب لا يثبت سلامة رسالة حقيقية.
             </p>
           </div>
 
@@ -337,12 +373,12 @@
             </div>
 
             <div class="game-btns">
-              <button id="btnScam" class="btn btn-danger" type="button">⚠️ تظهر علامة اشتباه</button>
-              <button id="btnSafe" class="btn btn-primary" type="button">لا تظهر علامة في المثال</button>
+              <button id="btnScam" class="btn btn-danger" type="button">⚠️ نعم، فيها علامة احتيال</button>
+              <button id="btnSafe" class="btn btn-primary" type="button">لا، لا تظهر علامة واضحة</button>
             </div>
 
             <div id="gameFeedback" class="result-box section-spacing-top" aria-live="polite">
-              في هذا التدريب، اختر ما إذا ظهرت علامة اشتباه.
+              اختر إجابتك اعتماداً على الرسالة المعروضة. ثم اقرأ سبب الإجابة؛ هذه أمثلة للتوعية وليست فحصاً لرسائل حقيقية.
             </div>
           </div>
         </div>
@@ -763,8 +799,8 @@
 
     <section id="site-trust" class="policy-section" aria-labelledby="trust-title">
       <div class="container">
-        <h2 class="section-title" id="trust-title">عن «لا تنخدع» وكيف تتحقق من هويته</h2>
-        <p>«لا تنخدع» مشروع توعوي مستقل، وليس خدمة حكومية أو بنكية أو جهة اعتماد رسمية. لا نطلب منك كلمة المرور أو رمز التحقق أو بيانات البطاقة لفحص الرابط. الفحص الحالي محلي وإرشادي، ولا يفحص محتوى المواقع أو سمعتها المباشرة.</p>
+        <h2 class="section-title" id="trust-title">عن «لاتنخدع» وكيف تتحقق من هويته</h2>
+        <p>«لاتنخدع» مشروع توعوي مستقل، وليس خدمة حكومية أو بنكية أو جهة اعتماد رسمية. لا نطلب منك كلمة المرور أو رمز التحقق أو بيانات البطاقة لفحص الرابط. الفحص الحالي محلي وإرشادي، ولا يفحص محتوى المواقع أو سمعتها المباشرة.</p>
         <p>يمكنك مراجعة <a href="https://github.com/ibaoqck-wq/la--tankhade" target="_blank" rel="noopener noreferrer">الكود المصدري للمشروع على GitHub</a> وقراءة سياسة الخصوصية أدناه. ظهور اسم جهة داخل رابط لا يثبت أن الرابط تابع لها؛ تحقّق من نطاقها عبر موقعها المعروف أو تطبيقها الرسمي.</p>
         <p>عنوان المشروع الحالي هو <code dir="ltr">https://ibaoqck-wq.github.io/la--tankhade/</code>. لا توجد شهادة تصنيف أمان مستقلة أو اعتماد رسمي معلن للمشروع؛ ولا يجب فهم محتوى التوعية على أنه ضمان سلامة أي رابط.</p>
       </div>
@@ -798,7 +834,7 @@
         <div class="section-header">
           <h2 class="section-title">بطاقة المبادرة والخصوصية والاستدامة</h2>
           <p class="section-desc">
-            بيانات تعريفية موجزة لمبادرة «لا تنخدع» ومعايير الخصوصية والاستدامة التوعوية.
+            بيانات تعريفية موجزة لمبادرة «لاتنخدع» ومعايير الخصوصية والاستدامة التوعوية.
           </p>
         </div>
 
@@ -806,7 +842,7 @@
           <div class="card">
             <h3 class="initiative-card-heading">بطاقة المبادرة</h3>
             <ul class="meta-list">
-              <li><span>المبادرة</span><strong>لا تنخدع — حصانة رقمية لمجتمع واعٍ</strong></li>
+              <li><span>المبادرة</span><strong>لاتنخدع — حصانة رقمية لمجتمع واعٍ</strong></li>
               <li><span>المسابقة</span><strong>صيتاثون 2027</strong></li>
               <li><span>الموضوع</span><strong>حصانة مجتمع</strong></li>
               <li><span>الجهة المشاركة</span><strong>جامعة الباحة</strong></li>
@@ -844,7 +880,7 @@
 
   <footer>
     <div class="container footer-inner">
-      <div><strong>مبادرة «لا تنخدع»</strong> — حصانة رقمية لمجتمع واعٍ</div>
+      <div><strong>مبادرة «لاتنخدع»</strong> — حصانة رقمية لمجتمع واعٍ</div>
       <div>
         <a href="#site-policy">الخصوصية وشروط الاستخدام</a> · خدمة «تحقق» عبر واتساب:
         <a href="https://wa.me/966118136644" target="_blank" rel="noopener noreferrer"><bdi dir="ltr">+966 11 813 6644</bdi></a>
@@ -854,6 +890,8 @@
 
   <script src="assets/vendor/tldts-7.6.5.umd.min.js" integrity="sha384-fvPfP4H6sgKk2w1A+EBUiscKO5uJtZ6AFcRJB7r9Gx0qeO/c40zbVmE8xLj1ZXMd" defer></script>
   <script src="domain-boundaries.js" defer></script>
+  <script src="authority-registry.js" defer></script>
+  <script src="authority-identity.js" defer></script>
   <script src="link-scanner.js" defer></script>
   <script src="link-intelligence.js" defer></script>
   <script src="app.js" defer></script>

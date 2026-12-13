@@ -1,0 +1,20 @@
+# GitHub Pages serves the static application from the main branch root.
+exclude:
+  - .github
+  - '.env*'
+  - '*.py'
+  - '*.db*'
+  - '*.sqlite*'
+  - '*.jks'
+  - '*.keystore'
+  - '*.p8'
+  - '*.p12'
+  - '*.mobileprovision'
+  - _whatsapp_audio
+  - README.md
+  - requirements.txt
+  - data
+  - docs
+  - mobile
+  - scripts
+  - tests

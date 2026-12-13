@@ -1,0 +1,46 @@
+name: Mobile store scaffold checks
+
+on:
+  push:
+    branches:
+      - unified-platform-dec-2026
+      - mobile-store-foundation
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/mobile-store-prep.yml'
+      - 'index.html'
+      - 'assets/**'
+      - '*.js'
+      - '*.css'
+
+permissions:
+  contents: read
+
+jobs:
+  prepare-mobile-bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install and audit locked Capacitor dependencies
+        working-directory: mobile
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm audit
+      - name: Test and assemble the native asset bundle
+        working-directory: mobile
+        run: |
+          npm run test:prep
+          npm run sync:web
+          test -f www/index.html
+          test -f www/authority-registry.js
+          test -f www/authority-identity.js
+          test -f www/native-bridge.js
+          ! grep -q 'src="pwa.js"' www/index.html

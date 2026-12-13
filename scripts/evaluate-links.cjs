@@ -20,13 +20,17 @@ function fromCommit(ref) {
   if (!/^[0-9a-f]{7,40}$/i.test(ref)) throw new Error('Pass a hexadecimal Git revision');
   const revision = git(['rev-parse', '--verify', `${ref}^{commit}`]).trim();
   const browser = vm.createContext({ URL });
-  const files = git(['ls-tree', '-r', '--name-only', revision, '--', 'domain-boundaries.js', 'assets/vendor']);
-  if (files.split('\n').includes('domain-boundaries.js')) {
-    const vendors = files.split('\n').filter((file) => /^assets\/vendor\/tldts-[\d.]+\.umd\.min\.js$/.test(file));
+  const files = git(['ls-tree', '-r', '--name-only', revision, '--',
+    'domain-boundaries.js', 'authority-registry.js', 'authority-identity.js', 'assets/vendor']).split('\n');
+  if (files.includes('domain-boundaries.js')) {
+    const vendors = files.filter((file) => /^assets\/vendor\/tldts-[\d.]+\.umd\.min\.js$/.test(file));
     if (vendors.length !== 1) throw new Error('Cannot identify the archived Public Suffix List bundle');
     for (const filename of [...vendors, 'domain-boundaries.js']) {
       vm.runInContext(git(['show', `${revision}:${filename}`]), browser, { filename });
     }
+  }
+  for (const filename of ['authority-registry.js', 'authority-identity.js']) {
+    if (files.includes(filename)) vm.runInContext(git(['show', `${revision}:${filename}`]), browser, { filename });
   }
   // Older snapshots can export via CommonJS or use the same classic browser global.
   browser.module = { exports: {} };

@@ -93,6 +93,8 @@ def check_training(page):
     expect(page.locator("#training-feedback")).to_contain_text("أضفنا عشر دقائق")
     page.locator("#training-untimed").click()
     expect(page.locator("#training-timer")).to_have_text("بدون مؤقت")
+    expect(page.locator("#training-untimed")).to_be_disabled()
+    expect(page.locator("#training-extend")).to_be_disabled()
     for expected in (0, 0, 0):
         page.locator("#training-choices button").nth(expected).click()
         page.locator("#training-next").click()
@@ -177,8 +179,11 @@ def check_local_url_verdicts(page):
     expect(link_result).to_contain_text("قد يفوّت الفحص")
     expect(link_result).to_contain_text("التحليل المحلي")
     expect(link_result).to_contain_text("لم تُفحص السمعة الخارجية")
+    expect(link_result).to_contain_text("لم يُتحقق من الوصول إلى الموقع")
+    expect(link_result).to_contain_text("لم يُفحص محتوى الصفحة")
     expect(link_result).to_contain_text("لم تُفعّل قائمة مؤشرات التهديد")
     expect(link_result.locator(".badge-risk")).to_have_class("badge-risk")
+    expect(link_result.get_by_role("heading", name="لا تظهر مؤشرات واضحة")).to_be_visible()
     expect(link_result).to_contain_text("لا تتوفر أدلة كافية للحكم")
     expect(link_result.locator("progress")).to_have_count(0)
     expect(link_result).not_to_contain_text("درجة الاشتباه")
@@ -188,28 +193,76 @@ def check_local_url_verdicts(page):
     assert details.get_attribute("open") is None
     details.locator("summary").click()
     expect(details.get_by_text("اسم المضيف example.org")).to_be_visible()
-    expect(details.get_by_text("النطاق القابل للتسجيل example.org")).to_be_visible()
+    expect(link_result.locator(".link-identity")).to_have_text("النطاق القابل للتسجيل example.org")
     page.locator("#clearLinkBtn").click()
     expect(page.locator("#urlInput")).to_have_value("")
     expect(page.locator("#linkResult")).not_to_contain_text("example.org")
     expect(page.locator("#clearLinkBtn")).to_be_disabled()
 
-    for url, badge_class in (
-        ("https://nca.gov.sa/services", "badge-risk risk-low"),
-        ("https://192.0.2.8/", "badge-risk"),
-        ("https://fixture@portal.example/", "badge-risk risk-high"),
+    for url, badge_class, title in (
+        ("https://192.0.2.8/", "badge-risk", "لا تظهر مؤشرات واضحة"),
+        ("http://example.org/payment/confirm", "badge-risk risk-med", "يحتاج إلى تحقق"),
+        ("https://fixture@portal.example/", "badge-risk risk-high", "اشتباه مرتفع"),
+        ("hxxps://example.org/", "badge-risk", "تعذّر التقييم"),
     ):
         page.locator("#urlInput").fill(url)
         page.locator("#checkLinkBtn").click()
-        expect(link_result.locator(".badge-risk")).to_have_class(badge_class)
+        expect(link_result.get_by_role("heading", name=title)).to_have_class(badge_class)
         expect(link_result.locator("progress")).to_have_count(0)
         expect(link_result).not_to_contain_text("درجة الاشتباه")
         expect(link_result).not_to_contain_text("fixture")
 
-    page.locator("#urlInput").fill("hxxps://example.org/")
-    page.locator("#checkLinkBtn").click()
-    expect(page.locator("#linkResult")).to_contain_text("تعذّر التقييم")
-    expect(page.locator("#linkResult progress")).to_have_count(0)
+    official_host = "pti.saso.gov.sa"
+    authority = "الفحص الفني الدوري للمركبات"
+    identity = link_result.locator(".link-identity")
+    for url, status_text in (
+        (f"https://{official_host}/", "المضيف يطابق مضيفاً رسمياً"),
+        (f"https://training-fixture.{official_host}/", "المضيف فرعي ولم يُوثّق"),
+        (f"https://{official_host}.training-fixture.example/", "يختلف النطاق الفعلي"),
+    ):
+        page.locator("#urlInput").fill(url)
+        page.locator("#checkLinkBtn").click()
+        expect(identity).to_contain_text(f"الجهة التي يوحي بها الرابط {authority}")
+        expect(identity).to_contain_text(f"المضيف الرسمي المدرج {official_host}")
+        expect(identity).to_contain_text(status_text)
+        expect(identity.locator("time")).to_have_attribute("datetime", "2026-12-13")
+        expect(identity.get_by_role("link")).to_have_count(0)
+        expect(link_result.locator("progress")).to_have_count(0)
+    expect(link_result.get_by_role("heading", name="اشتباه مرتفع")).to_be_visible()
+    details.locator("summary").click()
+    expect(details.get_by_text("مصدر التوثيق", exact=False)).to_be_visible()
+    expect(details.locator(".link-host a")).to_have_count(0)
+
+    trusted_heading = page.evaluate("""async () => {
+      const url = 'https://confirmed-threat.example/';
+      const now = Date.UTC(2026, 11, 13);
+      const digest = await LinkIntelligence.digestLinkKey(url);
+      const record = LinkIntelligence.openSnapshot({schemaVersion: 1, source: 'ui-fixture', revision: '1',
+        license: 'CC0-1.0', scope: 'test', generatedAt: '2026-12-12T00:00:00Z',
+        expiresAt: '2026-12-14T00:00:00Z', hashes: [digest]}, {now, allowTest: true});
+      const result = LinkScanner.inspectUrl(url);
+      const snapshot = await record.lookup(url);
+      const verdict = LinkIntelligence.combineEvidence(result, {url, snapshot, allowTest: true});
+      const fixture = document.createElement('div');
+      renderLinkVerdict(fixture, result, verdict);
+      return fixture.querySelector('h3')?.dataset.spokenLabel;
+    }""")
+    assert trusted_heading == "تهديد معروف", trusted_heading
+
+
+def choose_theme(page, theme):
+    menu = page.locator("#site-menu-toggle")
+    if menu.is_visible() and menu.get_attribute("aria-expanded") == "false":
+        menu.click()
+    control = page.locator("#themeToggle")
+    expected = "true" if theme == "dark" else "false"
+    if control.get_attribute("aria-pressed") != expected:
+        control.click()
+    expect(control).to_have_attribute("aria-pressed", expected)
+    expect(page.locator("html")).to_have_attribute("data-theme", theme)
+    if menu.is_visible():
+        control.press("Escape")
+        expect(menu).to_have_attribute("aria-expanded", "false")
 
 
 def check_study(page):
@@ -230,8 +283,33 @@ def check_study(page):
     expect(page.locator("#impact-needs-status")).to_contain_text("سُجّل")
 
 
-def check_page(browser, site, profile, use_flask, axe_path):
-    context = browser.new_context(**profile, reduced_motion="reduce")
+def check_theme_accessibility(browser, site, profile, axe_source):
+    for theme in ("light", "dark"):
+        # Each audit measures its own rendered document and theme from the first paint.
+        with browser.new_context(**profile, reduced_motion="reduce", color_scheme=theme) as context:
+            context.route(lambda url: not url.startswith(site), lambda route: route.abort())
+            page = context.new_page()
+            page.goto(site, wait_until="load")
+            expect(page.locator("html")).to_have_attribute("data-theme", theme)
+            page.evaluate("document.fonts.ready")
+            page.locator("#urlInput").fill("https://entry.example/check")
+            page.locator("#checkLinkBtn").click()
+            expect(page.locator("#linkResult")).to_contain_text("لا تتوفر أدلة كافية للحكم")
+            clear_link = page.locator("#clearLinkBtn")
+            expect(clear_link).to_be_visible()
+            assert clear_link.evaluate("(button) => getComputedStyle(button).backgroundColor !== 'rgba(0, 0, 0, 0)'")
+            page.evaluate(axe_source)
+            findings = page.evaluate("""async () => {
+                const result = await axe.run({runOnly: {
+                    type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
+                }});
+                return result.violations.map(({id, nodes}) => [id, nodes.map(({target, failureSummary}) => ({target, failureSummary}))]);
+            }""")
+            assert not findings, (theme, findings)
+
+
+def check_page(browser, site, profile, use_flask):
+    context = browser.new_context(**profile, reduced_motion="reduce", color_scheme="light")
     page = context.new_page()
     errors = []
     outside = []
@@ -260,6 +338,11 @@ def check_page(browser, site, profile, use_flask, axe_path):
         page.keyboard.press("Enter")
         expect(page.locator("main")).to_be_focused()
         check_first_visit(page)
+        expect(page.locator(".brand-title")).to_have_text("لاتنخدع")
+        expect(page.locator(".brand>.brand-badge, .brand svg, .brand img")).to_have_count(0)
+        choose_theme(page, "dark")
+        expect(page.locator("#seniorThemeToggle")).to_have_attribute("aria-pressed", "true")
+        choose_theme(page, "light")
         page.locator("#seniorToggle").click()
         expect(page.locator("#seniorToggle")).to_have_attribute("aria-pressed", "true")
         page.locator("#highContrastBtn").click()
@@ -326,17 +409,6 @@ def check_page(browser, site, profile, use_flask, axe_path):
         assert not errors, errors
         assert not outside, outside
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-        if axe_path:
-            page.evaluate(Path(axe_path).read_text(encoding="utf-8"))
-            findings = page.evaluate(
-                """async () => {
-                    const result = await axe.run({runOnly: {
-                        type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
-                    }});
-                    return result.violations.map(({id, nodes}) => [id, nodes.map(({target, failureSummary}) => ({target, failureSummary}))]);
-                }"""
-            )
-            assert not findings, findings
     finally:
         context.close()
 
@@ -348,6 +420,7 @@ def main():
     parser.add_argument("--mode", choices=("static", "flask", "both"), default="both")
     parser.add_argument("--axe", help="Optional local axe.min.js input. No external browser script requests.")
     args = parser.parse_args()
+    axe_source = Path(args.axe).read_text(encoding="utf-8") if args.axe else None
     with sync_playwright() as playwright:
         browser_type = getattr(playwright, args.engine)
         launch = {"timeout": 25_000}
@@ -368,7 +441,10 @@ def main():
                     continue
                 with local_site(use_flask) as site:
                     for name, profile in profiles:
-                        check_page(browser, site, profile, use_flask, args.axe)
+                        if axe_source:
+                            check_theme_accessibility(browser, site, profile, axe_source)
+                        else:
+                            check_page(browser, site, profile, use_flask)
                         print(f"{args.engine} {browser.version} | {'Flask' if use_flask else 'Pages subpath'} | {name}: passed")
 
 

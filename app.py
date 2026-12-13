@@ -2,6 +2,7 @@ import hashlib
 import math
 import os
 import sqlite3
+import stat
 import threading
 import time
 from pathlib import Path
@@ -15,6 +16,8 @@ from whatsapp_bot import create_whatsapp_blueprint, reject_nonfinite, unique_obj
 BASE_DIR = Path(__file__).resolve().parent
 PUBLIC_ASSETS = frozenset({
     "app.js",
+    "authority-identity.js",
+    "authority-registry.js",
     "assets/vendor/tldts-7.6.5.umd.min.js",
     "assets/vendor/tldts-LICENSE.txt",
     "assets/vendor/tldts-NOTICE.txt",
@@ -153,24 +156,52 @@ def close_db(error):
         db.close()
 
 
+def verify_assessment_file(path, *, create):
+    if create:
+        try:
+            descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        except FileExistsError:
+            pass
+        else:
+            os.close(descriptor)
+    if not stat.S_ISREG(path.lstat().st_mode):
+        raise OSError("Assessment database must be a regular file")
+
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    descriptor = os.open(path, flags)
+    try:
+        info = os.fstat(descriptor)
+        if not stat.S_ISREG(info.st_mode) or not os.path.samestat(info, path.lstat()):
+            raise OSError("Assessment database was replaced")
+        if hasattr(os, "fchmod") and info.st_mode & 0o077:
+            os.fchmod(descriptor, stat.S_IMODE(info.st_mode) & 0o700)
+    finally:
+        os.close(descriptor)
+
+
 def get_db():
     if "db" not in g:
-        database_path = Path(current_app.config["ASSESSMENT_DATABASE"])
         state = current_app.extensions["assessment_database"]
         with state["lock"]:
-            if not state["initialized"]:
-                database_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-                try:
-                    fd = os.open(database_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-                except FileExistsError:
-                    pass
+            try:
+                opening_first_time = not state["initialized"]
+                if opening_first_time:
+                    configured = Path(current_app.config["ASSESSMENT_DATABASE"])
+                    configured.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                    database_path = configured.parent.resolve(strict=True) / configured.name
                 else:
-                    os.close(fd)
-            g.db = sqlite3.connect(database_path.resolve().as_uri() + "?mode=rw", uri=True)
-            g.db.row_factory = sqlite3.Row
-            if not state["initialized"]:
-                init_db(g.db)
-                state["initialized"] = True
+                    database_path = state["path"]
+
+                verify_assessment_file(database_path, create=opening_first_time)
+                g.db = sqlite3.connect(database_path.as_uri() + "?mode=rw", uri=True)
+                g.db.row_factory = sqlite3.Row
+                if opening_first_time:
+                    init_db(g.db)
+                    state["path"] = database_path
+                    state["initialized"] = True
+            except (OSError, RuntimeError, sqlite3.Error):
+                current_app.logger.warning("Assessment database unavailable")
+                abort(503)
     return g.db
 
 
@@ -233,10 +264,20 @@ def set_security_headers(response):
     return response
 
 
+def verify_public_file(asset):
+    path = BASE_DIR / asset
+    try:
+        if path.resolve(strict=True) != path or not path.is_file():
+            abort(404)
+    except (OSError, RuntimeError):
+        abort(404)
+    return path
+
+
 @site.get("/")
 @site.get("/index.html")
 def index():
-    page = (BASE_DIR / "index.html").read_text(encoding="utf-8")
+    page = verify_public_file("index.html").read_text(encoding="utf-8")
     api_markers = ['  <meta name="assessment-api" content="enabled" />']
     if "impact_study" in current_app.extensions:
         api_markers.append('  <meta name="impact-api" content="enabled" />')
@@ -257,12 +298,7 @@ def share_target():
 def public_asset(asset):
     if asset not in PUBLIC_ASSETS:
         abort(404)
-    path = BASE_DIR / asset
-    try:
-        if path.resolve() != path:
-            abort(404)
-    except (OSError, RuntimeError):
-        abort(404)
+    verify_public_file(asset)
     if asset == "sw.js":
         return send_from_directory(BASE_DIR, asset, max_age=0)
     if asset == "manifest.webmanifest":

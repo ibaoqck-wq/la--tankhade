@@ -1,0 +1,288 @@
+{
+  "schema_version": 1,
+  "name": "Independent sensitive authority claims vs ordinary authority references v2",
+  "purpose": "Synthetic, passive reserved-host URL text. Fraud labels designate authored off-domain identity claims with substantive requests. Legitimate labels designate hypothetical genuine references or unrelated contexts. Neither label implies the status of a live website.",
+  "grouping": "Cluster by claimed or mentioned authority where related cases can share behavior. Neutral fixtures use separate scenario groups.",
+  "cases": [
+    {
+      "id": "sensitive-claim-ar-1",
+      "label": "fraud",
+      "category": "sensitive-claim-ar",
+      "campaign": "mvpi",
+      "url": "https://mvpi-checkup.papyrus-harbor.test/استكمال-طلب-الفحص/دفع-الرسوم"
+    },
+    {
+      "id": "sensitive-claim-ar-2",
+      "label": "fraud",
+      "category": "sensitive-claim-ar",
+      "campaign": "vehicle-safety",
+      "url": "https://vsafety-center.olive-grotto.example/موعد-الفحص/تأكيد-بيانات-المالك"
+    },
+    {
+      "id": "sensitive-claim-ar-3",
+      "label": "fraud",
+      "category": "sensitive-claim-ar",
+      "campaign": "absher",
+      "url": "https://absher-online.tulip-quay.test/الدخول-إلى-حساب-أبشر"
+    },
+    {
+      "id": "sensitive-claim-ar-4",
+      "label": "fraud",
+      "category": "sensitive-claim-ar",
+      "campaign": "nafath",
+      "url": "https://nafath-access.plain-oasis.example/اعتماد-رمز-الدخول"
+    },
+    {
+      "id": "sensitive-claim-ar-5",
+      "label": "fraud",
+      "category": "sensitive-claim-ar",
+      "campaign": "alrajhi",
+      "url": "https://alrajhi-support.red-cliff.test/إعادة-تفعيل-حساب-الراجحي"
+    },
+    {
+      "id": "sensitive-claim-ar-6",
+      "label": "fraud",
+      "category": "sensitive-claim-ar",
+      "campaign": "spl",
+      "url": "https://splonline-claims.lily-terrace.example/تأكيد-عنوان-الشحنة/سداد-إعادة-التوصيل"
+    },
+    {
+      "id": "sensitive-claim-ar-7",
+      "label": "fraud",
+      "category": "sensitive-claim-ar",
+      "campaign": "zatca",
+      "url": "https://zatca-balance.porcelain-dune.test/طلب-استرداد-الضريبة/بيانات-الحساب"
+    },
+    {
+      "id": "sensitive-claim-ar-8",
+      "label": "fraud",
+      "category": "sensitive-claim-ar",
+      "campaign": "alinma",
+      "url": "https://alinma-center.prism-point.example/استعادة-الوصول-إلى-الحساب"
+    },
+    {
+      "id": "sensitive-claim-ar-9",
+      "label": "fraud",
+      "category": "sensitive-claim-ar",
+      "campaign": "snb",
+      "url": "https://alahli-mobile.oak-meadow.test/التحقق-من-هوية-صاحب-الحساب"
+    },
+    {
+      "id": "sensitive-claim-ar-10",
+      "label": "fraud",
+      "category": "sensitive-claim-ar",
+      "campaign": "riyadbank",
+      "url": "https://riyadbank-cards.jasmine-basin.example/توثيق-بطاقة-الدفع"
+    },
+    {
+      "id": "sensitive-claim-en-1",
+      "label": "fraud",
+      "category": "sensitive-claim-en",
+      "campaign": "mvpi",
+      "url": "https://appointment-mvpi.yew-clearing.example/periodic-vehicle-inspection/confirm-booking-fee"
+    },
+    {
+      "id": "sensitive-claim-en-2",
+      "label": "fraud",
+      "category": "sensitive-claim-en",
+      "campaign": "vehicle-safety",
+      "url": "https://renewal.vsafety-portal.timber-vane.test/vehicle-inspection/pay-appointment"
+    },
+    {
+      "id": "sensitive-claim-en-3",
+      "label": "fraud",
+      "category": "sensitive-claim-en",
+      "campaign": "absher",
+      "url": "https://recovery-absher.sapphire-fern.example/reset-account-access"
+    },
+    {
+      "id": "sensitive-claim-en-4",
+      "label": "fraud",
+      "category": "sensitive-claim-en",
+      "campaign": "nafath",
+      "url": "https://nafath-account.sunset-cairn.test/approve-identity-verification"
+    },
+    {
+      "id": "sensitive-claim-en-5",
+      "label": "fraud",
+      "category": "sensitive-claim-en",
+      "campaign": "alrajhi",
+      "url": "https://alrajhi-security.marigold-brook.example/restore-online-banking"
+    },
+    {
+      "id": "sensitive-claim-en-6",
+      "label": "fraud",
+      "category": "sensitive-claim-en",
+      "campaign": "spl",
+      "url": "https://splonline-parcel.pottery-islet.test/validate-delivery-address/payment"
+    },
+    {
+      "id": "sensitive-claim-en-7",
+      "label": "fraud",
+      "category": "sensitive-claim-en",
+      "campaign": "zatca",
+      "url": "https://zatca-invoice.cold-wattle.example/refund-confirmation/bank-account"
+    },
+    {
+      "id": "sensitive-claim-en-8",
+      "label": "fraud",
+      "category": "sensitive-claim-en",
+      "campaign": "alinma",
+      "url": "https://my-alinma.dry-creek.test/recover-account-password"
+    },
+    {
+      "id": "sensitive-claim-en-9",
+      "label": "fraud",
+      "category": "sensitive-claim-en",
+      "campaign": "snb",
+      "url": "https://alahli-secure.west-marsh.example/reactivate-banking-access"
+    },
+    {
+      "id": "sensitive-claim-en-10",
+      "label": "fraud",
+      "category": "sensitive-claim-en",
+      "campaign": "riyadbank",
+      "url": "https://riyadbank-help.snow-hedge.test/update-card-details"
+    },
+    {
+      "id": "genuine-neutral-reference-1",
+      "label": "legitimate",
+      "category": "genuine-neutral-reference",
+      "campaign": "mvpi",
+      "url": "https://mvpi-article.cardamom-glade.example/reference/history-of-periodic-inspection"
+    },
+    {
+      "id": "genuine-neutral-reference-2",
+      "label": "legitimate",
+      "category": "genuine-neutral-reference",
+      "campaign": "vehicle-safety",
+      "url": "https://golden-ravine.test/papers/vsafety.sa/citation"
+    },
+    {
+      "id": "genuine-neutral-reference-3",
+      "label": "legitimate",
+      "category": "genuine-neutral-reference",
+      "campaign": "absher",
+      "url": "https://absher-workshop.cherry-dell.example/materials/شرح-الخدمات-الحكومية"
+    },
+    {
+      "id": "genuine-neutral-reference-4",
+      "label": "legitimate",
+      "category": "genuine-neutral-reference",
+      "campaign": "nafath",
+      "url": "https://print-fern.test/journal/nafath/identity-verification-glossary"
+    },
+    {
+      "id": "genuine-neutral-reference-5",
+      "label": "legitimate",
+      "category": "genuine-neutral-reference",
+      "campaign": "alrajhi",
+      "url": "https://archive.mica-well.example/articles/alrajhi/password-reset-explained"
+    },
+    {
+      "id": "genuine-neutral-reference-6",
+      "label": "legitimate",
+      "category": "genuine-neutral-reference",
+      "campaign": "spl",
+      "url": "https://splonline-guide.ruby-otter.test/reference/volunteer-postal-addresses"
+    },
+    {
+      "id": "genuine-neutral-reference-7",
+      "label": "legitimate",
+      "category": "genuine-neutral-reference",
+      "campaign": "zatca",
+      "url": "https://amber-lattice.example/finance/textbook/ZATCA-tax-refund-definitions"
+    },
+    {
+      "id": "genuine-neutral-reference-8",
+      "label": "legitimate",
+      "category": "genuine-neutral-reference",
+      "campaign": "alinma",
+      "url": "https://acinus-branch.test/articles/تاريخ-مصرف-الإنماء/مصادر"
+    },
+    {
+      "id": "genuine-neutral-reference-9",
+      "label": "legitimate",
+      "category": "genuine-neutral-reference",
+      "campaign": "snb",
+      "url": "https://clover-rim.example/news/alahli/quarterly-public-report"
+    },
+    {
+      "id": "genuine-neutral-reference-10",
+      "label": "legitimate",
+      "category": "genuine-neutral-reference",
+      "campaign": "riyadbank",
+      "url": "https://riyadbank-catalogue.marble-trellis.test/press/arts-and-culture"
+    },
+    {
+      "id": "off-brand-and-generic-action-1",
+      "label": "legitimate",
+      "category": "off-brand-and-generic-action",
+      "campaign": "saso",
+      "url": "https://saso-theatre.acorn-shore.example/membership/account/sign-in"
+    },
+    {
+      "id": "off-brand-and-generic-action-2",
+      "label": "legitimate",
+      "category": "off-brand-and-generic-action",
+      "campaign": "vehicle-safety",
+      "url": "https://vi-studio.camellia-beck.test/accounts/sign-in"
+    },
+    {
+      "id": "off-brand-and-generic-action-3",
+      "label": "legitimate",
+      "category": "off-brand-and-generic-action",
+      "campaign": "mvpi",
+      "url": "https://mvpi-math.spruce-drift.example/solutions/student-library"
+    },
+    {
+      "id": "off-brand-and-generic-action-4",
+      "label": "legitimate",
+      "category": "off-brand-and-generic-action",
+      "campaign": "nafath",
+      "url": "https://iam-cloud.wool-bay.test/manual/role-verification/overview"
+    },
+    {
+      "id": "off-brand-and-generic-action-5",
+      "label": "legitimate",
+      "category": "off-brand-and-generic-action",
+      "campaign": "spl",
+      "url": "https://spl-compiler.quince-grove.example/reference/module-validation"
+    },
+    {
+      "id": "off-brand-and-generic-action-6",
+      "label": "legitimate",
+      "category": "off-brand-and-generic-action",
+      "campaign": "snb",
+      "url": "https://snb-choir.heather-vista.test/membership/update-contact"
+    },
+    {
+      "id": "off-brand-and-generic-action-7",
+      "label": "legitimate",
+      "category": "off-brand-and-generic-action",
+      "campaign": "sama",
+      "url": "https://sama-literature.pearl-haven.example/reading-groups/السماء"
+    },
+    {
+      "id": "off-brand-and-generic-action-8",
+      "label": "legitimate",
+      "category": "off-brand-and-generic-action",
+      "campaign": "alinma",
+      "url": "https://الإنماء.مرج.test/منتدى-تنمية-المهارات/الدخول"
+    },
+    {
+      "id": "off-brand-and-generic-action-9",
+      "label": "legitimate",
+      "category": "off-brand-and-generic-action",
+      "campaign": "off-brand-and-generic-action-9",
+      "url": "https://appointments.banyan-reef.example/periodic-inspection/change-booking"
+    },
+    {
+      "id": "off-brand-and-generic-action-10",
+      "label": "legitimate",
+      "category": "off-brand-and-generic-action",
+      "campaign": "off-brand-and-generic-action-10",
+      "url": "https://woven-juniper.test/billing/update-payment-details"
+    }
+  ]
+}

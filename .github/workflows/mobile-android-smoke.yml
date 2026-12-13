@@ -1,0 +1,44 @@
+name: Android native build smoke
+
+on:
+  push:
+    branches: [unified-platform-dec-2026, mobile-store-foundation]
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/mobile-android-smoke.yml'
+      - 'index.html'
+      - 'assets/**'
+      - '*.js'
+      - '*.css'
+
+permissions:
+  contents: read
+
+jobs:
+  android-debug-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare Android with locked dependencies
+        working-directory: mobile
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run native:android
+      - name: Verify Android SDK and compile release without signing
+        working-directory: mobile/android
+        run: |
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          ./gradlew --no-daemon testDebugUnitTest lintRelease assembleRelease
+          test -f app/build/outputs/apk/release/app-release-unsigned.apk

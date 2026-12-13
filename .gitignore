@@ -5,3 +5,13 @@ __pycache__/
 /assessment.db-journal
 /assessment.db-shm
 /assessment.db-wal
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite3
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision

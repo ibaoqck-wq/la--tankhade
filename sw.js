@@ -5,7 +5,7 @@ const workerScript = new URL('sw.js', scope);
 const trainingAssets = new URL('assets/training/', scope);
 const cachePrefix = `la-tankhade-shell:${scope.href}:`;
 // Increment the version when releasing any of the cached shell files.
-const shellVersion = 8;
+const shellVersion = 14;
 const cacheName = `${cachePrefix}${shellVersion}`;
 const shellFiles = [
   'index.html',
@@ -16,6 +16,8 @@ const shellFiles = [
   'app.js',
   'assets/vendor/tldts-7.6.5.umd.min.js',
   'domain-boundaries.js',
+  'authority-registry.js',
+  'authority-identity.js',
   'link-scanner.js',
   'link-intelligence.js',
   'fraud-analyzer.js',
@@ -145,7 +147,7 @@ async function serveShell(request, key) {
 
 function offlineUnavailable() {
   return new Response(`<!doctype html><html lang="ar" dir="rtl"><meta charset="UTF-8">
-<title>لا يوجد اتصال | لا تنخدع</title><h1>لا يوجد اتصال</h1>
+<title>لا يوجد اتصال | لاتنخدع</title><h1>لا يوجد اتصال</h1>
 <p>اتصل بالإنترنت لإعادة تحميل الواجهة. إذا استمرت المشكلة، أغلق التطبيق وافتحه من جديد.</p>
 <a href="./">إعادة المحاولة</a></html>`, {
     status: 503,
@@ -195,9 +197,9 @@ function singleSharedLink(form) {
 
 function shareUnavailable() {
   return new Response(`<!doctype html><html lang="ar" dir="rtl"><meta charset="UTF-8">
-<title>شارك رابطاً مع لا تنخدع</title><h1>افتح لا تنخدع لفحص الرابط</h1>
+<title>شارك رابطاً مع لاتنخدع</title><h1>افتح لاتنخدع لفحص الرابط</h1>
 <p>افتح الموقع ثم الصق الرابط في الفاحص. يتطلب استقبال المشاركة تثبيت التطبيق في متصفح يدعمها.</p>
-<a href="./#accessibility-tools">فتح لا تنخدع</a></html>`, {
+<a href="./#accessibility-tools">فتح لاتنخدع</a></html>`, {
     status: 503,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
