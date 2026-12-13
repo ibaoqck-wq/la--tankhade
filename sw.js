@@ -248,7 +248,14 @@ self.addEventListener('fetch', (event) => {
 
   // Old workers ignore query URLs; the new worker keeps versioned assets available offline.
   const original = `${url.origin}${url.pathname}`;
-  if (request.method === 'GET' && url.search === `?v=${shellVersion}` && refreshedShellFiles.has(original)) {
+  const revision = url.searchParams.get('v');
+  const validVersionedAsset = url.searchParams.size === 1
+    && revision !== null
+    && /^\d+$/.test(revision)
+    && Number(revision) >= 17
+    && Number(revision) <= shellVersion
+    && refreshedShellFiles.has(original);
+  if (request.method === 'GET' && validVersionedAsset) {
     event.respondWith(serveShell(request, original));
     return;
   }
