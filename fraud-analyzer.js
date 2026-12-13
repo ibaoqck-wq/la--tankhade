@@ -481,11 +481,11 @@ const FraudAnalyzer = (() => {
   }
 
   function analyzeMessage(raw) {
-    if (typeof raw !== 'string') return invalid('أدخل نص رسالة تجريبية للفحص.');
+    if (typeof raw !== 'string') return invalid('أدخل نص رسالة للفحص.');
     if (raw.length > MAX_MESSAGE_LENGTH) {
       return invalid(`الحد الأقصى للفحص ${MAX_MESSAGE_LENGTH} حرفاً. اختصر النص ثم أعد الفحص.`, true);
     }
-    if (!raw.trim()) return invalid('أدخل نص رسالة تجريبية للفحص.');
+    if (!raw.trim()) return invalid('أدخل نص رسالة للفحص.');
 
     const normalized = normalizeWithOffsets(raw);
     if (!/\p{L}|\p{N}/u.test(normalized.text)) return invalid('أدخل نصاً يحتوي على كلمات أو أرقام للفحص.');

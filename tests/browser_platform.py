@@ -179,6 +179,8 @@ def check_local_url_verdicts(page):
     expect(link_result).to_contain_text("قد يفوّت الفحص")
     expect(link_result).to_contain_text("التحليل المحلي")
     expect(link_result).to_contain_text("لم تُفحص السمعة الخارجية")
+    expect(link_result).to_contain_text("لم يُتحقق من الوصول إلى الموقع")
+    expect(link_result).to_contain_text("لم يُفحص محتوى الصفحة")
     expect(link_result).to_contain_text("لم تُفعّل قائمة مؤشرات التهديد")
     expect(link_result.locator(".badge-risk")).to_have_class("badge-risk")
     expect(link_result.get_by_role("heading", name="لا تظهر مؤشرات واضحة")).to_be_visible()

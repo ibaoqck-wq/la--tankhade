@@ -8,8 +8,8 @@ const intelligence = require('../link-intelligence.js');
 const data = require('../data/link-threat-fixtures.json');
 const list = require('../data/link-threat-snapshot.json');
 
-const { canonicalLinkKey, digestLinkKey, openSnapshot, openPinnedSnapshot, combineEvidence,
-  createMockReputationClient } = intelligence;
+const { canonicalLinkKey, digestLinkKey, openSnapshot, openPinnedSnapshot, openSignedSnapshot, combineEvidence,
+  attestTestEvidence, createMockReputationClient } = intelligence;
 const current = new Date('2026-12-12T00:00:00Z');
 const exact = data.urls[0];
 const altered = exact.replace(/#.*$/, '') + (exact.includes('?') ? '&' : '?') + 'fixture=other';
@@ -44,6 +44,7 @@ test('a fresh test snapshot matches full digests locally with an explicit resear
   const miss = await snapshot.lookup(altered);
   assert.equal(match.status, 'match');
   assert.equal(match.scope, 'test');
+  for (const key of ['source', 'revision', 'license', 'generatedAt', 'expiresAt']) assert.equal(match[key], list[key]);
   assert.equal(combineEvidence(clean, { url: altered, snapshot: match, allowTest: true }).verdict, 'unknown');
   assert.equal(combineEvidence(clean, { snapshot: match, allowTest: true }).verdict, 'unknown');
   assert.equal(miss.status, 'miss');
@@ -73,6 +74,52 @@ test('pins complete bytes and never accepts production manifests through the tes
     'unavailable');
   assert.equal((await openPinnedSnapshot(testBytes,
     { expectedSha256: pin(testBytes), now: current, allowTest: true })).status, 'ready');
+});
+
+test('requires exact signed data, an authorized source and license, and a sequence checkpoint', async () => {
+  const subtle = globalThis.crypto.subtle;
+  const algorithm = { name: 'ECDSA', namedCurve: 'P-256' };
+  const { publicKey, privateKey } = await subtle.generateKey(algorithm, false, ['sign', 'verify']);
+  const wrong = await subtle.generateKey(algorithm, false, ['sign', 'verify']);
+  const manifest = { ...list, scope: 'production', sequence: 12 };
+  const now = new Date(current);
+  const options = { publicKey, expectedSource: manifest.source, allowedLicense: manifest.license,
+    minimumSequence: 12, now };
+  async function seal(fields = {}) {
+    const bytes = new TextEncoder().encode(JSON.stringify({ ...manifest, ...fields }));
+    const signature = new Uint8Array(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privateKey, bytes));
+    return { bytes, signature };
+  }
+
+  const payload = await seal();
+  const ready = await openSignedSnapshot(payload.bytes, { ...options, signature: payload.signature });
+  assert.equal(ready.status, 'ready');
+  assert.equal(ready.sequence, 12);
+  const match = await ready.lookup(exact);
+  assert.equal(match.sequence, 12);
+  assert.equal(combineEvidence(clean, { url: exact, snapshot: match }).verdict, 'known-threat');
+
+  for (const changed of [
+    { publicKey: wrong.publicKey }, { publicKey: privateKey }, { minimumSequence: 13 }, { minimumSequence: 0 },
+    { expectedSource: 'other-source' }, { allowedLicense: 'MIT' }, { signature: payload.signature.subarray(1) }
+  ]) {
+    assert.equal((await openSignedSnapshot(payload.bytes, { ...options, signature: payload.signature, ...changed })).status,
+      'unavailable');
+  }
+  const changedBytes = new Uint8Array(payload.bytes);
+  changedBytes[changedBytes.length - 1] ^= 1;
+  assert.equal((await openSignedSnapshot(changedBytes, { ...options, signature: payload.signature })).status, 'unavailable');
+  for (const changed of [
+    { schemaVersion: 2 }, { sequence: 11 }, { sequence: '12' }, { scope: 'test' }, { featureFlags: {} }
+  ]) {
+    const invalid = await seal(changed);
+    assert.equal((await openSignedSnapshot(invalid.bytes, { ...options, signature: invalid.signature })).status, 'unavailable');
+  }
+
+  now.setTime(Date.parse(manifest.expiresAt));
+  assert.equal((await openSignedSnapshot(payload.bytes, { ...options, signature: payload.signature })).status, 'stale');
+  assert.equal((await ready.lookup(exact)).status, 'stale');
+  assert.equal(combineEvidence(clean, { url: exact, snapshot: match }).verdict, 'unknown');
 });
 
 test('rejects invalid manifests and never revives expired evidence within a snapshot', async () => {
@@ -141,6 +188,71 @@ test('timeouts, malformed provider responses, and transport errors are treated a
   for (const mock of [invalidResponse, exception]) {
     assert.equal((await mock.check(exact, {approved: true})).status, 'unavailable');
   }
+});
+
+test('adds only affirmative attested observations, with reachability always separate', () => {
+  const now = new Date(current);
+  const observation = {
+    observedAt: '2026-12-12T00:00:00Z', expiresAt: '2026-12-12T01:00:00Z', source: 'test-fixture'
+  };
+  const attest = (fields, url = exact) => attestTestEvidence(url, { ...observation, ...fields }, { now });
+  const combine = (options, result = clean) => combineEvidence(result, { url: exact, allowTest: true, ...options });
+  const reachable = attest({ kind: 'destination', status: 'reachable', dns: 'resolved', tls: 'valid' });
+  const unavailable = attest({ kind: 'destination', status: 'unreachable', dns: 'unresolved' });
+  const unknownContent = attest({ kind: 'content', status: 'unassessable' });
+  const benignContent = attest({ kind: 'content', status: 'no-alert', signals: ['password-form'] });
+  const alarmingContent = attest({ kind: 'content', status: 'alert',
+    signals: ['password-form', 'authority-mismatch-sensitive-form'] });
+  const external = attest({ kind: 'external', status: 'alert' });
+
+  assert.equal(combine({ destination: reachable, content: benignContent }).verdict, 'unknown');
+  assert.equal(combine({ destination: unavailable, content: unknownContent }).verdict, 'unknown');
+  assert.equal(combine({ destination: unavailable }).layers.destination.status, 'unreachable');
+  assert.equal(combine({ content: unknownContent }).layers.content.status, 'unassessable');
+  assert.equal(combine({ destination: reachable, content: benignContent }, suspicious).verdict, 'suspicious');
+  assert.equal(combine({ content: alarmingContent }).verdict, 'suspicious');
+  assert.equal(combine({ external }).verdict, 'suspicious');
+  assert.equal(combine({ content: alarmingContent, allowTest: false }).verdict, 'unknown');
+  assert.equal(combine({ content: alarmingContent, allowTest: 'true' }).verdict, 'unknown');
+  assert.equal(combine({ content: alarmingContent, url: altered }).verdict, 'unknown');
+  assert.equal(combine({ content: { ...alarmingContent } }).verdict, 'unknown');
+  assert.equal(combine({ content: { ...alarmingContent, status: 'stale' } }).layers.content.status, 'unavailable');
+  assert.equal(combine({ content: alarmingContent }, invalid).verdict, 'unassessable');
+  assert.ok(Object.isFrozen(alarmingContent.signals));
+  assert.doesNotMatch(JSON.stringify(combine({ destination: reachable, content: alarmingContent })), /https?:|fixture=/);
+
+  for (const fields of [
+    { scope: 'production' }, { source: 'https://provided.example' }, { expiresAt: '2026-12-14T00:00:00Z' },
+    { observedAt: '2026-12-12T00:15:00Z' }, { signals: [exact] }, { signals: 'password-form' }
+  ]) {
+    assert.equal(attest({ kind: 'content', status: 'alert', ...fields }).status, 'unavailable');
+  }
+  assert.equal(attest({ kind: 'destination', status: 'reachable', tls: 'verified-safe' }).status, 'unavailable');
+  assert.equal(attest({ kind: 'external', status: 'match' }, 'https://tester:fixture@reserved.example').status,
+    'unavailable');
+
+  now.setTime(Date.parse(observation.expiresAt));
+  const stale = combine({ content: alarmingContent, external });
+  assert.equal(stale.verdict, 'unknown');
+  assert.equal(stale.layers.content.status, 'stale');
+  assert.equal(stale.layers.content.expiresAt, observation.expiresAt);
+  assert.equal(stale.layers.content.signals, undefined);
+  now.setTime(current.getTime());
+  assert.equal(combine({ content: alarmingContent, external }).verdict, 'unknown');
+});
+
+test('mock prefix confirmation expires and retains its collection timestamp', async () => {
+  const now = new Date(current);
+  const fullHash = await digestLinkKey(exact);
+  const client = createMockReputationClient(() => ({fullHashes: [fullHash]}), { now, maxAgeMs: 1000 });
+  const match = await client.check(exact, { approved: true });
+  assert.equal(match.observedAt, '2026-12-12T00:00:00Z');
+  assert.equal(match.expiresAt, '2026-12-12T00:00:01Z');
+  assert.equal(combineEvidence(clean, { url: exact, external: match, allowTest: true }).verdict, 'known-threat');
+  now.setTime(Date.parse(match.expiresAt));
+  const stale = combineEvidence(clean, { url: exact, external: match, allowTest: true });
+  assert.equal(stale.verdict, 'unknown');
+  assert.equal(stale.layers.external.status, 'stale');
 });
 
 test('browser-global layer remains passive offline, with graceful hashing fallback', async () => {

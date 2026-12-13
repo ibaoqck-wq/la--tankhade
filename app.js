@@ -249,9 +249,24 @@ function linkScope(assessment) {
     unavailable: 'تعذّر فحص السمعة الخارجية.',
     stale: 'انتهت صلاحية نتيجة السمعة الخارجية.',
     miss: 'لم يظهر تطابق في فحص السمعة الخارجية.',
-    match: 'أكد مصدر السمعة تطابقاً مع مؤشر تهديد.'
+    match: 'أكد مصدر السمعة تطابقاً مع مؤشر تهديد.',
+    alert: 'سجّل مصدر السمعة قرينة تحتاج إلى تحقق.'
   }[assessment.layers.external.status];
-  return ['التحليل المحلي لبنية الرابط.', snapshot, external].filter(Boolean).join(' ');
+  const destination = {
+    reachable: 'توفرت ملاحظة عن وصول الموقع.',
+    unreachable: 'تعذّر الوصول إلى الموقع.',
+    blocked: 'تعذّر التحقق من الوجهة ضمن حدود الفحص.',
+    unavailable: 'لا تتوفر نتيجة عن الوصول إلى الموقع.',
+    stale: 'انتهت صلاحية نتيجة الوصول إلى الموقع.'
+  }[assessment.layers.destination?.status] || 'لم يُتحقق من الوصول إلى الموقع.';
+  const content = {
+    alert: 'رُصد مؤشر في محتوى الصفحة.',
+    'no-alert': 'لم يظهر مؤشر في نموذج الصفحة المقروء.',
+    unassessable: 'تعذّر فحص محتوى الصفحة.',
+    unavailable: 'لا تتوفر نتيجة عن محتوى الصفحة.',
+    stale: 'انتهت صلاحية نتيجة فحص المحتوى.'
+  }[assessment.layers.content?.status] || 'لم يُفحص محتوى الصفحة.';
+  return ['التحليل المحلي لبنية الرابط.', snapshot, external, destination, content].filter(Boolean).join(' ');
 }
 const linkPrecaution = 'لا تُدخل كلمة المرور أو رمز التحقق عبر رابط جاءك في رسالة. افتح الموقع أو التطبيق من قناتك المعتادة.';
 
