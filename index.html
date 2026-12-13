@@ -29,13 +29,13 @@
   <link rel="preload" href="assets/fonts/cairo-arabic-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="assets/fonts/cairo-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="assets/fonts/fonts.css" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=17" />
   <link rel="stylesheet" href="platform.css" />
-  <link rel="stylesheet" href="experience.css" />
+  <link rel="stylesheet" href="experience.css?v=17" />
   <link rel="stylesheet" href="accessibility.css" />
   <link rel="stylesheet" href="training.css" />
   <link rel="stylesheet" href="impact.css" />
-  <link rel="stylesheet" href="community.css" />
+  <link rel="stylesheet" href="community.css?v=17" />
 </head>
 <body>
   <a class="btn btn-primary skip-to-content" href="#top">انتقل إلى المحتوى</a>
@@ -282,6 +282,7 @@
             <div class="accessibility-actions">
               <button id="pwaInstallBtn" class="btn btn-outline" type="button" hidden>ثبّت التطبيق</button>
               <button id="pwaUpdateBtn" class="btn btn-outline" type="button" hidden>حدّث التطبيق</button>
+              <a id="refreshSiteLink" class="btn btn-outline" href="./?site-refresh=17">عرض أحدث نسخة من الموقع</a>
             </div>
             <p id="pwaInstallStatus" role="status">إذا وجدت خيار التثبيت في قائمة المتصفح، يمكنك إضافة «لاتنخدع» إلى جهازك.</p>
             <details id="mobile-install-guide" class="scan-disclosure">
@@ -884,9 +885,9 @@
   <script src="link-scanner.js" defer></script>
   <script src="link-intelligence.js" defer></script>
   <script src="app.js" defer></script>
-  <script src="experience.js" defer></script>
+  <script src="experience.js?v=17" defer></script>
   <script src="accessibility.js" defer></script>
-  <script src="pwa.js" defer></script>
+  <script src="pwa.js?v=17" defer></script>
   <script src="training.js" defer></script>
   <script src="impact.js" defer></script>
   <script src="community.js" defer></script>
