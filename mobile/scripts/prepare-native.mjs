@@ -3,6 +3,7 @@ import {copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {buildBundle} from './sync-web.mjs';
+import {prepareIosShare} from './prepare-ios-share.mjs';
 
 const mobile = dirname(dirname(fileURLToPath(import.meta.url)));
 const native = join(mobile, 'native');
@@ -74,7 +75,7 @@ function customizeIos() {
 
 const platform = process.argv[2];
 if (!['android', 'ios'].includes(platform)) throw new Error('Choose android or ios');
-buildBundle();
+const webBundle = buildBundle();
 const runCap = (...args) => execFileSync(process.execPath, [cap, ...args], {cwd: mobile, stdio: 'inherit'});
 if (!existsSync(join(mobile, platform))) {
   runCap('add', platform, ...(platform === 'ios' ? ['--packagemanager', 'SPM'] : []));
@@ -82,3 +83,4 @@ if (!existsSync(join(mobile, platform))) {
 if (platform === 'android') customizeAndroid();
 else customizeIos();
 runCap('sync', platform);
+if (platform === 'ios') prepareIosShare(mobile, webBundle.output);

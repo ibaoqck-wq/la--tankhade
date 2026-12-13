@@ -40,3 +40,4 @@ jobs:
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/latenkhade-ios" CODE_SIGNING_ALLOWED=NO build
           test -d "$RUNNER_TEMP/latenkhade-ios/Build/Products/Debug-iphonesimulator/App.app"
+          test -d "$RUNNER_TEMP/latenkhade-ios/Build/Products/Debug-iphonesimulator/App.app/PlugIns/ShareExtension.appex"
