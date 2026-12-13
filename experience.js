@@ -1,35 +1,8 @@
 (() => {
   const $ = (id) => document.getElementById(id);
-  const themeButtons = document.querySelectorAll('[data-theme-toggle]');
-  const systemTheme = matchMedia('(prefers-color-scheme: dark)');
-  const themeKey = 'la_tankhade_theme_v1';
-  let chosenTheme;
-
-  function applyTheme(dark) {
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    for (const button of themeButtons) button.setAttribute('aria-pressed', String(dark));
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#20172c' : '#f5effc');
-    document.dispatchEvent(new Event('themechange'));
-  }
-
-  function followSystemTheme() {
-    if (!['dark', 'light'].includes(chosenTheme)) applyTheme(systemTheme.matches);
-  }
-
-  try { chosenTheme = localStorage.getItem(themeKey); } catch (_) {}
-  if (chosenTheme === 'dark' || chosenTheme === 'light') applyTheme(chosenTheme === 'dark');
-  else followSystemTheme();
-  if (systemTheme.addEventListener) systemTheme.addEventListener('change', followSystemTheme);
-  else systemTheme.addListener(followSystemTheme);
-
-  for (const button of themeButtons) {
-    button.addEventListener('click', () => {
-      const dark = button.getAttribute('aria-pressed') !== 'true';
-      chosenTheme = dark ? 'dark' : 'light';
-      try { localStorage.setItem(themeKey, chosenTheme); } catch (_) {}
-      applyTheme(dark);
-    });
-  }
+  // Use the white interface regardless of saved or system color scheme.
+  document.documentElement.dataset.theme = 'light';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#ffffff');
 
   const menu = $('site-menu-toggle');
   const navigation = $('site-navigation');
