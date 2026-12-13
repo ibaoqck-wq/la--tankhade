@@ -1,8 +1,12 @@
 const LinkScanner = (() => {
   const MAX_URL_LENGTH = 8192;
-  const domainBoundary = typeof require === 'function' && typeof module === 'object' && module.exports
-    ? require('./domain-boundaries.js').domainBoundary
-    : typeof DomainBoundaries === 'undefined' ? () => null : DomainBoundaries.domainBoundary;
+  const commonJS = typeof require === 'function' && typeof module === 'object' && module.exports;
+  const boundaries = commonJS ? require('./domain-boundaries.js') : globalThis.DomainBoundaries;
+  const authorityMatcher = commonJS ? require('./authority-identity.js') : globalThis.AuthorityIdentity;
+  const registry = commonJS ? require('./authority-registry.js') : globalThis.AuthorityRegistry;
+  const domainBoundary = boundaries?.domainBoundary || (() => null);
+  const decodeDnsLabel = authorityMatcher?.decodeDnsLabel || ((label) => label);
+  const visualSkeleton = authorityMatcher?.visualSkeleton || ((label) => label);
   const INVALID_CHARACTERS = /[\s\\\u0000-\u001F\u007F]/u;
   const INVISIBLE_FORMATTING = /[\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/u;
   const MASKED_SCHEME = /^(?:hxxps?\s*[:：]|https?\s*[:：]\s*[/／]\s+[/／]|https?\s*：\s*[/／]{2}|https?:\s*／)/iu;
@@ -20,12 +24,6 @@ const LinkScanner = (() => {
     'accesstoken', 'authcode', 'idtoken', 'invitecode', 'key', 'otp', 'password', 'refreshtoken',
     'resettoken', 'secret', 'session', 'sessionid', 'token', 'verificationcode'
   ]);
-  // Reference domains indicate identity boundaries only. They do not establish page or redirect safety.
-  const REFERENCES = [
-    ['haseen.gov.sa', 'haseen'], ['sama.gov.sa', 'sama'], ['sdaia.gov.sa', 'sdaia'],
-    ['nca.gov.sa', 'nca'], ['cst.gov.sa', 'cst'], ['my.gov.sa', 'my'], ['iam.gov.sa', 'iam', 'nafath', 'نفاذ'],
-    ['absher.sa', 'absher', 'ابشر'], ['splonline.com.sa', 'splonline', 'saudipost', 'سبل']
-  ];
   const SENSITIVE_ACTIONS = terms('activate activation approve approval authorize claim confirm confirmation enter login logon password reauthenticate reconnect recover recovery redeem redemption release renew renewal reset restore resume signin submit unlock update validate validation verification verify تفعيل تفعل اكد اكدوا اكمال استلام استعاده استرجاع استرداد تجديد تحديث تحقق التحقق تاكيد تسجيل توثيق سداد تسديد دفع ادفع سدّد ادخل وافق دخول الدخول');
   const SENSITIVE_SUBJECTS = terms('access account award benefit billing bonus card credential details disbursement entitlement fee identity invoice member otp payout payment pin prize profile refund reward session settlement transfer wallet حساب الحساب حسابك هويه الهويه هويتك بيانات بياناتك رمز الرمز تحقق المرور بطاقه البطاقه بطاقتك فاتوره الفاتوره رسوم الرسوم مبلغ المبلغ جائزه الجائزه مكافاه المكافاه مستحقات دفع سداد');
   const CONTEXT_TERMS = terms('address appointment delivery dispatch membership notification package parcel pending record shipment status tracking transaction urgent عنوان العنوان شحن الشحن شحنه الشحنه طرد الطرد توصيل التوصيل معلق عاجل الحين');
@@ -49,9 +47,8 @@ const LinkScanner = (() => {
     'http': 'يستخدم الرابط HTTP غير المشفّر. تجنّب إدخال البيانات حتى عند معرفة الجهة.',
     'embedded-reference': 'يظهر عنوان جهة معروفة داخل اسم المضيف، بينما يقع النطاق الفعلي خارج نطاق تلك الجهة.',
     'reference-lookalike': 'يشبه اسم المضيف اسماً لجهة مرجعية، مع اختلاف في الأحرف أو طريقة كتابتها.',
-    'near-reference': 'يشبه تهجّي النطاق اسم جهة معروفة ويظهر بجانبه طلب خدمة أو حساب.',
+    'near-reference': 'يشبه تهجّي اسم المضيف نطاقاً مسجلاً للجهة، مع اختلاف حرف أو ترتيب حرفين.',
     'paired-actions': 'يتضمن المسار خطوات متعددة مرتبطة بإجراءات حساسة. تحقق من أن الطلب صادر من القناة التي تستخدمها عادةً.',
-    'off-domain-brand': 'يظهر اسم جهة مرجعية في المضيف على نطاق آخر، ويصاحبه سياق خدمة أو حساب.',
     'mixed-script': 'تستخدم إحدى تسميات المضيف أحرفاً متشابهة من أنظمة كتابة مختلفة.',
     'embedded-suffix': 'يظهر امتداد سعودي داخل اسم المضيف في موضع لا يحدد النطاق الفعلي.',
     'hidden-text': 'تظهر محارف غير مرئية أو مغيرة لاتجاه النص بعد فك ترميز جزء من الرابط.',
@@ -75,7 +72,7 @@ const LinkScanner = (() => {
   function resultBase() {
     return {
       protocol: '', hostname: '', registrableDomain: null, publicSuffix: null,
-      subdomain: null, paramCount: 0, shareableUrl: '', reputation: NO_REPUTATION
+      subdomain: null, paramCount: 0, shareableUrl: '', reputation: NO_REPUTATION, identity: null
     };
   }
 
@@ -87,13 +84,6 @@ const LinkScanner = (() => {
     };
   }
 
-  const CONFUSABLES = {
-    'а': 'a', 'α': 'a', 'в': 'b', 'с': 'c', 'ϲ': 'c', 'ԁ': 'd', 'е': 'e', 'ε': 'e',
-    'ɡ': 'g', 'һ': 'h', 'і': 'i', 'ι': 'i', 'ј': 'j', 'κ': 'k', 'ӏ': 'l', 'ⅼ': 'l',
-    'м': 'm', 'ո': 'n', 'о': 'o', 'ο': 'o', 'р': 'p', 'ρ': 'p', 'ѕ': 's', 'т': 't',
-    'τ': 't', 'υ': 'u', 'ν': 'v', 'х': 'x', 'χ': 'x', 'у': 'y', 'γ': 'y', 'ԝ': 'w',
-    '0': 'o', '1': 'l', '3': 'e', '5': 's', '7': 't'
-  };
   function canonicalHostname(hostname) {
     return hostname.toLowerCase().replace(/\.$/, '');
   }
@@ -124,61 +114,6 @@ const LinkScanner = (() => {
         return sequence.replace(/%[0-7][\da-f]/gi, (byte) => String.fromCharCode(parseInt(byte.slice(1), 16)));
       }
     });
-  }
-
-  function hostWithin(hostname, base) {
-    return hostname === base || hostname.endsWith(`.${base}`);
-  }
-
-  // Decode individual ASCII A-labels for analysis only. URL still supplies the canonical host.
-  function decodeDnsLabel(label) {
-    if (!label.startsWith('xn--')) return label;
-
-    const encoded = label.slice(4);
-    const delimiter = encoded.lastIndexOf('-');
-    const codePoints = Array.from(encoded.slice(0, Math.max(0, delimiter)), (char) => char.codePointAt(0));
-    let position = delimiter + 1;
-    let index = 0;
-    let point = 128;
-    let bias = 72;
-
-    while (position < encoded.length) {
-      const initial = index;
-      let weight = 1;
-      for (let step = 36; ; step += 36) {
-        if (position === encoded.length) return label;
-        const char = encoded.charCodeAt(position++);
-        const digit = char >= 97 && char <= 122 ? char - 97 : char >= 48 && char <= 57 ? char - 22 : 36;
-        if (digit >= 36) return label;
-        index += digit * weight;
-        if (!Number.isSafeInteger(index)) return label;
-        const limit = Math.min(26, Math.max(1, step - bias));
-        if (digit < limit) break;
-        weight *= 36 - limit;
-        if (!Number.isSafeInteger(weight)) return label;
-      }
-
-      const count = codePoints.length + 1;
-      let delta = Math.floor((index - initial) / (initial === 0 ? 700 : 2));
-      delta += Math.floor(delta / count);
-      bias = 0;
-      while (delta > 455) {
-        delta = Math.floor(delta / 35);
-        bias += 36;
-      }
-      bias += Math.floor(36 * delta / (delta + 38));
-      point += Math.floor(index / count);
-      index %= count;
-      if (point > 0x10ffff || (point >= 0xd800 && point <= 0xdfff)) return label;
-      codePoints.splice(index++, 0, point);
-    }
-    return String.fromCodePoint(...codePoints);
-  }
-
-  function skeleton(label) {
-    return [...label.normalize('NFKD').toLowerCase().replace(/\p{Mark}/gu, '')]
-      .map((letter) => CONFUSABLES[letter] || letter)
-      .join('');
   }
 
   function isDocumentationAddress(hostname) {
@@ -226,39 +161,6 @@ const LinkScanner = (() => {
 
   function looksMixed(label) {
     return SCRIPT_TESTS.filter((script) => script.test(label)).length > 1;
-  }
-
-  function hasSingleEdit(value, reference) {
-    if (value === reference || !/^[a-z\d]+$/i.test(value) || Math.abs(value.length - reference.length) > 1) return false;
-    if (value.length === reference.length) {
-      const misses = Array.from(value).flatMap((char, index) => char === reference[index] ? [] : [index]);
-      return misses.length === 1 || (misses.length === 2 && misses[1] === misses[0] + 1 &&
-        value[misses[0]] === reference[misses[1]] && value[misses[1]] === reference[misses[0]]);
-    }
-    const [longer, shorter] = value.length > reference.length ? [value, reference] : [reference, value];
-    for (let offset = 0; offset < longer.length; offset += 1) {
-      if (longer.slice(0, offset) + longer.slice(offset + 1) === shorter) return true;
-    }
-    return false;
-  }
-
-  function referenceSignal(hostname, readableLabels, context) {
-    const segments = readableLabels.flatMap(lexicalWords);
-    const skeletons = segments.map(skeleton);
-    for (const [base, ...aliases] of REFERENCES) {
-      if (hostWithin(hostname, base)) continue;
-      if (`.${hostname}.`.includes(`.${base}.`)) return 'embedded-reference';
-      for (const alias of aliases) {
-        if (alias.length >= 3 && segments.some((label, index) =>
-          label !== alias && skeletons[index] === alias)) return 'reference-lookalike';
-        if (!context.contextual) continue;
-        if (alias.length >= 5 && context.workflow && skeletons.some((label) => hasSingleEdit(label, alias))) return 'near-reference';
-        if ((alias.length >= 4 || (alias === 'سبل' && context.workflow)) && segments.includes(alias)) {
-          return 'off-domain-brand';
-        }
-      }
-    }
-    return '';
   }
 
   function shortener(hostname) {
@@ -319,7 +221,7 @@ const LinkScanner = (() => {
         has('embedded-reference') || has('reference-lookalike') ||
         has('disguised-file') || has('redirect-unsafe-form')) return 'high';
 
-    if (has('off-domain-brand') || has('near-reference') || has('paired-actions') ||
+    if (has('near-reference') || has('paired-actions') ||
         (has('embedded-suffix') && context.contextual) ||
         (has('mixed-script') && (context.contextual || context.visualMix)) ||
         (has('hidden-text') && (!context.reference || context.workflow)) ||
@@ -331,8 +233,7 @@ const LinkScanner = (() => {
           (has('redirect-encoded') || has('redirect-downgrade') || has('redirect-nested') || context.workflow)) ||
         has('opaque-host-action')) return 'medium';
 
-    if (has('shortened') || has('redirect') || has('hidden-text')) return 'unknown';
-    return context.known && signals.size === 0 ? 'low' : 'unknown';
+    return 'unknown';
   }
 
   function inspectUrl(rawInput) {
@@ -384,12 +285,12 @@ const LinkScanner = (() => {
     }
 
     const boundary = domainBoundary(hostname);
+    const identity = authorityMatcher?.inspectHost(hostname, registry) ?? null;
     const rawHostname = authority.slice(authority.lastIndexOf('@') + 1).replace(/:\d+$/, '');
     const readableLabels = ipv4 || ipv6 ? [] : labels.map(decodeDnsLabel);
     const sourceLocal = isNonPublicHost(hostname, ipv4, ipv6) || isDocumentationAddress(hostname);
     const path = decodeLayers(parsed.pathname);
     const context = pathContext(path, readableLabels.flatMap(lexicalWords));
-    context.known = REFERENCES.some(([base]) => hostWithin(hostname, base));
     const signals = new Set();
     const notes = [];
     const add = signals.add.bind(signals);
@@ -403,11 +304,10 @@ const LinkScanner = (() => {
     if (parsed.protocol === 'http:') add('http');
     if (!explicitProtocol) notes.push('لم يحدد الرابط بروتوكولاً. استُخدم HTTPS لقراءة بنيته محلياً.');
 
-    const imitation = referenceSignal(hostname, readableLabels, context);
-    if (imitation) add(imitation);
+    if (identity?.evidence) add(identity.evidence);
     if (readableLabels.some(looksMixed)) {
       add('mixed-script');
-      context.visualMix = readableLabels.some((label) => looksMixed(label) && /^[a-z\d-]+$/.test(skeleton(label)));
+      context.visualMix = readableLabels.some((label) => looksMixed(label) && /^[a-z\d-]+$/.test(visualSkeleton(label)));
     }
     if (labels.some((label) => label.startsWith('xn--'))) {
       notes.push('يحتوي الرابط على اسم نطاق دولي. يظهر اسم المضيف بصيغته المعيارية في تفاصيل النتيجة.');
@@ -456,14 +356,18 @@ const LinkScanner = (() => {
     }
 
     if (context.workflow) add('sensitive-action');
-    if (!context.known && context.pairedActions) add('paired-actions');
+    if (context.pairedActions) add('paired-actions');
     const nestedHost = boundary
       ? (boundary.subdomain || '').split('.').filter(Boolean).length >= 2
       : !ipv4 && !ipv6 && labels.length >= 4;
-    if (!context.known && context.workflow && context.pathAction && context.pathSubject &&
+    if (context.workflow && context.pathAction && context.pathSubject &&
         (boundary?.isPrivate || nestedHost)) add('opaque-host-action');
 
-    if (context.known) notes.push('يتطابق نطاق المضيف مع مرجع للجهة. تحقق أيضاً من المسار والطلب عبر القناة الرسمية.');
+    if (identity?.status === 'exact' || identity?.status === 'scoped-subdomain') {
+      notes.push('يطابق المضيف نطاقاً موثّقاً في سجل الجهات. افحص المسار والطلب حتى على نطاق تعرفه.');
+    } else if (identity?.status === 'unlisted-subdomain') {
+      notes.push('هذا مضيف فرعي يحتاج إلى تحقق مستقل لدى الجهة المذكورة.');
+    }
     if (!boundary?.registrableDomain && !ipv4 && !ipv6) {
       notes.push('لا يمكن تحديد نطاق قابل للتسجيل لهذا المضيف من نسخة قائمة اللواحق المتاحة.');
     }
@@ -471,7 +375,7 @@ const LinkScanner = (() => {
     return {
       ...resultBase(),
       valid: true, riskLevel: verdict(signals, context), suspiciousFormat: false,
-      findings: [...signals].map((code) => evidenceText[code]), notes, evidence: [...signals],
+      findings: [...signals].map((code) => evidenceText[code]), notes, evidence: [...signals], identity,
       protocol: parsed.protocol.slice(0, -1).toUpperCase(), hostname,
       registrableDomain: boundary?.registrableDomain || null, publicSuffix: boundary?.publicSuffix || null,
       subdomain: boundary?.subdomain || null, paramCount,

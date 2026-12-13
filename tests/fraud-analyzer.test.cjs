@@ -20,6 +20,31 @@ test('Arabic and Saudi wording is evaluated in context', () => {
   assert.equal(analyzeMessage('الدفعة مسجلة في فاتورة التوصيل داخل التطبيق.').score, 0);
 });
 
+test('dialect cues and indirect references to codes require sensitive context', () => {
+  for (const message of [
+    'دزّ لي كُود التحقق في الخاص هالحزّة.',
+    'أديني الرقم اللي طلع لك عند الدخول في نموذجنا دحين.',
+    'طرّش لي الأرقام اللي وصلتك لجهاز جديد هسّع.'
+  ]) {
+    const result = analyzeMessage(message);
+    assert.ok(result.indicators.some(({ id }) => id === 'disclosureRequest'));
+    assert.notEqual(result.level, 'low');
+  }
+  assert.equal(analyzeMessage('دزي لي صورة الحقيبة إذا صار عندك وقت.').level, 'low');
+  assert.equal(analyzeMessage('لا تدز رمز التحقق. افتح التطبيق المعتاد بنفسك.').level, 'low');
+});
+
+test('explicit awareness quotes do not suppress link evidence or requests outside the quote', () => {
+  const safe = 'مثال توعوي: «دز لي كود التحقق في الخاص». تواصل مع الجهة من قناتك المعتادة.';
+  assert.equal(analyzeMessage(safe).score, 0);
+  const mixed = 'مثال تدريبي: «لا تشارك أي رمز». بس ورنا كود التحقق في الخاص.';
+  const result = analyzeMessage(mixed);
+  assert.ok(result.indicators.some(({ id }) => id === 'credentials'));
+  assert.ok(result.matches.some(({ start, end }) => mixed.slice(start, end) === 'كود التحقق'));
+  const quoteWithLink = analyzeMessage('نموذج للتوعية: «اضغط على https://link.example».');
+  assert.ok(quoteWithLink.indicators.some(({ id }) => id === 'link'));
+});
+
 test('explains valid fraud combinations without treating generic topics as evidence', () => {
   const job = analyzeMessage('عرض وظيفة بدون مقابلة يشترط دفعة مقدمة لمحفظة خاصة.');
   assert.ok(job.indicators.some(({ id }) => id === 'job'));
