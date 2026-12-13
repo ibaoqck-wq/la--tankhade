@@ -341,8 +341,9 @@ function handleUrlAnalysis(share = false) {
   const hostLine = linkDomainLine('اسم المضيف ', result.hostname);
   const details = document.createElement('details');
   details.className = 'risk-disclosure';
-  details.append(textElement('summary', 'عرض أسباب النتيجة واسم المضيف'), hostLine,
-    renderReasons([...result.findings, ...result.notes]), verificationNote());
+  details.append(textElement('summary', 'عرض أسباب النتيجة واسم المضيف'), hostLine);
+  if (result.identity?.source) details.append(linkDomainLine('مصدر التوثيق ', result.identity.source));
+  details.append(renderReasons([...result.findings, ...result.notes]), verificationNote());
   if (result.findings[0]) {
     box.append(textElement('p', result.findings[0], 'result-note'));
   }
@@ -714,6 +715,17 @@ function requestImpactChart() {
   document.head.append(script);
 }
 
+function updateChartTheme() {
+  if (!impactChart) return;
+  const style = getComputedStyle(document.documentElement);
+  impactChart.options.color = style.getPropertyValue('--text-muted').trim();
+  impactChart.options.borderColor = style.getPropertyValue('--border').trim();
+  impactChart.data.datasets[0].backgroundColor = document.documentElement.dataset.theme === 'dark'
+    ? ['#c9b0f4', '#aa87df', '#9dc7f4', '#efba8a']
+    : ['#8b6ab3', '#644394', '#3c77a7', '#a06539'];
+  impactChart.update('none');
+}
+
 function initChart() {
   const canvas = document.getElementById('impactChart');
   if (impactChart || !canvas || typeof Chart === 'undefined') return;
@@ -754,8 +766,11 @@ function initChart() {
       }
     }
   });
+  updateChartTheme();
   canvas.dataset.ready = 'true';
 }
+
+document.addEventListener('themechange', updateChartTheme);
 
 document.addEventListener('DOMContentLoaded', () => {
   const seniorBtn = document.getElementById('seniorToggle');

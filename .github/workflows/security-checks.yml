@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - security-hardening
+      - unified-platform-dec-2026
       - main
   pull_request:
 

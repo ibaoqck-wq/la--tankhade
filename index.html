@@ -3,22 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>لا تنخدع | حصانة رقمية لمجتمع واعٍ — صيتاثون 2027</title>
+  <title>لاتنخدع | حصانة رقمية لمجتمع واعٍ — صيتاثون 2027</title>
 
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; manifest-src 'self'; worker-src 'self'; media-src 'self'" />
   <meta name="referrer" content="no-referrer" />
-  <meta name="theme-color" content="#10382e" />
+  <meta name="theme-color" content="#f5effc" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="لا تنخدع" />
+  <meta name="apple-mobile-web-app-title" content="لاتنخدع" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="description" content="منصة عربية لفحص مؤشرات الاحتيال محلياً والتدرّب على الوقاية الرقمية ودعم كبار السن والأسرة." />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="ar_SA" />
-  <meta property="og:title" content="لا تنخدع — حصانة رقمية" />
+  <meta property="og:title" content="لاتنخدع — حصانة رقمية" />
   <meta property="og:description" content="افحص مؤشرات الاحتيال وتدرّب على قرارات تحميك وتحمي أسرتك." />
   <meta property="og:url" content="https://ibaoqck-wq.github.io/la--tankhade/" />
   <meta property="og:image" content="https://ibaoqck-wq.github.io/la--tankhade/assets/community/share.png" />
-  <meta property="og:image:alt" content="لا تنخدع — حصانة رقمية لمجتمع واعٍ" />
+  <meta property="og:image:alt" content="لاتنخدع — حصانة رقمية لمجتمع واعٍ" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -67,6 +67,7 @@
         <a href="#studies">الدراسات والمخاطر</a>
         <a href="#impact-study">قياس الأثر</a>
         <a href="#initiative-card">بطاقة المبادرة</a>
+        <button id="themeToggle" class="btn btn-outline btn-sm" type="button" data-theme-toggle aria-pressed="false">الوضع الداكن</button>
       </nav>
 
       <button id="seniorToggle" class="btn btn-outline btn-sm" type="button" aria-pressed="false">
@@ -90,7 +91,7 @@
         <section id="link-check" class="scan-workspace" aria-labelledby="scan-title" tabindex="-1">
           <div class="scan-intro">
             <h2 id="scan-title">فاحص الروابط</h2>
-            <p id="scan-privacy">يفحص الموقع مؤشرات الاشتباه على جهازك دون فتح الرابط أو حفظه. <strong>تنبيه مهم:</strong> هذا فحص أولي توعوي، وقد لا يكتشف كثيراً من روابط التصيد. انخفاض مؤشرات الاشتباه لا يعني أن الرابط آمن. لم تُفحص سمعة الرابط أو محتوى صفحته مباشرة؛ تحقّق من عنوان الجهة عبر قنواتها الرسمية، ولا تدخل كلمات المرور أو رموز التحقق اعتماداً على النتيجة وحدها.</p>
+            <p id="scan-privacy">الفحص أولي ويعمل على جهازك دون فتح الرابط أو حفظه. قد تفوته روابط احتيال. إذا شككت، افتح تطبيق الجهة أو موقعها من عنوان تعرفه ولا تدخل بياناتك من رابط الرسالة.</p>
           </div>
           <label for="urlInput">الرابط الذي تريد فحصه</label>
           <div class="scan-input-line">
@@ -170,7 +171,7 @@
           </nav>
           <details class="about-platform">
             <summary>عن المبادرة وأهدافها</summary>
-            <h2>لا تنخدع — احمِ نفسك وأسرتك من المواقع الزائفة والعروض الوهمية</h2>
+            <h2>لاتنخدع — احمِ نفسك وأسرتك من المواقع الزائفة والعروض الوهمية</h2>
             <p>حصانة رقمية لمجتمع واعٍ — توعية ضد الاحتيال والعروض الزائفة والسرقات الإلكترونية.</p>
             <p class="about-motto">«فكّر قبل أن تضغط.. وتحقق قبل أن تثق»</p>
             <p>منصة تفاعلية لفحص الروابط والرسائل لحظياً، وتلوين المؤشرات المشبوهة داخل النص، ومشاركة نطاق الرابط مع خدمة «تحقق» عبر واتساب، مع تحدٍ عملي على شاشة الجوال وقياس للأثر القبلي والبعدي والتثبيت ببيانات مجهولة الهوية.</p>
@@ -224,6 +225,7 @@
                   </select>
                 </div>
                 <button id="highContrastBtn" class="btn btn-outline" type="button" aria-pressed="false">تباين عالٍ</button>
+                <button id="seniorThemeToggle" class="btn btn-outline" type="button" data-theme-toggle aria-pressed="false">الوضع الداكن</button>
               </div>
             </div>
 
@@ -274,9 +276,9 @@
               <button id="pwaInstallBtn" class="btn btn-outline" type="button" hidden>ثبّت التطبيق</button>
               <button id="pwaUpdateBtn" class="btn btn-outline" type="button" hidden>حدّث التطبيق</button>
             </div>
-            <p id="pwaInstallStatus" role="status">إذا وجدت خيار التثبيت في قائمة المتصفح، يمكنك إضافة «لا تنخدع» إلى جهازك.</p>
+            <p id="pwaInstallStatus" role="status">إذا وجدت خيار التثبيت في قائمة المتصفح، يمكنك إضافة «لاتنخدع» إلى جهازك.</p>
             <details id="mobile-install-guide" class="scan-disclosure">
-              <summary>طريقة تثبيت «لا تنخدع» على أندرويد وآيفون</summary>
+              <summary>طريقة تثبيت «لاتنخدع» على أندرويد وآيفون</summary>
               <p><strong>أندرويد:</strong> افتح هذا الموقع في Chrome، ثم افتح قائمة المتصفح واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». قد يظهر زر «ثبّت التطبيق» أعلاه مباشرة إذا كان المتصفح يدعم ذلك.</p>
               <p><strong>آيفون:</strong> افتح الموقع في Safari، واضغط «مشاركة»، ثم «إضافة إلى الشاشة الرئيسية»، وفعّل «فتح كتطبيق ويب» إذا ظهر الخيار، ثم اضغط «إضافة».</p>
               <p>النسخة الحالية تطبيق ويب قابل للتثبيت وليست تطبيقاً منشوراً في Google Play أو App Store. بعض الميزات، ومنها استقبال المشاركة والأوامر الصوتية، تختلف حسب الجهاز والمتصفح. لا تثبّت أي ملف APK يُرسل لك من جهة غير موثوقة.</p>
@@ -788,8 +790,8 @@
 
     <section id="site-trust" class="policy-section" aria-labelledby="trust-title">
       <div class="container">
-        <h2 class="section-title" id="trust-title">عن «لا تنخدع» وكيف تتحقق من هويته</h2>
-        <p>«لا تنخدع» مشروع توعوي مستقل، وليس خدمة حكومية أو بنكية أو جهة اعتماد رسمية. لا نطلب منك كلمة المرور أو رمز التحقق أو بيانات البطاقة لفحص الرابط. الفحص الحالي محلي وإرشادي، ولا يفحص محتوى المواقع أو سمعتها المباشرة.</p>
+        <h2 class="section-title" id="trust-title">عن «لاتنخدع» وكيف تتحقق من هويته</h2>
+        <p>«لاتنخدع» مشروع توعوي مستقل، وليس خدمة حكومية أو بنكية أو جهة اعتماد رسمية. لا نطلب منك كلمة المرور أو رمز التحقق أو بيانات البطاقة لفحص الرابط. الفحص الحالي محلي وإرشادي، ولا يفحص محتوى المواقع أو سمعتها المباشرة.</p>
         <p>يمكنك مراجعة <a href="https://github.com/ibaoqck-wq/la--tankhade" target="_blank" rel="noopener noreferrer">الكود المصدري للمشروع على GitHub</a> وقراءة سياسة الخصوصية أدناه. ظهور اسم جهة داخل رابط لا يثبت أن الرابط تابع لها؛ تحقّق من نطاقها عبر موقعها المعروف أو تطبيقها الرسمي.</p>
         <p>عنوان المشروع الحالي هو <code dir="ltr">https://ibaoqck-wq.github.io/la--tankhade/</code>. لا توجد شهادة تصنيف أمان مستقلة أو اعتماد رسمي معلن للمشروع؛ ولا يجب فهم محتوى التوعية على أنه ضمان سلامة أي رابط.</p>
       </div>
@@ -823,7 +825,7 @@
         <div class="section-header">
           <h2 class="section-title">بطاقة المبادرة والخصوصية والاستدامة</h2>
           <p class="section-desc">
-            بيانات تعريفية موجزة لمبادرة «لا تنخدع» ومعايير الخصوصية والاستدامة التوعوية.
+            بيانات تعريفية موجزة لمبادرة «لاتنخدع» ومعايير الخصوصية والاستدامة التوعوية.
           </p>
         </div>
 
@@ -831,7 +833,7 @@
           <div class="card">
             <h3 class="initiative-card-heading">بطاقة المبادرة</h3>
             <ul class="meta-list">
-              <li><span>المبادرة</span><strong>لا تنخدع — حصانة رقمية لمجتمع واعٍ</strong></li>
+              <li><span>المبادرة</span><strong>لاتنخدع — حصانة رقمية لمجتمع واعٍ</strong></li>
               <li><span>المسابقة</span><strong>صيتاثون 2027</strong></li>
               <li><span>الموضوع</span><strong>حصانة مجتمع</strong></li>
               <li><span>الجهة المشاركة</span><strong>جامعة الباحة</strong></li>
@@ -869,7 +871,7 @@
 
   <footer>
     <div class="container footer-inner">
-      <div><strong>مبادرة «لا تنخدع»</strong> — حصانة رقمية لمجتمع واعٍ</div>
+      <div><strong>مبادرة «لاتنخدع»</strong> — حصانة رقمية لمجتمع واعٍ</div>
       <div>
         <a href="#site-policy">الخصوصية وشروط الاستخدام</a> · خدمة «تحقق» عبر واتساب:
         <a href="https://wa.me/966118136644" target="_blank" rel="noopener noreferrer"><bdi dir="ltr">+966 11 813 6644</bdi></a>
@@ -879,6 +881,8 @@
 
   <script src="assets/vendor/tldts-7.6.5.umd.min.js" integrity="sha384-fvPfP4H6sgKk2w1A+EBUiscKO5uJtZ6AFcRJB7r9Gx0qeO/c40zbVmE8xLj1ZXMd" defer></script>
   <script src="domain-boundaries.js" defer></script>
+  <script src="authority-registry.js" defer></script>
+  <script src="authority-identity.js" defer></script>
   <script src="link-scanner.js" defer></script>
   <script src="link-intelligence.js" defer></script>
   <script src="app.js" defer></script>

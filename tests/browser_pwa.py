@@ -121,11 +121,16 @@ def check_accessibility(page):
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
     page.set_viewport_size({'width': 390, 'height': 844})
     page.locator('#seniorTextSize').select_option('large')
+    page.locator('#seniorThemeToggle').click()
+    expect(page.locator('html')).to_have_attribute('data-theme', 'dark')
+    expect(page.locator('#themeToggle')).to_have_attribute('aria-pressed', 'true')
     page.locator('#highContrastBtn').click()
     expect(page.locator('#highContrastBtn')).to_have_attribute('aria-pressed', 'true')
     assert page.evaluate('document.documentElement.classList.contains("high-contrast")')
     page.locator('#highContrastBtn').click()
     expect(page.locator('#highContrastBtn')).to_have_attribute('aria-pressed', 'false')
+    page.locator('#seniorThemeToggle').click()
+    expect(page.locator('html')).to_have_attribute('data-theme', 'light')
 
     with no_scan_requests(page):
         page.evaluate('(link) => navigator.clipboard.writeText(link)', CLIPBOARD_LINK)
@@ -143,7 +148,7 @@ def check_accessibility(page):
     page.locator('#repeatResultVoiceBtn').click()
     assert page.evaluate('mockSpoken.map((item) => [item.rate, item.voice.localService])') == [[0.75, True], [0.75, True]]
     spoken_url = page.evaluate('mockSpoken.at(-1).text')
-    assert 'لا تتوفر أدلة كافية للحكم' in spoken_url
+    assert 'لا تظهر مؤشرات واضحة' in spoken_url
     assert 'درجة الاشتباه' not in spoken_url
 
     assert page.evaluate('mockRecognition.length') == 0
@@ -161,6 +166,17 @@ def check_accessibility(page):
     expect(page.locator('#seniorHelp summary')).to_be_focused()
     expect(page.locator('#seniorHelp')).to_have_attribute('open', '')
     assert page.url.endswith('#accessibility-tools')
+
+    with no_scan_requests(page):
+        page.locator('#simpleScanInput').fill('https://pti.saso.gov.sa/')
+        page.locator('#simpleScanBtn').click()
+        expect(page.locator('#simpleScanResult')).to_contain_text('الفحص الفني الدوري للمركبات')
+        expect(page.locator('#simpleScanResult')).to_contain_text('المضيف الرسمي المدرج pti.saso.gov.sa')
+        page.locator('#readResultVoiceBtn').click()
+        spoken_identity = page.evaluate('mockSpoken.at(-1).text')
+        assert 'الفحص الفني الدوري للمركبات' in spoken_identity
+        assert 'المضيف الرسمي المدرج pti.saso.gov.sa' in spoken_identity
+        assert 'لم تُفحص السمعة الخارجية' in spoken_identity
 
     page.locator('.senior-exit').click()
     expect(page.locator('#link-check')).to_be_visible()
@@ -296,7 +312,7 @@ def main():
     options = {'executable_path': args.chromium_executable} if args.chromium_executable else {}
     with serve_site() as (url, server), sync_playwright() as playwright:
         with playwright.chromium.launch(**options) as browser, browser.new_context(
-            permissions=['clipboard-read', 'clipboard-write'], viewport={'width': 390, 'height': 844}
+            permissions=['clipboard-read', 'clipboard-write'], color_scheme='light', viewport={'width': 390, 'height': 844}
         ) as context:
             parts = urlsplit(url)
             origin = f"{parts.scheme}://{parts.netloc}/"
