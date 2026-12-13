@@ -1,0 +1,861 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-12-13",
+  "baselineCommit": "c7c2a210a63b7b325be1473b8c4dc41922ed4e46",
+  "candidateCommit": "754cbe7",
+  "candidateFilesSha256": {
+    "link-scanner.js": "46e3bfbf67b95347e5236445cbe382d112c43bcf05adefc2e3a5ddcb9c5bcf37",
+    "authority-identity.js": "3694667906bcca50cbaa0576a4a9b65e1fb74d17de19446c08caf816d55174ac",
+    "authority-registry.js": "52397377f9244db3bd9c65f061c5be7e4622dadad5d23aa3838eeba8e4892dd6"
+  },
+  "synthetic": {
+    "dataset": {
+      "name": "Independent Saudi authority scenarios v1",
+      "sha256": "248c9a8c6ac3fc334efd9657bec319108061a6b1a5ad3c1937a4d1b44c1b1fec",
+      "examples": 96,
+      "groups": 25
+    },
+    "method": {
+      "condition": "Synthetic authority-claim scenarios; no DNS, fetch, page visit, or reputation service",
+      "alert": "Medium/high local verdict or unassessable verdict with an actionable concealment warning",
+      "uncertainty": "Paired stratified bootstrap by claimed organization or neutral scenario; Wilson intervals by observation",
+      "interpretation": "No measured coverage or false-alert prevalence on real-world Saudi traffic"
+    },
+    "examples": 96,
+    "baseline": {
+      "revision": "c7c2a210a63b7b325be1473b8c4dc41922ed4e46",
+      "tp": 31,
+      "fp": 0,
+      "tn": 48,
+      "fn": 17,
+      "examples": 96,
+      "binaryExamples": 96,
+      "valid": 96,
+      "unknown": 61,
+      "low": 4,
+      "medium": 18,
+      "high": 13,
+      "abstentions": 0,
+      "abstentionsWithAlert": 0,
+      "invalidFixtures": 0,
+      "invalidFixturesRejected": 0,
+      "invalidFixturesAccepted": 0,
+      "invalidFixturesWithAlert": 0,
+      "precision": 1,
+      "recall": 0.6458333333333334,
+      "f1": 0.7848101265822784,
+      "fpr": 0,
+      "fnr": 0.3541666666666667,
+      "accuracy": 0.8229166666666666,
+      "confidence95": {
+        "wilsonByUrl": {
+          "precision": [
+            0.889744604539564,
+            1
+          ],
+          "recall": [
+            0.504390570103431,
+            0.7656635587439515
+          ],
+          "fpr": [
+            6.938893903907228e-18,
+            0.07410012966611748
+          ],
+          "fnr": [
+            0.23433644125604858,
+            0.4956094298965691
+          ],
+          "accuracy": [
+            0.7345895948319192,
+            0.8863949213433322
+          ]
+        },
+        "stratifiedCampaignBootstrap": {
+          "groups": 25,
+          "seed": 20261206,
+          "resamples": 3000,
+          "intervals": {
+            "precision": [
+              1,
+              1
+            ],
+            "recall": [
+              0.4807692307692308,
+              0.7959183673469388
+            ],
+            "f1": [
+              0.6493506493506493,
+              0.8863636363636364
+            ],
+            "fpr": [
+              0,
+              0
+            ],
+            "fnr": [
+              0.20408163265306123,
+              0.5192307692307693
+            ],
+            "accuracy": [
+              0.7422680412371134,
+              0.898989898989899
+            ]
+          }
+        }
+      },
+      "byCategory": {
+        "embedded-reference": {
+          "tp": 7,
+          "fp": 0,
+          "tn": 0,
+          "fn": 5,
+          "examples": 12,
+          "binaryExamples": 12,
+          "valid": 12,
+          "unknown": 5,
+          "low": 0,
+          "medium": 3,
+          "high": 4,
+          "abstentions": 0,
+          "abstentionsWithAlert": 0,
+          "invalidFixtures": 0,
+          "invalidFixturesRejected": 0,
+          "invalidFixturesAccepted": 0,
+          "invalidFixturesWithAlert": 0
+        },
+        "off-domain-claim": {
+          "tp": 3,
+          "fp": 0,
+          "tn": 0,
+          "fn": 9,
+          "examples": 12,
+          "binaryExamples": 12,
+          "valid": 12,
+          "unknown": 9,
+          "low": 0,
+          "medium": 3,
+          "high": 0,
+          "abstentions": 0,
+          "abstentionsWithAlert": 0,
+          "invalidFixtures": 0,
+          "invalidFixturesRejected": 0,
+          "invalidFixturesAccepted": 0,
+          "invalidFixturesWithAlert": 0
+        },
+        "hostname-lookalike": {
+          "tp": 10,
+          "fp": 0,
+          "tn": 0,
+          "fn": 2,
+          "examples": 12,
+          "binaryExamples": 12,
+          "valid": 12,
+          "unknown": 2,
+          "low": 0,
+          "medium": 6,
+          "high": 4,
+          "abstentions": 0,
+          "abstentionsWithAlert": 0,
+          "invalidFixtures": 0,
+          "invalidFixturesRejected": 0,
+          "invalidFixturesAccepted": 0,
+          "invalidFixturesWithAlert": 0
+        },
+        "authority-confusion": {
+          "tp": 11,
+          "fp": 0,
+          "tn": 0,
+          "fn": 1,
+          "examples": 12,
+          "binaryExamples": 12,
+          "valid": 12,
+          "unknown": 1,
+          "low": 0,
+          "medium": 6,
+          "high": 5,
+          "abstentions": 0,
+          "abstentionsWithAlert": 0,
+          "invalidFixtures": 0,
+          "invalidFixturesRejected": 0,
+          "invalidFixturesAccepted": 0,
+          "invalidFixturesWithAlert": 0
+        },
+        "official-host": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 12,
+          "fn": 0,
+          "examples": 12,
+          "binaryExamples": 12,
+          "valid": 12,
+          "unknown": 8,
+          "low": 4,
+          "medium": 0,
+          "high": 0,
+          "abstentions": 0,
+          "abstentionsWithAlert": 0,
+          "invalidFixtures": 0,
+          "invalidFixturesRejected": 0,
+          "invalidFixturesAccepted": 0,
+          "invalidFixturesWithAlert": 0
+        },
+        "documentary-mention": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 12,
+          "fn": 0,
+          "examples": 12,
+          "binaryExamples": 12,
+          "valid": 12,
+          "unknown": 12,
+          "low": 0,
+          "medium": 0,
+          "high": 0,
+          "abstentions": 0,
+          "abstentionsWithAlert": 0,
+          "invalidFixtures": 0,
+          "invalidFixturesRejected": 0,
+          "invalidFixturesAccepted": 0,
+          "invalidFixturesWithAlert": 0
+        },
+        "off-brand-collision": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 12,
+          "fn": 0,
+          "examples": 12,
+          "binaryExamples": 12,
+          "valid": 12,
+          "unknown": 12,
+          "low": 0,
+          "medium": 0,
+          "high": 0,
+          "abstentions": 0,
+          "abstentionsWithAlert": 0,
+          "invalidFixtures": 0,
+          "invalidFixturesRejected": 0,
+          "invalidFixturesAccepted": 0,
+          "invalidFixturesWithAlert": 0
+        },
+        "neutral-host": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 12,
+          "fn": 0,
+          "examples": 12,
+          "binaryExamples": 12,
+          "valid": 12,
+          "unknown": 12,
+          "low": 0,
+          "medium": 0,
+          "high": 0,
+          "abstentions": 0,
+          "abstentionsWithAlert": 0,
+          "invalidFixtures": 0,
+          "invalidFixturesRejected": 0,
+          "invalidFixturesAccepted": 0,
+          "invalidFixturesWithAlert": 0
+        }
+      },
+      "coverage": {
+        "parsed": 96,
+        "unassessable": 0,
+        "alertOnUnassessable": 0,
+        "parsedButUnknown": 61,
+        "parsedFraction": 1
+      }
+    },
+    "candidate": {
+      "scannerSha256": "46e3bfbf67b95347e5236445cbe382d112c43bcf05adefc2e3a5ddcb9c5bcf37",
+      "tp": 29,
+      "fp": 0,
+      "tn": 48,
+      "fn": 19,
+      "examples": 96,
+      "binaryExamples": 96,
+      "valid": 96,
+      "unknown": 67,
+      "low": 0,
+      "medium": 19,
+      "high": 10,
+      "abstentions": 0,
+      "abstentionsWithAlert": 0,
+      "invalidFixtures": 0,
+      "invalidFixturesRejected": 0,
+      "invalidFixturesAccepted": 0,
+      "invalidFixturesWithAlert": 0,
+      "precision": 1,
+      "recall": 0.6041666666666666,
+      "f1": 0.7532467532467533,
+      "fpr": 0,
+      "fnr": 0.3958333333333333,
+      "accuracy": 0.8020833333333334,
+      "confidence95": {
+        "wilsonByUrl": {
+          "precision": [
+            0.8830302015002593,
+            1
+          ],
+          "recall": [
+            0.4631040849254725,
+            0.7297917213940862
+          ],
+          "fpr": [
+            6.938893903907228e-18,
+            0.07410012966611748
+          ],
+          "fnr": [
+            0.2702082786059137,
+            0.5368959150745274
+          ],
+          "accuracy": [
+            0.7114483305401257,
+            0.869472668462529
+          ]
+        },
+        "stratifiedCampaignBootstrap": {
+          "groups": 25,
+          "seed": 20261206,
+          "resamples": 3000,
+          "intervals": {
+            "precision": [
+              1,
+              1
+            ],
+            "recall": [
+              0.46938775510204084,
+              0.7115384615384616
+            ],
+            "f1": [
+              0.6388888888888888,
+              0.8314606741573034
+            ],
+            "fpr": [
+              0,
+              0
+            ],
+            "fnr": [
+              0.28846153846153844,
+              0.5306122448979592
+            ],
+            "accuracy": [
+              0.7340425531914894,
+              0.8571428571428571
+            ]
+          }
+        }
+      },
+      "byCategory": {
+        "embedded-reference": {
+          "tp": 8,
+          "fp": 0,
+          "tn": 0,
+          "fn": 4,
+          "examples": 12,
+          "binaryExamples": 12,
+          "valid": 12,
+          "unknown": 4,
+          "low": 0,
+          "medium": 3,
+          "high": 5,
+          "abstentions": 0,
+          "abstentionsWithAlert": 0,
+          "invalidFixtures": 0,
+          "invalidFixturesRejected": 0,
+          "invalidFixturesAccepted": 0,
+          "invalidFixturesWithAlert": 0
+        },
+        "off-domain-claim": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 12,
+          "examples": 12,
+          "binaryExamples": 12,
+          "valid": 12,
+          "unknown": 12,
+          "low": 0,
+          "medium": 0,
+          "high": 0,
+          "abstentions": 0,
+          "abstentionsWithAlert": 0,
+          "invalidFixtures": 0,
+          "invalidFixturesRejected": 0,
+          "invalidFixturesAccepted": 0,
+          "invalidFixturesWithAlert": 0
+        },
+        "hostname-lookalike": {
+          "tp": 10,
+          "fp": 0,
+          "tn": 0,
+          "fn": 2,
+          "examples": 12,
+          "binaryExamples": 12,
+          "valid": 12,
+          "unknown": 2,
+          "low": 0,
+          "medium": 10,
+          "high": 0,
+          "abstentions": 0,
+          "abstentionsWithAlert": 0,
+          "invalidFixtures": 0,
+          "invalidFixturesRejected": 0,
+          "invalidFixturesAccepted": 0,
+          "invalidFixturesWithAlert": 0
+        },
+        "authority-confusion": {
+          "tp": 11,
+          "fp": 0,
+          "tn": 0,
+          "fn": 1,
+          "examples": 12,
+          "binaryExamples": 12,
+          "valid": 12,
+          "unknown": 1,
+          "low": 0,
+          "medium": 6,
+          "high": 5,
+          "abstentions": 0,
+          "abstentionsWithAlert": 0,
+          "invalidFixtures": 0,
+          "invalidFixturesRejected": 0,
+          "invalidFixturesAccepted": 0,
+          "invalidFixturesWithAlert": 0
+        },
+        "official-host": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 12,
+          "fn": 0,
+          "examples": 12,
+          "binaryExamples": 12,
+          "valid": 12,
+          "unknown": 12,
+          "low": 0,
+          "medium": 0,
+          "high": 0,
+          "abstentions": 0,
+          "abstentionsWithAlert": 0,
+          "invalidFixtures": 0,
+          "invalidFixturesRejected": 0,
+          "invalidFixturesAccepted": 0,
+          "invalidFixturesWithAlert": 0
+        },
+        "documentary-mention": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 12,
+          "fn": 0,
+          "examples": 12,
+          "binaryExamples": 12,
+          "valid": 12,
+          "unknown": 12,
+          "low": 0,
+          "medium": 0,
+          "high": 0,
+          "abstentions": 0,
+          "abstentionsWithAlert": 0,
+          "invalidFixtures": 0,
+          "invalidFixturesRejected": 0,
+          "invalidFixturesAccepted": 0,
+          "invalidFixturesWithAlert": 0
+        },
+        "off-brand-collision": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 12,
+          "fn": 0,
+          "examples": 12,
+          "binaryExamples": 12,
+          "valid": 12,
+          "unknown": 12,
+          "low": 0,
+          "medium": 0,
+          "high": 0,
+          "abstentions": 0,
+          "abstentionsWithAlert": 0,
+          "invalidFixtures": 0,
+          "invalidFixturesRejected": 0,
+          "invalidFixturesAccepted": 0,
+          "invalidFixturesWithAlert": 0
+        },
+        "neutral-host": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 12,
+          "fn": 0,
+          "examples": 12,
+          "binaryExamples": 12,
+          "valid": 12,
+          "unknown": 12,
+          "low": 0,
+          "medium": 0,
+          "high": 0,
+          "abstentions": 0,
+          "abstentionsWithAlert": 0,
+          "invalidFixtures": 0,
+          "invalidFixturesRejected": 0,
+          "invalidFixturesAccepted": 0,
+          "invalidFixturesWithAlert": 0
+        }
+      },
+      "coverage": {
+        "parsed": 96,
+        "unassessable": 0,
+        "alertOnUnassessable": 0,
+        "parsedButUnknown": 67,
+        "parsedFraction": 1
+      }
+    },
+    "comparison": {
+      "changes": {
+        "precision": 0,
+        "recall": -0.04166666666666674,
+        "f1": -0.03156337333552517,
+        "fpr": 0,
+        "fnr": 0.04166666666666663,
+        "accuracy": -0.02083333333333326
+      },
+      "pairedConfidence95": {
+        "groups": 25,
+        "seed": 20261206,
+        "resamples": 3000,
+        "intervals": {
+          "precision": [
+            0,
+            0
+          ],
+          "recall": [
+            -0.16666666666666663,
+            0.0625
+          ],
+          "f1": [
+            -0.12078431372549014,
+            0.049747656813266095
+          ],
+          "fpr": [
+            0,
+            0
+          ],
+          "fnr": [
+            -0.0625,
+            0.16666666666666666
+          ],
+          "accuracy": [
+            -0.08333333333333326,
+            0.030927835051546393
+          ]
+        }
+      }
+    },
+    "pairedAlerts": {
+      "unchangedAlert": 27,
+      "unchangedNoAlert": 63,
+      "newPhishingAlert": 2,
+      "lostPhishingAlert": 4,
+      "newLegitimateAlert": 0,
+      "lostLegitimateAlert": 0
+    },
+    "identityStatesByCategory": {
+      "embedded-reference": {
+        "embedded": 5,
+        "none": 7
+      },
+      "off-domain-claim": {
+        "none": 12
+      },
+      "hostname-lookalike": {
+        "none": 12
+      },
+      "authority-confusion": {
+        "none": 11,
+        "embedded": 1
+      },
+      "official-host": {
+        "exact": 5,
+        "none": 7
+      },
+      "documentary-mention": {
+        "none": 12
+      },
+      "off-brand-collision": {
+        "none": 12
+      },
+      "neutral-host": {
+        "none": 12
+      }
+    }
+  },
+  "realTransfer": {
+    "source": {
+      "name": "LegitPhish Dataset, version 2",
+      "doi": "https://doi.org/10.17632/hx4m73v2sf.2",
+      "issued": "2025-05-22",
+      "license": "CC BY 4.0",
+      "labelSemantics": {
+        "0": "publisher-labeled phishing",
+        "1": "publisher-labeled legitimate"
+      },
+      "sourceLabelCounts": {
+        "0": 63678,
+        "1": 37540,
+        "blank": 1
+      }
+    },
+    "preparation": {
+      "source": "legitphish-v2",
+      "sourceSha256": "8685e7901c3b4e73eb43c106cb166cc932dd14f76960a032c713c2c32f09dbcd",
+      "cohortSha256": "018b868ba3b93d8d080b531b780b4b777c368e4bd7f0da77e7aa7058c45ca83f",
+      "separation": "all prior known keys, registrable domains and connected path-template components excluded",
+      "novel": {
+        "rows": 60942,
+        "groups": 13249,
+        "phishing": 60836,
+        "legitimate": 106,
+        "dateRange": null
+      },
+      "sample": {
+        "rows": 8106,
+        "groups": 4279,
+        "phishing": 8000,
+        "legitimate": 106,
+        "dateRange": null
+      },
+      "excluded": {
+        "publishedRows": 101219,
+        "unparseableSourceUrl": 1301,
+        "missingOrInvalidLabel": 1,
+        "conflictingAddresses": 0,
+        "duplicatesOrConflictsRemoved": 1019,
+        "knownDomain": 907,
+        "knownAddress": 36962,
+        "connectedToKnownGroup": 87,
+        "removedConnectedComponents": 36529,
+        "productKeyConflicts": 0
+      },
+      "sampling": "same deterministic URL hash ordering, maximum 8000 per class",
+      "perRowDates": false
+    },
+    "scoringClusters": 4251,
+    "dataset": "legitphish-v2",
+    "cohortSha256": "018b868ba3b93d8d080b531b780b4b777c368e4bd7f0da77e7aa7058c45ca83f",
+    "settings": {
+      "temporal": false,
+      "samples": 1500
+    },
+    "groups": 4251,
+    "examples": 8106,
+    "baseline": {
+      "revision": "c7c2a210a63b7b325be1473b8c4dc41922ed4e46",
+      "tp": 13,
+      "fp": 0,
+      "tn": 106,
+      "fn": 7987,
+      "examples": 8106,
+      "binaryExamples": 8106,
+      "valid": 8106,
+      "unknown": 8093,
+      "low": 0,
+      "medium": 11,
+      "high": 2,
+      "abstentions": 0,
+      "abstentionsWithAlert": 0,
+      "invalidFixtures": 0,
+      "invalidFixturesRejected": 0,
+      "invalidFixturesAccepted": 0,
+      "invalidFixturesWithAlert": 0,
+      "precision": 1,
+      "recall": 0.001625,
+      "f1": 0.0032447273181080744,
+      "fpr": 0,
+      "fnr": 0.998375,
+      "accuracy": 0.01468048359240069,
+      "confidence95": {
+        "wilsonByUrl": {
+          "precision": [
+            0.7719046276458016,
+            0.9999999999999999
+          ],
+          "recall": [
+            0.0009499372064053392,
+            0.002778454838118121
+          ],
+          "fpr": [
+            0,
+            0.034972758573472214
+          ],
+          "fnr": [
+            0.9972215451618819,
+            0.9990500627935947
+          ],
+          "accuracy": [
+            0.012282709770326158,
+            0.01753802840916741
+          ]
+        },
+        "stratifiedCampaignBootstrap": {
+          "groups": 4251,
+          "seed": 20261206,
+          "resamples": 1500,
+          "intervals": {
+            "precision": [
+              1,
+              1
+            ],
+            "recall": [
+              0.00030950170225936243,
+              0.0029465291619724414
+            ],
+            "f1": [
+              0.0006188118811881188,
+              0.005875745269160978
+            ],
+            "fpr": [
+              0,
+              0
+            ],
+            "fnr": [
+              0.9970534708380275,
+              0.9996904982977406
+            ],
+            "accuracy": [
+              0.012024048096192385,
+              0.017627726322079474
+            ]
+          }
+        }
+      }
+    },
+    "candidate": {
+      "tp": 13,
+      "fp": 0,
+      "tn": 106,
+      "fn": 7987,
+      "examples": 8106,
+      "binaryExamples": 8106,
+      "valid": 8106,
+      "unknown": 8093,
+      "low": 0,
+      "medium": 11,
+      "high": 2,
+      "abstentions": 0,
+      "abstentionsWithAlert": 0,
+      "invalidFixtures": 0,
+      "invalidFixturesRejected": 0,
+      "invalidFixturesAccepted": 0,
+      "invalidFixturesWithAlert": 0,
+      "precision": 1,
+      "recall": 0.001625,
+      "f1": 0.0032447273181080744,
+      "fpr": 0,
+      "fnr": 0.998375,
+      "accuracy": 0.01468048359240069,
+      "confidence95": {
+        "wilsonByUrl": {
+          "precision": [
+            0.7719046276458016,
+            0.9999999999999999
+          ],
+          "recall": [
+            0.0009499372064053392,
+            0.002778454838118121
+          ],
+          "fpr": [
+            0,
+            0.034972758573472214
+          ],
+          "fnr": [
+            0.9972215451618819,
+            0.9990500627935947
+          ],
+          "accuracy": [
+            0.012282709770326158,
+            0.01753802840916741
+          ]
+        },
+        "stratifiedCampaignBootstrap": {
+          "groups": 4251,
+          "seed": 20261206,
+          "resamples": 1500,
+          "intervals": {
+            "precision": [
+              1,
+              1
+            ],
+            "recall": [
+              0.00030950170225936243,
+              0.0029465291619724414
+            ],
+            "f1": [
+              0.0006188118811881188,
+              0.005875745269160978
+            ],
+            "fpr": [
+              0,
+              0
+            ],
+            "fnr": [
+              0.9970534708380275,
+              0.9996904982977406
+            ],
+            "accuracy": [
+              0.012024048096192385,
+              0.017627726322079474
+            ]
+          }
+        }
+      }
+    },
+    "comparison": {
+      "changes": {
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0,
+        "fnr": 0,
+        "accuracy": 0
+      },
+      "pairedConfidence95": {
+        "groups": 4251,
+        "seed": 20261206,
+        "resamples": 1500,
+        "intervals": {
+          "precision": [
+            0,
+            0
+          ],
+          "recall": [
+            0,
+            0
+          ],
+          "f1": [
+            0,
+            0
+          ],
+          "fpr": [
+            0,
+            0
+          ],
+          "fnr": [
+            0,
+            0
+          ],
+          "accuracy": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "pairedAlerts": {
+      "unchangedAlert": 13,
+      "unchangedNoAlert": 8093,
+      "newPhishingAlert": 0,
+      "lostPhishingAlert": 0,
+      "newLegitimateAlert": 0,
+      "lostLegitimateAlert": 0
+    },
+    "identityStates": {
+      "none": 8106
+    }
+  }
+}
