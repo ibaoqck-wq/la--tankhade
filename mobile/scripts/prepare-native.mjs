@@ -26,6 +26,7 @@ function customizeAndroid() {
   const java = join(main, 'java', 'sa', 'latenkhade', 'awareness');
   const resources = join(main, 'res');
   copy('android/AndroidManifest.xml', join(main, 'AndroidManifest.xml'));
+  copy('android/backup-exclusions.xml', join(resources, 'xml', 'backup_exclusions.xml'));
   copy('android/MainActivity.java', join(java, 'MainActivity.java'));
   writeFileSync(join(java, 'LatenkhadeBridge.java'),
     replacePaths(readFileSync(join(native, 'android', 'LatenkhadeBridge.java'), 'utf8')));
