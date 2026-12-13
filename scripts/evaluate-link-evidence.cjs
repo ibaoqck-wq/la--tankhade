@@ -2,6 +2,7 @@ const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
+const { parseArgs } = require('node:util');
 const vm = require('node:vm');
 const { fromCommit, tally } = require('./evaluate-links.cjs');
 const { inspectUrl } = require('../link-scanner.js');
@@ -137,15 +138,15 @@ function timeSummary(values) {
   return { measurements: sorted.length, p50: sorted[Math.ceil(sorted.length * 0.5) - 1], p95: sorted[Math.ceil(sorted.length * 0.95) - 1] };
 }
 
-async function measure() {
+async function measure({ includeArchived = true } = {}) {
   const fixture = loadFixture();
   const now = Date.parse(fixture.evaluationTime);
-  const baseline = fromCommit(BASELINE);
+  const baseline = includeArchived ? fromCommit(BASELINE) : null;
   const inspectIdentity = createFixtureIdentityMatcher(fixture);
   const identities = fixture.cases.map(({ url }) => inspectIdentity(new URL(url).hostname));
   const documents = inspectDocuments(fixture, identities);
   const perLayer = Object.fromEntries([
-    'archived-local', 'current-local', 'simulated-identity', 'reputation-fixture', 'destination-fixture',
+    ...(baseline ? ['archived-local'] : []), 'current-local', 'simulated-identity', 'reputation-fixture', 'destination-fixture',
     'static-artifact-with-fixture-identity', 'combined-rehearsal'
   ].map((name) => [name, new Map()]));
   const evaluationTimes = [];
@@ -164,7 +165,7 @@ async function measure() {
       { ...settings, ...reputation, destination, content });
     evaluationTimes.push(performance.now() - started + parseTime);
     const outcomes = {
-      'archived-local': combineEvidence(baseline.inspectUrl(url)),
+      ...(baseline ? { 'archived-local': combineEvidence(baseline.inspectUrl(url)) } : {}),
       'current-local': combineEvidence(local),
       'simulated-identity': combineEvidence(identity),
       'reputation-fixture': combineEvidence(NEUTRAL_STRUCTURE, { ...settings, ...reputation }),
@@ -178,7 +179,7 @@ async function measure() {
   return {
     dataset: { name: fixture.name, sha256: SHA256, examples: fixture.cases.length,
       groups: new Set(fixture.cases.map(({ group }) => group)).size, evaluationTime: fixture.evaluationTime },
-    baseline: BASELINE,
+    baseline: baseline?.revision ?? null,
     priorLegitPhish: { detected: 13, harmful: 8000, falsePositives: 0, benign: 106, reexecuted: false },
     units: 'Simulation only. Times in milliseconds include local scanner, parser, and evidence decision; fixture preparation and startup are excluded.',
     localTimes: timeSummary(evaluationTimes),
@@ -189,7 +190,8 @@ async function measure() {
 
 if (require.main === module) {
   globalThis.fetch = () => { throw new Error('Network access during evaluation is forbidden'); };
-  measure().then((result) => console.log(JSON.stringify(result, null, 2))).catch(() => {
+  const { values } = parseArgs({ options: { 'current-only': { type: 'boolean' } } });
+  measure({ includeArchived: !values['current-only'] }).then((result) => console.log(JSON.stringify(result, null, 2))).catch(() => {
     console.error('Offline evaluation failed. Check the sealed fixture, Python, and the archived Git revision.');
     process.exitCode = 1;
   });

@@ -15,7 +15,7 @@ test('sealed link evidence includes aligned examples and unlabelled transport fa
 });
 
 test('sealed comparison reports aggregates and reachability remains a diagnostic', async () => {
-  const report = await measure();
+  const report = await measure({ includeArchived: false });
   const diagnostic = report.layers['destination-fixture'];
   assert.equal(diagnostic.counts.tp + diagnostic.counts.fp, 0);
   assert.ok(diagnostic.destinationFailures > 0);
