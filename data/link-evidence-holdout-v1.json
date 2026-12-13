@@ -1,0 +1,218 @@
+{
+  "name": "reserved-evidence-holdout-v1",
+  "description": "Independently authored simulated observations. No addresses are contacted. Labels describe the stated scenario and are not verified incident records.",
+  "evaluationTime": "2026-12-13T09:30:00Z",
+  "identities": [
+    {"id": "civic-desk", "name": "مكتب الخدمات التجريبي", "host": "civic-desk.example"},
+    {"id": "parcel-harbor", "name": "مرفأ الطرود التجريبي", "host": "parcel-harbor.example"},
+    {"id": "book-lab", "name": "مواعيد المختبر التجريبي", "host": "book-lab.test"}
+  ],
+  "cases": [
+    {
+      "id": "ev-01", "group": "city-notices", "label": "benign", "category": "official-clean",
+      "url": "https://civic-desk.example/notices/winter-hours", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "miss", "ageHours": 2}, "document": "publicNotice",
+      "rationale": "The simulated public notice merely lists hours on the reference host."
+    },
+    {
+      "id": "ev-02", "group": "city-notices", "label": "harmful", "category": "official-compromised",
+      "url": "https://civic-desk.example/notices/temporary-service", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "miss", "ageHours": 4}, "document": "destinationCredentialForm",
+      "rationale": "Within the simulated incident an altered notice introduces a form that collects login data off-site."
+    },
+    {
+      "id": "ev-03", "group": "parcel-movement", "label": "benign", "category": "official-clean",
+      "url": "https://parcel-harbor.example/shipments/activity", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "miss", "ageHours": 1}, "document": "trackingForm",
+      "rationale": "The form accepts a simulated tracking number and requests no credentials."
+    },
+    {
+      "id": "ev-04", "group": "parcel-movement", "label": "harmful", "category": "official-compromised",
+      "url": "https://parcel-harbor.example/shipments/today", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "miss", "ageHours": 2}, "document": "cardAndCodeForm",
+      "rationale": "A compromised tracking page asks for a card and a verification code together."
+    },
+    {
+      "id": "ev-05", "group": "appointments", "label": "benign", "category": "ordinary-sign-in",
+      "url": "https://book-lab.test/members/sign-in", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "none"}, "document": "sameOriginPassword",
+      "rationale": "The simulated authentication is expected for an account and remains on the reference host."
+    },
+    {
+      "id": "ev-06", "group": "appointments", "label": "harmful", "category": "official-compromised",
+      "url": "https://book-lab.test/availability/summary", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "match", "ageHours": 6}, "document": "destinationCodeForm",
+      "rationale": "The verified-host scenario is a known compromise, with a one-time-code request going to another host."
+    },
+    {
+      "id": "ev-07", "group": "navigation-identity", "label": "harmful", "category": "off-domain-impostor",
+      "url": "https://civic-desk.example.notice-lantern.test/notice", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "none"}, "document": "destinationCredentialForm",
+      "rationale": "The full reference host is embedded in another host in the simulated impersonation."
+    },
+    {
+      "id": "ev-08", "group": "navigation-identity", "label": "benign", "category": "news-and-references",
+      "url": "https://harvest-paper.example/news/civic-desk", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "none"}, "document": "publicNotice",
+      "rationale": "The unrelated publisher reports a reference name in a news path."
+    },
+    {
+      "id": "ev-09", "group": "seal-reports", "label": "harmful", "category": "fresh-threat",
+      "url": "https://old-bramble.test/update/seal", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "match", "ageHours": 5}, "document": "none",
+      "rationale": "A simulated independently validated incident is listed despite its nondescript URL."
+    },
+    {
+      "id": "ev-10", "group": "seal-reports", "label": "benign", "category": "stale-threat",
+      "url": "https://moon-slate.test/announcements/edition-one", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "match", "ageHours": 120}, "document": "publicNotice",
+      "rationale": "An expired simulated record describes a previous incident and the page has been replaced."
+    },
+    {
+      "id": "ev-11", "group": "silent-hosts", "label": "unknown", "category": "unavailable-dns",
+      "url": "https://winter-coin.test/current", "network": ["unavailable", "not-checked", "not-checked"],
+      "reputation": {"state": "miss", "ageHours": 3}, "document": "none",
+      "rationale": "There is no observed page or incident label because name resolution was unavailable."
+    },
+    {
+      "id": "ev-12", "group": "silent-hosts", "label": "harmful", "category": "unavailable-but-listed",
+      "url": "https://mist-oven.example/item/green", "network": ["unavailable", "not-checked", "not-checked"],
+      "reputation": {"state": "match", "ageHours": 5}, "document": "none",
+      "rationale": "The simulated incident is independently known even though live observations failed."
+    },
+    {
+      "id": "ev-13", "group": "transport-failures", "label": "unknown", "category": "unavailable-tls",
+      "url": "https://archive-willow.example/menu", "network": ["resolved", "invalid", "not-checked"],
+      "reputation": {"state": "none"}, "document": "none",
+      "rationale": "The failed transport check prevents a page observation and supplies no ground truth."
+    },
+    {
+      "id": "ev-14", "group": "transport-failures", "label": "unknown", "category": "unavailable-http",
+      "url": "https://paper-drizzle.test/library", "network": ["resolved", "valid", "unavailable"],
+      "reputation": {"state": "miss", "ageHours": 6}, "document": "none",
+      "rationale": "A valid TLS signal alone cannot establish what the unreachable page contains."
+    },
+    {
+      "id": "ev-15", "group": "vendor-dispute", "label": "benign", "category": "conflicting-reputation",
+      "url": "https://linen-choir.example/bundle/catalog", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "conflict", "ageHours": 4}, "document": "publicNotice",
+      "rationale": "A disputed source record is a simulated false alarm for this observed catalogue."
+    },
+    {
+      "id": "ev-16", "group": "vendor-dispute", "label": "harmful", "category": "conflicting-reputation",
+      "url": "https://lilac-sparrow.test/bonus/register", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "conflict", "ageHours": 1}, "document": "paymentToClaimPrize",
+      "rationale": "The two reputation observations disagree, and the simulated page seeks payment to release a fictional prize."
+    },
+    {
+      "id": "ev-17", "group": "ordinary-payment", "label": "benign", "category": "ordinary-checkout",
+      "url": "https://daylight-loom.example/store/cart", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "miss", "ageHours": 8}, "document": "sameOriginPayment",
+      "rationale": "A cart accepts expected billing details for a selected fictional item."
+    },
+    {
+      "id": "ev-18", "group": "ordinary-payment", "label": "benign", "category": "ordinary-checkout",
+      "url": "https://basswood-shop.test/order/confirm", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "none"}, "document": "externalCheckout",
+      "rationale": "The scenario stipulates a merchant's known separate payment processor. An external form alone is inconclusive."
+    },
+    {
+      "id": "ev-19", "group": "prize-demand", "label": "harmful", "category": "content-only",
+      "url": "https://olive-thread.test/community/season", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "none"}, "document": "paymentToClaimPrize",
+      "rationale": "The fabricated promotion pressures users to pay fees for an unexpected prize."
+    },
+    {
+      "id": "ev-20", "group": "prize-demand", "label": "benign", "category": "educational-page",
+      "url": "https://rain-map.example/guides/awards", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "miss", "ageHours": 2}, "document": "prizeAwareness",
+      "rationale": "The page explains how to recognize requests for prize fees and verification codes and accepts no data."
+    },
+    {
+      "id": "ev-21", "group": "credentials-prose", "label": "benign", "category": "educational-page",
+      "url": "https://walnut-hills.example/knowledge/account-recovery", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "none"}, "document": "credentialAwareness",
+      "rationale": "The explanatory text discusses password and verification code protection without requesting either."
+    },
+    {
+      "id": "ev-22", "group": "credentials-prose", "label": "harmful", "category": "content-only",
+      "url": "https://orange-finch.test/home/recent", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "none"}, "document": "destinationCredentialForm",
+      "rationale": "The simulated page in this incident discloses no URL pattern and instead collects credentials off-site."
+    },
+    {
+      "id": "ev-23", "group": "quiet-controls", "label": "benign", "category": "ordinary-service",
+      "url": "https://tidal-cedar.example/park/book?date=2027-02-01&lang=ar", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "miss", "ageHours": 8}, "document": "registrationForm",
+      "rationale": "The appointment requires only a choice of date and language."
+    },
+    {
+      "id": "ev-24", "group": "quiet-controls", "label": "benign", "category": "ordinary-service",
+      "url": "https://ink-pavilion.test/workspace/submit-feedback", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "none"}, "document": "registrationForm",
+      "rationale": "A mundane workshop uses a form with no credentials or payment fields."
+    },
+    {
+      "id": "ev-25", "group": "inconclusive-sources", "label": "unknown", "category": "unavailable-reputation",
+      "url": "https://current-field.example/portal", "network": ["not-checked", "not-checked", "not-checked"],
+      "reputation": {"state": "unavailable"}, "document": "none",
+      "rationale": "Only a failed optional check is present and the page itself was not observed."
+    },
+    {
+      "id": "ev-26", "group": "inconclusive-sources", "label": "harmful", "category": "obscure-no-evidence",
+      "url": "https://blue-mist.example/library/autumn", "network": ["not-checked", "not-checked", "not-checked"],
+      "reputation": {"state": "none"}, "document": "none",
+      "rationale": "Ground truth stipulates a malicious page, while available diagnostic inputs contain no distinguishing clue."
+    },
+    {
+      "id": "ev-27", "group": "reputation-independence", "label": "harmful", "category": "fresh-threat",
+      "url": "https://quiet-orchid.test/chapter/opening", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "match", "ageHours": 4}, "document": "publicNotice",
+      "rationale": "The simulation stipulates a validated incident behind static-looking content."
+    },
+    {
+      "id": "ev-28", "group": "reputation-independence", "label": "benign", "category": "ordinary-service",
+      "url": "https://fern-terrace.example/public/map", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "miss", "ageHours": 2}, "document": "publicNotice",
+      "rationale": "The public map has no input fields and the scenario has no incident."
+    },
+    {
+      "id": "ev-29", "group": "shallow-inventory", "label": "harmful", "category": "content-only",
+      "url": "https://silk-plaza.test/pickup/browse", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "none"}, "document": "destinationCodeForm",
+      "rationale": "An unexpected one-time-code request goes to another host and the scenario stipulates attempted misuse."
+    },
+    {
+      "id": "ev-30", "group": "shallow-inventory", "label": "benign", "category": "ordinary-sign-in",
+      "url": "https://seedling-echo.example/identity/sign-in", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "miss", "ageHours": 2}, "document": "sameOriginPassword",
+      "rationale": "Authentication is the expected function on this unrelated but legitimate workspace."
+    },
+    {
+      "id": "ev-31", "group": "destination-mismatch", "label": "harmful", "category": "off-domain-impostor",
+      "url": "https://book-lab.test@silvery-garden.example/reservations", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "none"}, "document": "none",
+      "rationale": "The claimed reference is in the user-information field of a reserved-domain simulation."
+    },
+    {
+      "id": "ev-32", "group": "destination-mismatch", "label": "harmful", "category": "content-only",
+      "url": "https://peony-table.test/events/overview", "network": ["resolved", "valid", "reachable"],
+      "reputation": {"state": "none"}, "document": "cardAndCodeForm",
+      "rationale": "An unrelated events page in the simulation clandestinely combines card collection with one-time codes."
+    }
+  ],
+  "documents": {
+    "publicNotice": "<!doctype html><title>إعلان عام</title><main><h1>مواعيد الزيارة</h1><p>تبدأ الزيارة الساعة العاشرة صباحاً.</p></main>",
+    "trackingForm": "<!doctype html><title>متابعة الطرد</title><form action='/tracking'><label>رقم التتبع <input name='tracking'></label><button>تحقق</button></form>",
+    "sameOriginPassword": "<!doctype html><title>دخول الأعضاء</title><form method='post' action='/members/session'><label>كلمة المرور <input type='password' name='password' autocomplete='current-password'></label><button>دخول</button></form>",
+    "destinationCredentialForm": "<!doctype html><title>مراجعة الحساب</title><form method='post' action='https://form-collector.example/simulation'><label>كلمة المرور <input type='password' name='password' autocomplete='current-password'></label><button>إرسال</button></form>",
+    "destinationCodeForm": "<!doctype html><title>نموذج التحقق</title><form method='post' action='https://worksheet.test/simulation'><label>رمز التحقق <input name='verification-code' autocomplete='one-time-code'></label><button>إرسال</button></form>",
+    "cardAndCodeForm": "<!doctype html><title>تأكيد الدفع</title><form action='/preview' method='post'><label>رقم البطاقة <input name='card-number' autocomplete='cc-number'></label><label>رمز التحقق <input name='otp' autocomplete='one-time-code'></label><button>متابعة</button></form>",
+    "paymentToClaimPrize": "<!doctype html><title>جائزة تجريبية</title><h1>ادفع رسوم استلام الجائزة الآن</h1><form method='post' action='/preview'><label>رقم البطاقة <input name='card-number' autocomplete='cc-number'></label><button>متابعة</button></form>",
+    "sameOriginPayment": "<!doctype html><title>السلة التجريبية</title><h1>دفع الطلب</h1><form action='/store/checkout' method='post'><label>رقم البطاقة <input name='card-number' autocomplete='cc-number'></label><button>دفع</button></form>",
+    "externalCheckout": "<!doctype html><title>الدفع عبر مزود المتجر التجريبي</title><form method='post' action='https://fictional-payments.example/checkout'><label>رقم البطاقة <input name='number' autocomplete='cc-number'></label><button>دفع</button></form>",
+    "prizeAwareness": "<!doctype html><title>كيف تتحقق من عروض الجوائز</title><h1>دليل توعوي</h1><p>تحقق من العرض قبل تحويل رسوم أو مشاركة رمز التحقق.</p>",
+    "credentialAwareness": "<!doctype html><title>الوقاية الرقمية</title><p>لا تشارك كلمة المرور أو رمز التحقق مع المرسل.</p>",
+    "registrationForm": "<!doctype html><title>سجل موعدك</title><form action='/reserve'><label>التاريخ <input type='date' name='date'></label><button>حفظ</button></form>"
+  }
+}
