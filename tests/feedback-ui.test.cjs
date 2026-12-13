@@ -29,6 +29,15 @@ test('visual examples use reserved domains without clickable destination URLs', 
   assert.match(css, /visual-safety-grid/);
   assert.match(css, /max-width: 49rem/);
 });
+test('places prize, fee, and verification guidance next to the scan result', () => {
+  assert.match(html, /id="linkResult"[^>]*>[\s\S]*?<\/div>\s*<aside id="prize-warning"[^>]*aria-labelledby="prize-warning-title"/);
+  const warning = html.match(/<aside id="prize-warning"[\s\S]*?<\/aside>/)[0];
+  assert.match(warning, /انتبه لوعود المال والجوائز/);
+  assert.match(warning, /رسوم لاستلام جائزة/);
+  assert.match(warning, /بعض العروض حقيقية/);
+  assert.match(warning, /الموقع الرسمي، ولا تشارك رمز التحقق أو كلمة المرور/);
+  assert.doesNotMatch(warning, /href=|\bhttp/);
+});
 test('PWA cache version is advanced for the UI release', () => {
-  assert.match(worker, /const shellVersion = 13;/);
+  assert.match(worker, /const shellVersion = 14;/);
 });

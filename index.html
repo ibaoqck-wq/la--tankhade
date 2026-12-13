@@ -80,7 +80,7 @@
     <section class="hero experience-hero" aria-labelledby="welcome-title">
       <div class="container experience-landing">
         <div class="welcome-copy">
-          <h1 id="welcome-title">افحص الرابط<br class="welcome-break" /> قبل أن تفتحه</h1>
+          <h1 id="welcome-title">افحص قبل<br class="welcome-break" /> ما تضغط</h1>
           <p class="welcome-lead">تحقّق من الروابط والرسائل المشبوهة، وتدرّب على قرارات تحميك وتحمي أسرتك.</p>
           <div class="welcome-links">
             <a class="btn welcome-secondary" href="#accessibility-tools"><span aria-hidden="true">◉</span> واجهة مبسّطة</a>
@@ -108,6 +108,15 @@
           <div id="linkResult" class="result-box scan-result" aria-live="polite">
             <strong>النتيجة</strong> تظهر هنا بعد الفحص.
           </div>
+
+          <aside id="prize-warning" class="prize-warning" aria-labelledby="prize-warning-title">
+            <span class="prize-symbol" aria-hidden="true">🎁</span>
+            <div>
+              <h3 id="prize-warning-title">انتبه لوعود المال والجوائز!</h3>
+              <p>وعد بفلوس مقابل نسخ رمز، أو رسوم لاستلام جائزة، أو طلب رمز تحقق؟ توقّف وتأكد.</p>
+              <p>بعض العروض حقيقية. تأكد من العرض في التطبيق أو الموقع الرسمي، ولا تشارك رمز التحقق أو كلمة المرور.</p>
+            </div>
+          </aside>
 
           <details class="scan-disclosure">
             <summary>بيانات النطاق وخيارات التحقق</summary>
@@ -262,7 +271,7 @@
 
           <details id="seniorHelp" class="senior-help">
             <summary class="btn btn-outline">أحتاج مساعدة</summary>
-            <p>إذا شككت في الرابط، توقّف وتحقّق من الجهة عبر رقمها أو تطبيقها الرسمي.</p>
+            <p>إذا شككت في الرابط، توقّف وتحقّق من الجهة عبر رقمها أو تطبيقها الرسمي. <a href="#prize-warning">كيف أتحقق من جائزة؟</a></p>
             <div class="accessibility-actions">
               <a class="btn btn-outline" href="#what-to-do">خطوات المساعدة والإبلاغ</a>
               <a class="btn btn-outline" href="#analyzer">محلل الرسائل</a>
@@ -291,11 +300,11 @@
       </div>
     </section>
 
-    <section id="analyzer">
+    <section id="analyzer" class="message-section" aria-labelledby="message-title">
       <div class="container two-col">
-        <div class="card">
+        <div class="card message-workspace">
           <div class="section-header compact-section-header">
-            <h2 class="section-title">محلل النصوص والرسائل التفاعلي (مع تلوين المؤشرات)</h2>
+            <h2 id="message-title" class="section-title">محلل الرسائل</h2>
             <p class="section-desc">
               أدخل رسالة غير حساسة لإبراز مؤشرات الاشتباه وشرحها محلياً. قد يفوّت الفحص حالات احتيال أو يلفت نظرك إلى رسالة سليمة. تحقّق من المصدر قبل الاستجابة.
             </p>
@@ -313,7 +322,7 @@
 
           <div class="controls-row">
             <button id="analyzeMsgBtn" class="btn btn-primary" type="button">
-              🧠 تحليل النص وتلوين المؤشرات
+              🔎 حلّل الرسالة
             </button>
             <button id="speakMsgBtn" class="btn btn-outline btn-sm" type="button">
               🔊 قراءة النص
@@ -325,11 +334,11 @@
 
           <p id="messageSpeakStatus" class="status-note" aria-live="polite" hidden></p>
           <div id="msgResult" class="result-box" aria-live="polite">
-            <strong>جاهز:</strong> اكتب أي رسالة لتظهر درجة الاشتباه والمؤشرات داخل النص وخطوات التحقق الرسمية.
+            <strong>النتيجة</strong> تظهر هنا مع أسباب الاشتباه وخطوات التحقق.
           </div>
         </div>
 
-        <div class="card" id="challenge">
+        <div class="card challenge-workspace" id="challenge">
           <div class="section-header compact-section-header">
             <h2 class="section-title">اكتشف الخدعة: هل في الرسالة علامة احتيال؟</h2>
             <p class="section-desc">

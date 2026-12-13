@@ -51,6 +51,12 @@
       cancelListening('توقف الاستماع عند مغادرة الواجهة.');
       currentUtterance = undefined;
       speech?.cancel();
+      const destination = get(window.location.hash.slice(1));
+      if (destination) {
+        if (!destination.hasAttribute('tabindex')) destination.tabIndex = -1;
+        destination.focus({ preventScroll: true });
+        destination.scrollIntoView({ block: 'start' });
+      }
     }
   }
 
