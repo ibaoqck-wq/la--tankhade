@@ -39,5 +39,20 @@ test('places prize, fee, and verification guidance next to the scan result', () 
   assert.doesNotMatch(warning, /href=|\bhttp/);
 });
 test('PWA cache version is advanced for the UI release', () => {
-  assert.match(worker, /const shellVersion = 15;/);
+  assert.match(worker, /const shellVersion = 16;/);
+});
+
+test('white background is consistent on every section and theme cannot turn dark', () => {
+  const base = readFileSync(join(root, 'styles.css'), 'utf8');
+  const community = readFileSync(join(root, 'community.css'), 'utf8');
+  const behavior = readFileSync(join(root, 'experience.js'), 'utf8');
+  assert.match(base, /--bg-page: #ffffff;/);
+  assert.match(base, /--utility-bg: #ffffff;/);
+  assert.match(css, /\.experience-hero\s*\{[^}]*background: #ffffff;/);
+  assert.match(css, /\.message-section\s*\{[^}]*background: #ffffff;/);
+  assert.match(css, /#training\s*\{[^}]*background: #ffffff;/);
+  assert.match(community, /\.community-section,\s*\.response-section\s*\{\s*background: #ffffff;/);
+  assert.doesNotMatch(html, /data-theme-toggle|id="themeToggle"|id="seniorThemeToggle"/);
+  assert.match(behavior, /dataset\.theme = 'light'/);
+  assert.doesNotMatch(css, /:root\[data-theme="dark"\]/);
 });
