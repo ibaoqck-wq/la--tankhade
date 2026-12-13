@@ -134,9 +134,10 @@ header .nav-wrap {
 }
 
 .scan-clear {
-  background: transparent;
+  background: var(--bg-tint);
   color: var(--text-muted);
   padding-inline: 0.7rem;
+  transition-property: transform;
 }
 
 .scan-clear:disabled {

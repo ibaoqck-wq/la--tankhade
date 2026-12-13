@@ -386,6 +386,9 @@ def check_page(browser, site, profile, use_flask, axe_path):
             page.evaluate(Path(axe_path).read_text(encoding="utf-8"))
             for theme in ("light", "dark"):
                 choose_theme(page, theme)
+                clear_link = page.locator("#clearLinkBtn")
+                expect(clear_link).to_be_visible()
+                assert clear_link.evaluate("(button) => getComputedStyle(button).backgroundColor !== 'rgba(0, 0, 0, 0)'")
                 findings = page.evaluate(
                     """async () => {
                         const result = await axe.run({runOnly: {
