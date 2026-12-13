@@ -30,5 +30,5 @@ test('visual examples use reserved domains without clickable destination URLs', 
   assert.match(css, /max-width: 49rem/);
 });
 test('PWA cache version is advanced for the UI release', () => {
-  assert.match(worker, /const shellVersion = 11;/);
+  assert.match(worker, /const shellVersion = 12;/);
 });

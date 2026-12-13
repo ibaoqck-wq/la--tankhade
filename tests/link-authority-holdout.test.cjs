@@ -28,3 +28,16 @@ test('authority holdout stays sealed, unique and balanced across registered cate
     'neutral-host': 12
   });
 });
+
+test('authority context holdout is sealed and uses different reserved hosts', () => {
+  const previousHosts = new Set(loadHoldout().cases.map(({ url }) => new URL(canonical(url)).hostname));
+  const { cases } = loadHoldout('v2');
+  const hosts = new Set(cases.map(({ url }) => new URL(url).hostname));
+  assert.equal(cases.length, 40);
+  assert.equal(hosts.size, 40);
+  assert.equal(new Set(cases.map(({ id }) => id)).size, 40);
+  assert.equal(new Set(cases.map(({ campaign }) => campaign)).size, 14);
+  assert.equal(cases.filter(({ label }) => label === 'fraud').length, 20);
+  assert.equal(cases.filter(({ label }) => label === 'legitimate').length, 20);
+  assert.ok([...hosts].every((host) => /\.(?:example|test)$/.test(host) && !previousHosts.has(host)));
+});
