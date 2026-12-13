@@ -384,6 +384,10 @@ header .nav-wrap {
   outline-offset: 3px;
 }
 
+#impactChart {
+  max-inline-size: 100%;
+}
+
 .platform-wayfinding {
   min-width: 0;
 }
