@@ -147,6 +147,7 @@
     });
     registration.installing?.addEventListener('statechange', showWaitingUpdate);
     showWaitingUpdate();
+    checkForUpdate();
   }
 
   document.addEventListener('DOMContentLoaded', () => {
