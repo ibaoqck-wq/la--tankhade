@@ -128,8 +128,8 @@ const RISK_STATES = {
 
 const riskClasses = { high: 'risk-high', medium: 'risk-med', low: 'risk-low' };
 
-function makeRiskBadge(state, band) {
-  const badge = textElement('span', '', riskClasses[band] ? `badge-risk ${riskClasses[band]}` : 'badge-risk');
+function makeRiskBadge(state, band, tag = 'span') {
+  const badge = textElement(tag, '', riskClasses[band] ? `badge-risk ${riskClasses[band]}` : 'badge-risk');
   badge.dataset.spokenLabel = state.label;
   const icon = textElement('span', state.symbol, 'risk-symbol');
   icon.setAttribute('aria-hidden', 'true');
@@ -255,6 +255,44 @@ function linkScope(assessment) {
 }
 const linkPrecaution = 'لا تُدخل كلمة المرور أو رمز التحقق عبر رابط جاءك في رسالة. افتح الموقع أو التطبيق من قناتك المعتادة.';
 
+const linkIdentityStatus = {
+  exact: 'المضيف يطابق مضيفاً رسمياً مدرجاً في السجل.',
+  'scoped-subdomain': 'المضيف الفرعي يقع ضمن نطاق رسمي موثّق في السجل.',
+  'unlisted-subdomain': 'المضيف فرعي ولم يُوثّق في السجل.',
+  embedded: 'يظهر اسم الجهة داخل العنوان بينما يختلف النطاق الفعلي.',
+  homograph: 'يشبه المضيف اسم الجهة بأحرف متقاربة شكلاً ويختلف عن المضيف الرسمي.',
+  'near-match': 'يقترب اسم المضيف من اسم الجهة ويختلف عن المضيف الرسمي.'
+};
+
+function linkDomainLine(label, value) {
+  const line = textElement('div', label, 'link-host');
+  const isolated = textElement('bdi', value);
+  isolated.dir = 'ltr';
+  line.append(isolated);
+  return line;
+}
+
+function renderLinkIdentity(result) {
+  const details = textElement('div', '', 'link-identity');
+  details.append(linkDomainLine('النطاق القابل للتسجيل ', result.registrableDomain || 'غير متاح'));
+  const identity = result.identity;
+  const status = identity && Object.hasOwn(linkIdentityStatus, identity.status)
+    ? linkIdentityStatus[identity.status] : '';
+  if (!status || !identity.authorityName || !identity.referenceHost) return details;
+
+  details.append(textElement('div', `الجهة التي يوحي بها الرابط ${identity.authorityName}`, 'link-host'),
+    linkDomainLine('المضيف الرسمي المدرج ', identity.referenceHost), textElement('p', status, 'link-host'));
+  if (identity.verifiedOn) {
+    const reviewLine = textElement('div', 'آخر مراجعة للمرجع ', 'link-host');
+    const date = textElement('time', identity.verifiedOn);
+    date.dateTime = identity.verifiedOn;
+    date.dir = 'ltr';
+    reviewLine.append(date);
+    details.append(reviewLine);
+  }
+  return details;
+}
+
 function renderLinkVerdict(box, result, assessment) {
   const { verdict } = assessment;
   const band = verdict === 'known-threat' || result.riskLevel === 'high' ? 'high'
@@ -264,22 +302,18 @@ function renderLinkVerdict(box, result, assessment) {
     label: 'تهديد معروف',
     advice: 'وجد الفاحص تطابقاً دقيقاً مع مؤشر تهديد. لا تفتح الرابط ولا تشارك بياناتك.'
   } : verdict === 'unknown' ? {
-    label: band === 'low' ? 'غير معروف · مؤشرات اشتباه منخفضة' : 'لا تتوفر أدلة كافية للحكم',
+    label: 'لا تظهر مؤشرات واضحة',
     symbol: '؟',
-    advice: 'قد يفوّت الفحص حالات احتيال. تحقّق من المرسل والوجهة عبر قناة تعرفها.'
+    advice: 'لا تتوفر أدلة كافية للحكم على سلامة الرابط. قد يفوّت الفحص حالات احتيال. تحقّق من المرسل والوجهة عبر قناة تعرفها.'
   } : RISK_STATES[band];
+  const identity = renderLinkIdentity(result);
+  const identitySpeech = [...identity.children].map((line) => line.textContent.trim().replace(/\.$/, '')).join('. ');
   const scope = linkScope(assessment);
-  box.replaceChildren(makeRiskBadge(state, band), textElement('p', state.advice, 'risk-advice'),
-    textElement('div', scope, 'risk-summary'), textElement('p', linkPrecaution, 'result-note'));
-  return `${state.label}. ${state.advice} ${scope} ${linkPrecaution}`;
-}
-
-function linkDomainLine(label, value) {
-  const line = textElement('div', label, 'link-host');
-  const isolated = textElement('bdi', value);
-  isolated.dir = 'ltr';
-  line.append(isolated);
-  return line;
+  const summary = textElement('div', scope, 'risk-summary');
+  summary.dataset.spokenLabel = `${identitySpeech}. ${scope}`.replace(/\.$/, '');
+  box.replaceChildren(makeRiskBadge(state, band, 'h3'), textElement('p', state.advice, 'risk-advice'),
+    identity, summary, textElement('p', linkPrecaution, 'result-note'));
+  return `${state.label}. ${state.advice} ${identitySpeech}. ${scope} ${linkPrecaution}`;
 }
 
 function handleUrlAnalysis(share = false) {
@@ -294,8 +328,10 @@ function handleUrlAnalysis(share = false) {
   document.getElementById('metaParams').textContent = result.valid ? String(result.paramCount) : '—';
 
   if (assessment.verdict === 'unassessable') {
-    resultMessage(box, 'تعذّر التقييم', result.findings[0]);
-    box.append(textElement('p', linkScope(assessment), 'risk-summary'), textElement('p', linkPrecaution, 'result-note'));
+    const label = textElement('h3', 'تعذّر التقييم', 'badge-risk');
+    label.dataset.spokenLabel = label.textContent;
+    box.replaceChildren(label, textElement('p', result.findings[0], 'risk-advice'),
+      textElement('p', linkScope(assessment), 'risk-summary'), textElement('p', linkPrecaution, 'result-note'));
     resultActions(box, `تعذّر تقييم الرابط. ${result.findings[0]} ${linkPrecaution}`, 'clearLinkBtn', 'urlInput');
     return;
   }
@@ -303,10 +339,9 @@ function handleUrlAnalysis(share = false) {
   const spokenResult = renderLinkVerdict(box, result, assessment);
 
   const hostLine = linkDomainLine('اسم المضيف ', result.hostname);
-  const domainLine = linkDomainLine('النطاق القابل للتسجيل ', result.registrableDomain || '—');
   const details = document.createElement('details');
   details.className = 'risk-disclosure';
-  details.append(textElement('summary', 'عرض أسباب النتيجة واسم النطاق'), hostLine, domainLine,
+  details.append(textElement('summary', 'عرض أسباب النتيجة واسم المضيف'), hostLine,
     renderReasons([...result.findings, ...result.notes]), verificationNote());
   if (result.findings[0]) {
     box.append(textElement('p', result.findings[0], 'result-note'));
