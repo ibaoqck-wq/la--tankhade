@@ -185,3 +185,12 @@ test('offline training audio supports byte ranges', async () => {
   assert.equal(await response.text(), 'sample');
   assert.deepEqual(app.networkURLs, []);
 });
+
+test('versioned refresh assets retain offline support without intercepting other query URLs', async () => {
+  const app = worker();
+  await app.lifecycle('install');
+  const refreshed = await app.request({url: `${scope}styles.css?v=${shellVersion}`, method: 'GET', mode: 'cors'});
+  assert.equal(await refreshed.text(), shellContents);
+  assert.equal(app.request({url: `${scope}styles.css?v=999`, method: 'GET', mode: 'cors'}), undefined);
+  assert.equal(app.request({url: `${scope}?site-refresh=${shellVersion}`, method: 'GET', mode: 'navigate'}), undefined);
+});

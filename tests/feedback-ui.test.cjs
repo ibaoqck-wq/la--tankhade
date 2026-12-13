@@ -39,7 +39,7 @@ test('places prize, fee, and verification guidance next to the scan result', () 
   assert.doesNotMatch(warning, /href=|\bhttp/);
 });
 test('PWA cache version is advanced for the UI release', () => {
-  assert.match(worker, /const shellVersion = 16;/);
+  assert.match(worker, /const shellVersion = 17;/);
 });
 
 test('white background is consistent on every section and theme cannot turn dark', () => {
@@ -55,4 +55,11 @@ test('white background is consistent on every section and theme cannot turn dark
   assert.doesNotMatch(html, /data-theme-toggle|id="themeToggle"|id="seniorThemeToggle"/);
   assert.match(behavior, /dataset\.theme = 'light'/);
   assert.doesNotMatch(css, /:root\[data-theme="dark"\]/);
+});
+
+test('refreshed white interface loads latest assets even under a legacy worker', () => {
+  for (const asset of ['styles.css', 'experience.css', 'community.css', 'experience.js', 'pwa.js']) {
+    assert.ok(html.includes(`"${asset}?v=17"`), asset);
+  }
+  assert.match(html, /id="refreshSiteLink"[^>]*href="\.\/\?site-refresh=17"/);
 });

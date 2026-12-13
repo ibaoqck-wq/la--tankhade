@@ -5,7 +5,7 @@ const workerScript = new URL('sw.js', scope);
 const trainingAssets = new URL('assets/training/', scope);
 const cachePrefix = `la-tankhade-shell:${scope.href}:`;
 // Increment the version when releasing any of the cached shell files.
-const shellVersion = 16;
+const shellVersion = 17;
 const cacheName = `${cachePrefix}${shellVersion}`;
 const shellFiles = [
   'index.html',
@@ -55,6 +55,9 @@ const shellFiles = [
   'assets/training/call-expert-followup.mp3'
 ].map((path) => new URL(path, scope).href);
 const cacheableFiles = new Set(shellFiles);
+const refreshedShellFiles = new Set([
+  'styles.css', 'experience.css', 'community.css', 'experience.js', 'pwa.js'
+].map((path) => new URL(path, scope).href));
 const pendingShares = new Map();
 const maxPendingShares = 8;
 const maxShareBytes = 128 * 1024;
@@ -241,7 +244,22 @@ async function handleShare(event) {
 self.addEventListener('fetch', (event) => {
   const {request} = event;
   const url = new URL(request.url);
-  if (url.origin !== scope.origin || url.search) return;
+  if (url.origin !== scope.origin) return;
+
+  // Old workers ignore query URLs; the new worker keeps versioned assets available offline.
+  const original = `${url.origin}${url.pathname}`;
+  const revision = url.searchParams.get('v');
+  const validVersionedAsset = url.searchParams.size === 1
+    && revision !== null
+    && /^\d+$/.test(revision)
+    && Number(revision) >= 17
+    && Number(revision) <= shellVersion
+    && refreshedShellFiles.has(original);
+  if (request.method === 'GET' && validVersionedAsset) {
+    event.respondWith(serveShell(request, original));
+    return;
+  }
+  if (url.search) return;
 
   if (url.href === sharePage.href && request.mode === 'navigate') {
     if (request.method === 'POST') event.respondWith(handleShare(event));
