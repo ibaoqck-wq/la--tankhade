@@ -5,9 +5,29 @@ import WebKit
 import Capacitor
 
 @objc(LatenkhadeViewController)
-final class LatenkhadeViewController: CAPBridgeViewController {
+final class LatenkhadeViewController: CAPBridgeViewController, WKUIDelegate {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(LatenkhadeBridge())
+        webView?.configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+        webView?.uiDelegate = self
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        // Capacitor's default popup handler opens the system browser. Allow only the explicit bridge action.
+        return nil
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        guard frame.isMainFrame, viewIfLoaded?.window != nil, presentedViewController == nil else {
+            completionHandler(false)
+            return
+        }
+        let dialog = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+        dialog.addAction(UIAlertAction(title: "إلغاء", style: .cancel) { _ in completionHandler(false) })
+        dialog.addAction(UIAlertAction(title: "تأكيد", style: .default) { _ in completionHandler(true) })
+        present(dialog, animated: true)
     }
 }
 

@@ -46,11 +46,12 @@ public final class LatenkhadeBridge extends Plugin {
                 CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
                 if (text != null && text.length() <= MAX_SHARE_CHARACTERS) shared = text.toString();
             }
+            intent.removeExtra(Intent.EXTRA_TEXT);
+            intent.setClipData(null);
         } catch (RuntimeException ignored) {
             // Malformed app-to-app IPC should fail closed without logging user data.
+            shared = "";
         }
-        intent.removeExtra(Intent.EXTRA_TEXT);
-        intent.setClipData(null);
         pendingShare = shared;
         receivedAt = SystemClock.elapsedRealtime();
         bridge.triggerJSEvent("latenkhadeShareReady", "document");
