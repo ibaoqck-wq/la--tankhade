@@ -28,6 +28,15 @@ const LinkScanner = (() => {
   const SENSITIVE_SUBJECTS = terms('access account award benefit billing bonus card credential details disbursement entitlement fee identity invoice member otp payout payment pin prize profile refund reward session settlement transfer wallet حساب الحساب حسابك هويه الهويه هويتك بيانات بياناتك رمز الرمز تحقق المرور بطاقه البطاقه بطاقتك فاتوره الفاتوره رسوم الرسوم مبلغ المبلغ جائزه الجائزه مكافاه المكافاه مستحقات دفع سداد');
   const CONTEXT_TERMS = terms('address appointment delivery dispatch membership notification package parcel pending record shipment status tracking transaction urgent عنوان العنوان شحن الشحن شحنه الشحنه طرد الطرد توصيل التوصيل معلق عاجل الحين');
   const REFERENCE_PATHS = terms('about api article articles blog catalog catalogue collections docs documentation download downloads faq glossary guide guides handbook help kb knowledge learning library manual notes reference releases research sample samples syllabus technical training tutorial tutorials ارشادات الارشادات تعليم تعليمات دليل الدليل توعويه التوعيه مكتبه امثله');
+  const INFORMATIONAL_SECTIONS = terms('contact contacts helpcenter newsroom news policy policies privacy review reviews status support terms media اخبار الاخبار تواصل الخصوصيه الدعم الاسئله');
+  const REQUEST_ACTIONS = terms('activate approve authenticate authorize claim confirm login logon pay reauthenticate recover redeem renew reset signin submit unlock update validate verification verify تفعيل تاكيد تحقق التحقق توثيق استرجاع استرداد تحديث تجديد ادخل ادفع سداد تسديد دفع وافق');
+  const AUTHORITY_REQUEST_SUBJECTS = terms('account billing card credential fee identity invoice otp password payment pin refund session settlement transfer wallet حساب الحساب حسابك هويه الهويه هويتك بطاقه البطاقه بطاقتك فاتوره الفاتوره رمز الرمز رسوم الرسوم محفظه المحفظه تحويل التحويل مستحقات');
+  const REQUEST_ROUTES = new Set([
+    'authenticate', 'login', 'log in', 'logon', 'otp', 'pay', 'reauthenticate',
+    'reset password', 'sign in', 'signin', 'تسجيل الدخول', 'ادفع', 'سداد', 'تسديد', 'دفع'
+  ]);
+  const HOST_QUALIFIED_ROUTES = terms('activate confirm reset unlock validate verify تفعيل تاكيد تحقق التحقق توثيق');
+  const authorityAliases = collectAuthorityAliases(registry);
   const EXECUTABLE_FILE = /\.(?:apk|appimage|bat|cmd|com|dmg|exe|hta|iso|msi|msix|pkg|ps1|scr|vbs|xapk)$/i;
   const PATH_REDIRECT = /(?:^|\/)(?:go|out|redirect|forward)\/((?:https?:\/\/|\/\/).+)$/i;
   const DISGUISED_FILE = /\.(?:docx?|jpeg|jpe?g|pdf|png|txt|xlsx?)\.[a-z\d]+$/i;
@@ -48,6 +57,7 @@ const LinkScanner = (() => {
     'embedded-reference': 'يظهر عنوان جهة معروفة داخل اسم المضيف، بينما يقع النطاق الفعلي خارج نطاق تلك الجهة.',
     'reference-lookalike': 'يشبه اسم المضيف اسماً لجهة مرجعية، مع اختلاف في الأحرف أو طريقة كتابتها.',
     'near-reference': 'يشبه تهجّي اسم المضيف نطاقاً مسجلاً للجهة، مع اختلاف حرف أو ترتيب حرفين.',
+    'off-domain-brand': 'يظهر اسم جهة مدرجة في السجل ضمن المضيف، بينما يشير مسار الرابط إلى إجراء حساس. تحقّق من المضيف عبر قناة الجهة.',
     'paired-actions': 'يتضمن المسار خطوات متعددة مرتبطة بإجراءات حساسة. تحقق من أن الطلب صادر من القناة التي تستخدمها عادةً.',
     'mixed-script': 'تستخدم إحدى تسميات المضيف أحرفاً متشابهة من أنظمة كتابة مختلفة.',
     'embedded-suffix': 'يظهر امتداد سعودي داخل اسم المضيف في موضع لا يحدد النطاق الفعلي.',
@@ -140,6 +150,53 @@ const LinkScanner = (() => {
     return words.some((word) => vocabulary.has(word));
   }
 
+  function collectAuthorityAliases(entries) {
+    if (!Array.isArray(entries)) return [];
+    return entries.flatMap(({ aliases, domains }) => {
+      const registered = new Set(domains.map(({ host }) => domainBoundary(host)?.registrableDomain).filter(Boolean));
+      if (!registered.size) return [];
+
+      return aliases.flatMap((alias) => {
+        const words = lexicalWords(alias);
+        const joined = words.join('');
+        const minimum = /^\p{Script=Arabic}+$/u.test(joined) ? 3 : 4;
+        return [...joined].length >= minimum ? [{ words, joined, registered }] : [];
+      });
+    });
+  }
+
+  function hasForeignBrandRequest(wordsByLabel, registrableDomain, path) {
+    let request;
+    return authorityAliases.some(({ words, joined, registered }) => !registered.has(registrableDomain) &&
+      wordsByLabel.some((label) => {
+        const matches = label.includes(joined) || label.some((_, start) =>
+          words.every((word, offset) => word === label[start + offset]));
+        if (!matches) return false;
+        if (request === undefined) request = requestEvidence(path);
+        return request === 'direct' || (request === 'qualified' && label.some((word) =>
+          word !== joined && !words.includes(word) && AUTHORITY_REQUEST_SUBJECTS.has(word)));
+      }));
+  }
+
+  function requestEvidence(path) {
+    const segments = path.split('/').filter(Boolean);
+    if (/^(?:ar|en)(?:-[a-z]{2})?$/i.test(segments[0])) segments.shift();
+    const label = lexicalWords(segments[0] || '');
+    // Information sections may describe sensitive workflows without making a request.
+    if (hasTerm(label, REFERENCE_PATHS) || hasTerm(label, INFORMATIONAL_SECTIONS) || label.join('-') === 'open-data') {
+      return null;
+    }
+    const last = (segments.at(-1) || '').replace(/\.(?:aspx?|html?|php)$/i, '');
+    const route = lexicalWords(last).join(' ');
+    if (REQUEST_ROUTES.has(route)) return 'direct';
+
+    const words = segments.flatMap(lexicalWords);
+    const subjects = new Set(words.filter((word) => AUTHORITY_REQUEST_SUBJECTS.has(word)));
+    if (subjects.size && words.some((action) => REQUEST_ACTIONS.has(action) &&
+        (subjects.size > 1 || !subjects.has(action)))) return 'direct';
+    return HOST_QUALIFIED_ROUTES.has(route) ? 'qualified' : null;
+  }
+
   function pathContext(pathname, allHostWords) {
     const pathWords = lexicalWords(pathname);
     const firstSegment = pathname.split('/').find(Boolean) || '';
@@ -221,7 +278,7 @@ const LinkScanner = (() => {
         has('embedded-reference') || has('reference-lookalike') ||
         has('disguised-file') || has('redirect-unsafe-form')) return 'high';
 
-    if (has('near-reference') || has('paired-actions') ||
+    if (has('off-domain-brand') || has('near-reference') || has('paired-actions') ||
         (has('embedded-suffix') && context.contextual) ||
         (has('mixed-script') && (context.contextual || context.visualMix)) ||
         (has('hidden-text') && (!context.reference || context.workflow)) ||
@@ -288,9 +345,10 @@ const LinkScanner = (() => {
     const identity = authorityMatcher?.inspectHost(hostname, registry) ?? null;
     const rawHostname = authority.slice(authority.lastIndexOf('@') + 1).replace(/:\d+$/, '');
     const readableLabels = ipv4 || ipv6 ? [] : labels.map(decodeDnsLabel);
+    const wordsByLabel = readableLabels.map(lexicalWords);
     const sourceLocal = isNonPublicHost(hostname, ipv4, ipv6) || isDocumentationAddress(hostname);
     const path = decodeLayers(parsed.pathname);
-    const context = pathContext(path, readableLabels.flatMap(lexicalWords));
+    const context = pathContext(path, wordsByLabel.flat());
     const signals = new Set();
     const notes = [];
     const add = signals.add.bind(signals);
@@ -305,6 +363,9 @@ const LinkScanner = (() => {
     if (!explicitProtocol) notes.push('لم يحدد الرابط بروتوكولاً. استُخدم HTTPS لقراءة بنيته محلياً.');
 
     if (identity?.evidence) add(identity.evidence);
+    if (identity?.status === 'none' && hasForeignBrandRequest(wordsByLabel, boundary?.registrableDomain, path)) {
+      add('off-domain-brand');
+    }
     if (readableLabels.some(looksMixed)) {
       add('mixed-script');
       context.visualMix = readableLabels.some((label) => looksMixed(label) && /^[a-z\d-]+$/.test(visualSkeleton(label)));

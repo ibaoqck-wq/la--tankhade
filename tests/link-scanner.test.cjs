@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const { inspectUrl, MAX_URL_LENGTH } = require('../link-scanner.js');
 
 const fixtureRegistry = [{
-  id: 'atlas', name: 'منصة السجلات التجريبية', aliases: ['atlas', 'records'],
+  id: 'atlas', name: 'منصة السجلات التجريبية', aliases: ['atlas', 'أطلس', 'records', 'North Archive'],
   domains: [
     { host: 'atlas.example.com', scope: 'exact' },
     { host: 'services.example.com', scope: 'subdomains' }
@@ -117,10 +117,62 @@ test('reports authority evidence without suppressing structural alerts on matchi
 test('keeps generic country-suffix and action patterns separate from authority identity', () => {
   check('https://registry.gov.sa.placeholder.example/reference/suffix', 'unknown', 'embedded-suffix');
   check('https://registry.gov.sa.placeholder.example/verify/identity', 'medium', 'embedded-suffix');
-  const alias = check('https://absher-account.placeholder.example/verify', 'unknown', 'sensitive-action');
+  const alias = check('https://business-account.fixture.example/verify', 'unknown', 'sensitive-action');
   assert.equal(alias.identity.status, 'none');
   check('https://payout-support.com.sa.placeholder.example/action/confirm', 'medium', 'embedded-suffix');
   check('https://public.example/guide/about-haseen', 'unknown');
+});
+
+test('requires an independent sensitive request before raising an off-site authority alias', () => {
+  const inspect = loadClassicScanner(fixtureRegistry);
+  for (const input of [
+    'https://atlas-notice.example.net/en/login',
+    'https://atlas-account.example.net/verify.php',
+    'https://atlas-notice.example.net/session/update/account',
+    'https://northarchive-panel.example.net/pay',
+    'https://north-archive-panel.example.net/sign-in',
+    'https://أطلس-حساب.example.net/التحقق'
+  ]) {
+    const result = inspect(input);
+    assert.equal(result.identity.status, 'none', input);
+    assert.equal(result.riskLevel, 'medium', input);
+    assert.ok(result.evidence.includes('off-domain-brand'), input);
+  }
+});
+
+test('keeps navigation, documentation, query values, and partial names out of the alias cue', () => {
+  const inspect = loadClassicScanner(fixtureRegistry);
+  for (const input of [
+    'https://atlas-notice.example.net/appointment',
+    'https://atlas-notice.example.net/status',
+    'https://atlas-notice.example.net/verify',
+    'https://atlas-details.example.net/verify/details',
+    'https://atlas-account.example.net/en-US/help/login',
+    'https://atlas-account.example.net/ar/news/verify',
+    'https://atlas-notice.example.net/signup?view=login#pay',
+    'https://atrium.example.org/atlas/login',
+    'https://myatlas-panel.example.net/pay',
+    'https://north-community-archive.example.net/sign-in'
+  ]) {
+    const result = inspect(input);
+    assert.equal(result.riskLevel, 'unknown', input);
+    assert.ok(!result.evidence.includes('off-domain-brand'), input);
+  }
+});
+
+test('keeps official scope and a shared registrable boundary separate from an alias request', () => {
+  const inspect = loadClassicScanner(fixtureRegistry);
+  for (const [input, status] of [
+    ['https://atlas.example.com/login', 'exact'],
+    ['https://atlas.services.example.com/login', 'scoped-subdomain'],
+    ['https://atlas.preview.atlas.example.com/login', 'unlisted-subdomain'],
+    ['https://atlas-panel.example.com/login', 'none']
+  ]) {
+    const result = inspect(input);
+    assert.equal(result.identity.status, status, input);
+    assert.ok(!result.evidence.includes('off-domain-brand'), input);
+    assert.ok(!result.evidence.includes('near-reference'), input);
+  }
 });
 
 test('detects homographs consistently for Unicode and ASCII representations', () => {
