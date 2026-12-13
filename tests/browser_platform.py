@@ -281,7 +281,32 @@ def check_study(page):
     expect(page.locator("#impact-needs-status")).to_contain_text("سُجّل")
 
 
-def check_page(browser, site, profile, use_flask, axe_path):
+def check_theme_accessibility(browser, site, profile, axe_source):
+    for theme in ("light", "dark"):
+        # Each audit measures its own rendered document and theme from the first paint.
+        with browser.new_context(**profile, reduced_motion="reduce", color_scheme=theme) as context:
+            context.route(lambda url: not url.startswith(site), lambda route: route.abort())
+            page = context.new_page()
+            page.goto(site, wait_until="load")
+            expect(page.locator("html")).to_have_attribute("data-theme", theme)
+            page.evaluate("document.fonts.ready")
+            page.locator("#urlInput").fill("https://entry.example/check")
+            page.locator("#checkLinkBtn").click()
+            expect(page.locator("#linkResult")).to_contain_text("لا تتوفر أدلة كافية للحكم")
+            clear_link = page.locator("#clearLinkBtn")
+            expect(clear_link).to_be_visible()
+            assert clear_link.evaluate("(button) => getComputedStyle(button).backgroundColor !== 'rgba(0, 0, 0, 0)'")
+            page.evaluate(axe_source)
+            findings = page.evaluate("""async () => {
+                const result = await axe.run({runOnly: {
+                    type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
+                }});
+                return result.violations.map(({id, nodes}) => [id, nodes.map(({target, failureSummary}) => ({target, failureSummary}))]);
+            }""")
+            assert not findings, (theme, findings)
+
+
+def check_page(browser, site, profile, use_flask):
     context = browser.new_context(**profile, reduced_motion="reduce", color_scheme="light")
     page = context.new_page()
     errors = []
@@ -382,22 +407,6 @@ def check_page(browser, site, profile, use_flask, axe_path):
         assert not errors, errors
         assert not outside, outside
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-        if axe_path:
-            page.evaluate(Path(axe_path).read_text(encoding="utf-8"))
-            for theme in ("light", "dark"):
-                choose_theme(page, theme)
-                clear_link = page.locator("#clearLinkBtn")
-                expect(clear_link).to_be_visible()
-                assert clear_link.evaluate("(button) => getComputedStyle(button).backgroundColor !== 'rgba(0, 0, 0, 0)'")
-                findings = page.evaluate(
-                    """async () => {
-                        const result = await axe.run({runOnly: {
-                            type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
-                        }});
-                        return result.violations.map(({id, nodes}) => [id, nodes.map(({target, failureSummary}) => ({target, failureSummary}))]);
-                    }"""
-                )
-                assert not findings, (theme, findings)
     finally:
         context.close()
 
@@ -409,6 +418,7 @@ def main():
     parser.add_argument("--mode", choices=("static", "flask", "both"), default="both")
     parser.add_argument("--axe", help="Optional local axe.min.js input. No external browser script requests.")
     args = parser.parse_args()
+    axe_source = Path(args.axe).read_text(encoding="utf-8") if args.axe else None
     with sync_playwright() as playwright:
         browser_type = getattr(playwright, args.engine)
         launch = {"timeout": 25_000}
@@ -429,7 +439,10 @@ def main():
                     continue
                 with local_site(use_flask) as site:
                     for name, profile in profiles:
-                        check_page(browser, site, profile, use_flask, args.axe)
+                        if axe_source:
+                            check_theme_accessibility(browser, site, profile, axe_source)
+                        else:
+                            check_page(browser, site, profile, use_flask)
                         print(f"{args.engine} {browser.version} | {'Flask' if use_flask else 'Pages subpath'} | {name}: passed")
 
 
