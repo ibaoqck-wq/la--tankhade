@@ -39,5 +39,5 @@ test('places prize, fee, and verification guidance next to the scan result', () 
   assert.doesNotMatch(warning, /href=|\bhttp/);
 });
 test('PWA cache version is advanced for the UI release', () => {
-  assert.match(worker, /const shellVersion = 14;/);
+  assert.match(worker, /const shellVersion = 15;/);
 });
