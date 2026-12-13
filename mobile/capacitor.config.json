@@ -1,9 +1,24 @@
 {
   "appId": "sa.latenkhade.awareness",
-  "appName": "لا تنخدع",
+  "appName": "لاتنخدع",
   "webDir": "www",
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "iosScheme": "capacitor",
+    "hostname": "localhost",
+    "cleartext": false,
+    "allowNavigation": []
   },
-  "plugins": {}
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "ios": {
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "CapacitorHttp": { "enabled": false },
+    "CapacitorCookies": { "enabled": false }
+  }
 }

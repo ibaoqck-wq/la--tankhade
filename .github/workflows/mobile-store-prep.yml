@@ -3,6 +3,7 @@ name: Mobile store scaffold checks
 on:
   push:
     branches:
+      - unified-platform-dec-2026
       - mobile-store-foundation
   pull_request:
     paths:
@@ -28,14 +29,18 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Check mobile configuration and scripts
+      - name: Install and audit locked Capacitor dependencies
+        working-directory: mobile
         run: |
-          node --check mobile/scripts/sync-web.mjs
-          node --test mobile/tests/*.test.mjs
-          node mobile/scripts/sync-web.mjs
-      - name: Verify packaged content excludes PWA registration
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm audit
+      - name: Test and assemble the native asset bundle
+        working-directory: mobile
         run: |
-          test -f mobile/www/index.html
-          test -f mobile/www/link-scanner.js
-          test -f mobile/www/assets/pwa/icon-512.png
-          ! grep -q 'src="pwa.js"' mobile/www/index.html
+          npm run test:prep
+          npm run sync:web
+          test -f www/index.html
+          test -f www/authority-registry.js
+          test -f www/authority-identity.js
+          test -f www/native-bridge.js
+          ! grep -q 'src="pwa.js"' www/index.html
