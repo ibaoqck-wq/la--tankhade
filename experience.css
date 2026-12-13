@@ -8,41 +8,28 @@
 }
 
 :root:not(.high-contrast) {
-  --bg-page: #f9f8f4;
+  --bg-page: #ffffff;
   --bg-tint: #f0efea;
-  --hero-bg: #fffdf7;
+  --hero-bg: #ffffff;
   --text-main: #25222a;
   --text-muted: #56505d;
   --border: #d9d4ce;
-  --landing-glow: #f3e7ce;
+  --landing-glow: transparent;
 }
 
-:root[data-theme="dark"]:not(.high-contrast) {
-  --bg-page: #1a191d;
-  --bg-surface: #252429;
-  --bg-tint: #302e35;
-  --hero-bg: #262429;
-  --text-main: #f7f3ef;
-  --text-muted: #d8d0d8;
-  --border: #716b74;
-  --landing-glow: #352d28;
-}
+
 
 :root:not(.high-contrast) .scan-workspace {
-  --bg-surface: #fdfbff;
+  --bg-surface: #ffffff;
   --bg-tint: #f1eaf8;
   --border: #d8c9e6;
 }
 
-:root[data-theme="dark"]:not(.high-contrast) .scan-workspace {
-  --bg-surface: #21182d;
-  --bg-tint: #2b2038;
-  --border: #6f5a84;
-}
+
 
 :root:not(.high-contrast) .message-section {
   --bg-tint: #e5f4f3;
-  --bg-surface: #faffff;
+  --bg-surface: #ffffff;
   --primary: #14646a;
   --primary-dark: #0b4d54;
   --button-bg: #12636a;
@@ -51,20 +38,11 @@
   --border: #9dc7c9;
 }
 
-:root[data-theme="dark"]:not(.high-contrast) .message-section {
-  --bg-tint: #172f36;
-  --bg-surface: #203b44;
-  --primary: #94e6de;
-  --primary-dark: #c4f5ef;
-  --button-bg: #96e4db;
-  --button-ink: #123638;
-  --focus-ring: #9eede3;
-  --border: #60878b;
-}
+
 
 :root:not(.high-contrast) :is(.challenge-workspace, #training) {
   --bg-tint: #fff3d9;
-  --bg-surface: #fffdf7;
+  --bg-surface: #ffffff;
   --primary: #86541f;
   --primary-dark: #673e17;
   --button-bg: #784529;
@@ -74,21 +52,11 @@
   --training-edge: #31675d;
 }
 
-:root[data-theme="dark"]:not(.high-contrast) :is(.challenge-workspace, #training) {
-  --bg-tint: #34291f;
-  --bg-surface: #30271f;
-  --primary: #f7cd91;
-  --primary-dark: #ffe5b9;
-  --button-bg: #f7c98b;
-  --button-ink: #352019;
-  --focus-ring: #f6cf9c;
-  --border: #8a7355;
-  --training-edge: #7cc4b5;
-}
+
 
 :root:not(.high-contrast) .community-section {
   --bg-tint: #f8eae1;
-  --bg-surface: #fffaf7;
+  --bg-surface: #ffffff;
   --primary: #834531;
   --primary-dark: #673323;
   --button-bg: #804736;
@@ -97,16 +65,7 @@
   --border: #d8b6a9;
 }
 
-:root[data-theme="dark"]:not(.high-contrast) .community-section {
-  --bg-tint: #372821;
-  --bg-surface: #402f27;
-  --primary: #f3c1ae;
-  --primary-dark: #ffe1d3;
-  --button-bg: #f0beaa;
-  --button-ink: #402419;
-  --focus-ring: #f5c7b6;
-  --border: #9b7164;
-}
+
 
 header .nav-wrap {
   gap: var(--space-control);
@@ -126,8 +85,7 @@ header .nav-wrap {
 
 .experience-hero {
   padding-block: clamp(1.65rem, 5vw, 4.5rem);
-  background: radial-gradient(ellipse at right top, var(--landing-glow, transparent), transparent 48%),
-    linear-gradient(165deg, var(--hero-bg), var(--bg-page) 85%);
+  background: #ffffff;
   color: var(--text-main);
 }
 
@@ -290,7 +248,7 @@ header .nav-wrap {
 }
 
 :root:not(.high-contrast) .prize-warning { --prize-bg: #fff6e2; }
-:root[data-theme="dark"]:not(.high-contrast) .prize-warning { --prize-bg: #35291f; }
+
 
 .prize-symbol {
   display: grid;
@@ -348,7 +306,7 @@ header .nav-wrap {
 }
 
 .message-section {
-  background: var(--bg-tint);
+  background: #ffffff;
   border-block: 1px solid var(--border);
 }
 
@@ -362,7 +320,7 @@ header .nav-wrap {
 }
 
 #training {
-  background: var(--bg-tint);
+  background: #ffffff;
 }
 
 #training .training-panel {
@@ -606,15 +564,6 @@ header .nav-wrap {
   .scan-actions .btn { width: 100%; white-space: normal; }
 }
 
-#site-navigation [data-theme-toggle] {
-  min-height: 44px;
-}
-
-[data-theme-toggle][aria-pressed="true"] {
-  background: var(--button-bg);
-  color: var(--button-ink);
-}
-
 .link-identity {
   display: grid;
   gap: 0.25rem;
@@ -633,56 +582,21 @@ header .nav-wrap {
   font-weight: 700;
 }
 
-:root[data-theme="dark"] .accessibility-tools :focus-visible,
-:root[data-theme="dark"].high-contrast :focus-visible {
-  outline-color: var(--focus-ring);
-}
 
-:root[data-theme="dark"] .badge-risk.risk-high {
-  color: #ffd0d8;
-  background: #4a2335;
-  border-color: #be788d;
-}
 
-:root[data-theme="dark"] .badge-risk.risk-med {
-  color: #ffe1a7;
-  background: #49351d;
-  border-color: #bc9155;
-}
 
-:root[data-theme="dark"] .badge-risk.risk-low {
-  color: #b7efd0;
-  background: #193a31;
-  border-color: #6ba992;
-}
+
+
+
+
 
 :root.high-contrast {
   --button-bg: #432969;
   --focus-ring: #4a2580;
 }
 
-:root[data-theme="dark"].high-contrast {
-  --bg-page: #100b16;
-  --bg-surface: #16101d;
-  --bg-tint: #21172c;
-  --hero-bg: #241932;
-  --primary: #f0dfff;
-  --primary-dark: #f5e9ff;
-  --button-bg: #eed9ff;
-  --button-ink: #21102d;
-  --focus-ring: #ffdf92;
-  --text-main: #fff;
-  --text-muted: #f4eaff;
-  --border: #ac98bf;
-  --danger: #77252c;
-  --success: #b2f7cd;
-}
 
-:root[data-theme="dark"].high-contrast :is(body, .official-box, .phone-frame, .pill) {
-  background: var(--bg-page);
-}
 
-:root[data-theme="dark"].high-contrast #highContrastBtn[aria-pressed="true"] {
-  background: var(--button-bg);
-  color: var(--button-ink);
-}
+
+
+

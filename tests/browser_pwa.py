@@ -121,15 +121,13 @@ def check_accessibility(page):
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
     page.set_viewport_size({'width': 390, 'height': 844})
     page.locator('#seniorTextSize').select_option('large')
-    page.locator('#seniorThemeToggle').click()
-    expect(page.locator('html')).to_have_attribute('data-theme', 'dark')
-    expect(page.locator('#themeToggle')).to_have_attribute('aria-pressed', 'true')
+    expect(page.locator('html')).to_have_attribute('data-theme', 'light')
+    expect(page.locator('[data-theme-toggle]')).to_have_count(0)
     page.locator('#highContrastBtn').click()
     expect(page.locator('#highContrastBtn')).to_have_attribute('aria-pressed', 'true')
     assert page.evaluate('document.documentElement.classList.contains("high-contrast")')
     page.locator('#highContrastBtn').click()
     expect(page.locator('#highContrastBtn')).to_have_attribute('aria-pressed', 'false')
-    page.locator('#seniorThemeToggle').click()
     expect(page.locator('html')).to_have_attribute('data-theme', 'light')
 
     with no_scan_requests(page):

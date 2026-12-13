@@ -250,21 +250,6 @@ def check_local_url_verdicts(page):
     assert trusted_heading == "تهديد معروف", trusted_heading
 
 
-def choose_theme(page, theme):
-    menu = page.locator("#site-menu-toggle")
-    if menu.is_visible() and menu.get_attribute("aria-expanded") == "false":
-        menu.click()
-    control = page.locator("#themeToggle")
-    expected = "true" if theme == "dark" else "false"
-    if control.get_attribute("aria-pressed") != expected:
-        control.click()
-    expect(control).to_have_attribute("aria-pressed", expected)
-    expect(page.locator("html")).to_have_attribute("data-theme", theme)
-    if menu.is_visible():
-        control.press("Escape")
-        expect(menu).to_have_attribute("aria-expanded", "false")
-
-
 def check_study(page):
     expect(page.locator("#impact-context")).to_contain_text("هذا المتصفح")
     page.locator("#impact-new-code").click()
@@ -285,12 +270,15 @@ def check_study(page):
 
 def check_theme_accessibility(browser, site, profile, axe_source):
     for theme in ("light", "dark"):
-        # Each audit measures its own rendered document and theme from the first paint.
+        # The white appearance must remain consistent with dark system preference.
         with browser.new_context(**profile, reduced_motion="reduce", color_scheme=theme) as context:
             context.route(lambda url: not url.startswith(site), lambda route: route.abort())
             page = context.new_page()
             page.goto(site, wait_until="load")
-            expect(page.locator("html")).to_have_attribute("data-theme", theme)
+            expect(page.locator("html")).to_have_attribute("data-theme", "light")
+            for section in ("body", ".experience-hero", ".message-section", "#training", ".community-section", ".response-section", ".initiative-section", ".top-utility-bar"):
+                background = page.locator(section).first.evaluate("(node) => getComputedStyle(node).backgroundColor")
+                assert background == "rgb(255, 255, 255)", (theme, section, background)
             page.evaluate("document.fonts.ready")
             page.locator("#urlInput").fill("https://entry.example/check")
             page.locator("#checkLinkBtn").click()
@@ -340,9 +328,8 @@ def check_page(browser, site, profile, use_flask):
         check_first_visit(page)
         expect(page.locator(".brand-title")).to_have_text("لاتنخدع")
         expect(page.locator(".brand>.brand-badge, .brand svg, .brand img")).to_have_count(0)
-        choose_theme(page, "dark")
-        expect(page.locator("#seniorThemeToggle")).to_have_attribute("aria-pressed", "true")
-        choose_theme(page, "light")
+        expect(page.locator("html")).to_have_attribute("data-theme", "light")
+        expect(page.locator("[data-theme-toggle]")).to_have_count(0)
         page.locator("#seniorToggle").click()
         expect(page.locator("#seniorToggle")).to_have_attribute("aria-pressed", "true")
         page.locator("#highContrastBtn").click()
