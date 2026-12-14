@@ -50,6 +50,7 @@ def press_voice(page):
     page.locator('#voiceCommandBtn').click()
     assert page.evaluate('mockRecognition.at(-1).started')
     assert page.evaluate('mockRecognition.at(-1).lang') == 'ar-SA'
+    assert page.evaluate('mockRecognition.at(-1).maxAlternatives') == 1
 
 
 def started(page):
@@ -120,7 +121,6 @@ def check_unsafe_results_and_missing_values(page):
     for alternatives in [
         ('افتح الرابط', 'افحص الرابط'),
         ('لا تفحص الرابط', 'ابحث الرابط'),
-        ('افحص الرابط', 'اقرأ النتيجة'),
     ]:
         with no_scan_requests(page):
             started(page)
@@ -129,6 +129,21 @@ def check_unsafe_results_and_missing_values(page):
             expect(button).to_have_attribute('aria-pressed', 'false')
             assert page.evaluate('voiceTriggeredScans') == n
             assert page.evaluate('mockSpoken.length') == 0
+
+    # Safari prefers its top result; lower confidence alternatives must not veto a scan.
+    with no_scan_requests(page):
+        started(page)
+        voice_result(page, 'افحص الرابط', 'اقرأ النتيجة')
+        expect(status).to_contain_text('ظهرت نتيجة الفحص')
+        assert page.evaluate('voiceTriggeredScans') == n + 1
+    n += 1
+
+    with no_scan_requests(page):
+        started(page)
+        voice_result(page, chr(0x200f) + 'افحص الرابط' + chr(0x200e), 'افتح الرابط')
+        expect(status).to_contain_text('ظهرت نتيجة الفحص')
+        assert page.evaluate('voiceTriggeredScans') == n + 1
+    n += 1
 
     page.locator('#voiceCommandText').fill('شيكي الرابط')
     page.locator('#voiceCommandRunBtn').click()
