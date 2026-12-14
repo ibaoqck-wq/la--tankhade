@@ -261,34 +261,43 @@
     if (session && resetListening(session, message)) session.abort();
   }
 
+  // Keep voice intent recognition on-device and bound to a small set of safe actions.
+  // Dictation may hear «ابحث الرابط» instead of «افحص الرابط» on iPhone.
+  function classifyVoiceCommand(raw) {
+    if (typeof raw !== 'string' || raw.length > 80) return '';
+    const normalized = raw.normalize('NFKC')
+      .replace(/[\u0610-\u061A\u0640\u064B-\u065F\u0670]/gu, '')
+      .replace(/[أإآٱ]/gu, 'ا').replace(/ى/gu, 'ي')
+      .replace(/[.,!?؟،؛:…]+/gu, ' ').replace(/\s+/gu, ' ').trim();
+    const command = normalized
+      .replace(/^(?:(?:ممكن|طيب|ياليت|يا ليت|لو سمحت|تكفى|تكفين|ابي|ابغى|ابغا|اريد|بغيت|بالله)\s+){1,3}/u, '')
+      .replace(/\s+(?:لو سمحت|تكفى|تكفين|بالله|الحين|الان)$/u, '')
+      .trim();
+    // An ambiguous request to open a link must never be treated as permission to visit it.
+    if (/^(?:افحص|افحصي|فحص|شيك|شيكي|ابحث|ابحثي|بحث|تحقق)(?:\s+لي)?(?:\s+(?:عن|على))?(?:\s+هذا)?\s+(?:ال)?(?:رابط|لينك|موقع)$/u.test(command)
+      || /^(?:افحص|افحصي|فحص)$/u.test(command)) return 'scan';
+    if (/^(?:اقرا|اقري|قول|قولي|اسمع|سمعني|اعد|عيد|وش|ايش)(?:\s+لي)?\s+(?:ال)?(?:نتيجة|نتيجه|فحص|قراءة|قراءه)$/u.test(command)
+      || /^(?:اعد القراءة|اعد القراءه|عيد القراءة|عيد القراءه)$/u.test(command)) return 'read';
+    if (/^(?:ساعدني|مساعدة|مساعده|احتاج مساعدة|احتاج مساعده)$/u.test(command)) return 'help';
+    if (/^(?:اوقف|وقف|وقفي|اسكت)(?:\s+لي)?\s+(?:ال)?(?:صوت|قراءة|قراءه)$/u.test(command)) return 'stop';
+    return '';
+  }
+
   function runVoiceCommand(raw) {
-    const command = raw?.length <= 60
-      ? raw.replace(/[\u0610-\u061A\u0640\u064B-\u065F\u0670]/gu, '')
-        .replace(/[أإآٱ]/gu, 'ا').replace(/[.،?!؟]/gu, '').replace(/\s+/gu, ' ').trim()
-      : '';
-    switch (command) {
-      case 'افحص الرابط':
-      case 'فحص الرابط':
-      case 'افحص':
-      case 'افحصي الرابط':
-      case 'افحص لي الرابط':
-      case 'شيك الرابط':
-      case 'شيكي الرابط':
-      case 'شيك على الرابط':
-        scan(simpleInput.value.trim() ? simpleInput.value : mainInput.value);
+    switch (classifyVoiceCommand(raw)) {
+      case 'scan': {
+        const link = simpleInput.value.trim() ? simpleInput.value : mainInput.value;
+        if (!link.trim()) {
+          simpleResult.textContent = 'ألصق الرابط أولاً، ثم قل «افحص الرابط».';
+          return 'فهمت طلب فحص الرابط، لكن لم تضع رابطاً بعد. الصقه أولاً.';
+        }
+        scan(link);
         return 'نُفّذ أمر فحص الرابط.';
-      case 'اقرا النتيجة':
-      case 'اسمع النتيجة':
-      case 'اعد القراءة':
-      case 'اقري النتيجة':
-      case 'قول النتيجة':
-      case 'قولي النتيجة':
-      case 'وش النتيجة':
-      case 'ايش النتيجة':
+      }
+      case 'read':
         speakResult();
         return 'نُفّذ أمر قراءة النتيجة.';
-      case 'ساعدني':
-      case 'مساعدة':
+      case 'help':
         if (help) {
           help.open = true;
           help.querySelector('summary').focus();
@@ -296,13 +305,11 @@
           window.location.hash = 'what-to-do';
         }
         return 'ظهرت خطوات المساعدة.';
-      case 'اوقف الصوت':
-      case 'اوقف القراءة':
-      case 'وقف القراءة':
+      case 'stop':
         stopSpeaking();
         return 'نُفّذ أمر إيقاف القراءة.';
       default:
-        return 'لم يُفهم الأمر. جرّب «افحص الرابط» أو استخدم الأزرار.';
+        return 'لم يُفهم الأمر. جرّب «افحص الرابط» أو «ابحث الرابط»، أو استخدم الأزرار.';
     }
   }
 
@@ -350,7 +357,7 @@
       session.lang = 'ar-SA';
       session.continuous = false;
       session.interimResults = false;
-      session.maxAlternatives = 1;
+      session.maxAlternatives = 3;
       session.onstart = () => {
         if (listening === session) {
           clearTimeout(startTimer);
@@ -359,9 +366,15 @@
       };
       session.onresult = (event) => {
         if (listening !== session) return;
-        const transcript = event.results[event.resultIndex]?.[0]?.transcript;
-        if (typeof transcript === 'string') dictatedCommand.value = transcript.slice(0, 80);
-        resetListening(session, runVoiceCommand(transcript));
+        const result = event.results?.[event.resultIndex ?? 0];
+        const alternatives = Array.from(result || [], (item) => item?.transcript)
+          .filter((text) => typeof text === 'string' && text.trim());
+        const transcript = alternatives.find((text) => classifyVoiceCommand(text))
+          || alternatives[0] || '';
+        dictatedCommand.value = transcript.slice(0, 80);
+        const outcome = runVoiceCommand(transcript);
+        const heard = transcript ? `سمعت «${transcript.slice(0, 80)}». ` : 'لم تُلتقط كلمات واضحة. ';
+        resetListening(session, heard + outcome);
       };
       session.onerror = ({error}) => resetListening(session, listeningError(error));
       session.onend = () => resetListening(session, 'انتهى الاستماع دون أمر. جرّب مجدداً أو استخدم الإملاء من لوحة المفاتيح.');
