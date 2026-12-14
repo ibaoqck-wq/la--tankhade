@@ -91,6 +91,27 @@ def check_event_order(page):
     assert status.text_content() == previous
 
 
+def check_repeated_iphone_transcript(page):
+    """Regress the user's exact live iPhone result: repeated scan commands."""
+    link = page.locator('#simpleScanInput')
+    link.fill(TEST_LINK)
+    previous_scans = page.evaluate('voiceTriggeredScans')
+    with no_scan_requests(page):
+        started(page)
+        voice_result(page, 'افحص الرابط افحص الرابط افحص الرابط ابحث الرابط')
+        expect(page.locator('#voiceHeardText')).to_contain_text('افحص الرابط افحص الرابط افحص الرابط ابحث الرابط')
+        expect(page.locator('#voiceCommandStatus')).to_contain_text('ظهرت نتيجة الفحص')
+        expect(page.locator('#metaHost')).to_have_text('example.org')
+        assert page.evaluate('voiceTriggeredScans') == previous_scans + 1
+
+    previous_scans = page.evaluate('voiceTriggeredScans')
+    with no_scan_requests(page):
+        started(page)
+        voice_result(page, 'افحص الرابط لا تفحص الرابط')
+        expect(page.locator('#voiceCommandStatus')).to_contain_text('لم يُفهم')
+        assert page.evaluate('voiceTriggeredScans') == previous_scans
+
+
 def check_unsafe_results_and_missing_values(page):
     link = page.locator('#simpleScanInput')
     status = page.locator('#voiceCommandStatus')
@@ -387,6 +408,7 @@ def main():
                 page = context.new_page()
                 enter(page, site)
                 check_event_order(page)
+                check_repeated_iphone_transcript(page)
                 check_unsafe_results_and_missing_values(page)
                 check_error_end_timeout(page)
                 check_cancellation_and_diagnostics(page)

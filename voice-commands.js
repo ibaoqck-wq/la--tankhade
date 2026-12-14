@@ -23,14 +23,40 @@ const LatenkhadeVoiceCommands = (() => {
     return INTENTS.find(([, pattern]) => pattern.test(command))?.[0] || '';
   }
 
+  // Mobile speech recognizers sometimes return several repetitions of one command
+  // in a single transcript. Only fold them when every word is explained by
+  // recognized commands of the SAME intent; never discard a negation or new action.
+  function repeatedIntentFor(text) {
+    if (!text || UNSAFE.test(text)) return '';
+    const words = text.split(' ');
+    if (words.length < 2 || words.length > 24) return '';
+
+    function parseFrom(index, intent, count) {
+      if (index === words.length) return count >= 2 ? intent : '';
+      if (count >= 6) return '';
+      for (let end = index + 1; end <= Math.min(index + 8, words.length); end++) {
+        const next = intentFor(words.slice(index, end).join(' '));
+        if (!next || (intent && next !== intent)) continue;
+        const result = parseFrom(end, next, count + 1);
+        if (result) return result;
+      }
+      return '';
+    }
+    return parseFrom(0, '', 0);
+  }
+
+  function recognizeIntent(text) {
+    return intentFor(text) || repeatedIntentFor(text);
+  }
+
   function choose(alternatives) {
     const raw = Array.isArray(alternatives) ? alternatives.slice(0, 3) : [];
     const heard = raw.find((text) => typeof text === 'string' && text.trim()) || '';
     const normalized = raw.map(normalize);
-    const primary = intentFor(normalize(heard));
+    const primary = recognizeIntent(normalize(heard));
     const blocked = normalized.some((text) => UNSAFE.test(text));
     const disagreement = primary && normalized.some((text) => {
-      const candidate = intentFor(text);
+      const candidate = recognizeIntent(text);
       return candidate && candidate !== primary;
     });
     return { intent: blocked || disagreement ? '' : primary, heard: heard.slice(0, MAX_TEXT) };

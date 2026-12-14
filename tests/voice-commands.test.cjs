@@ -23,3 +23,22 @@ test('the engine rejects negation, competing actions, and an unsafe higher or lo
   ]) assert.equal(choose(input).intent, '', input.join(' / '));
   assert.deepEqual(choose(['ابحث الرابط', 'افحص الرابط']), { intent: 'scan', heard: 'ابحث الرابط' });
 });
+
+test('repeated Safari transcription runs one scan intent without loosening unsafe commands', () => {
+  const repeated = 'افحص الرابط افحص الرابط افحص الرابط ابحث الرابط';
+  assert.equal(choose([repeated]).intent, 'scan');
+  assert.equal(choose([repeated]).heard, repeated);
+  for (const phrase of [
+    'افحص الرابط ابحث الرابط', 'شيكي الرابط افحص الرابط شيك الرابط',
+    'اسمعني النتيجة اقرا النتيجة', 'ساعديني مساعده', 'وقفي الصوت اوقفي القراءه'
+  ]) assert.notEqual(choose([phrase]).intent, '', phrase);
+  for (const phrase of [
+    'افحص الرابط لا تفحص الرابط',
+    'افحص الرابط افتح الرابط',
+    'افحص الرابط شارك الرابط',
+    'افحص الرابط اقرأ النتيجة',
+    'ابحث الرابط لا ابحث الرابط',
+    'افحص الرابط افتح الرابط افحص الرابط',
+    'افحص الرابط '.repeat(20)
+  ]) assert.equal(choose([phrase]).intent, '', phrase);
+});
