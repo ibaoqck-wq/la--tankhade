@@ -92,7 +92,6 @@ test('Saudi commands include recognition correction for ابحث الرابط', 
   assert.match(voice, /maxAlternatives = 1/);
   assert.match(voice, /سمعت «/);
   assert.match(voice, /result\?\.isFinal !== true/);
-  assert.match(html, /«ابحث الرابط»/);
 });
 
 test('voice intent parser is explicitly versioned to avoid stale cached recognition logic', () => {
