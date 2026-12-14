@@ -39,7 +39,7 @@ test('places prize, fee, and verification guidance next to the scan result', () 
   assert.doesNotMatch(warning, /href=|\bhttp/);
 });
 test('PWA cache version is advanced for the UI release', () => {
-  assert.match(worker, /const shellVersion = 22;/);
+  assert.match(worker, /const shellVersion = 23;/);
 });
 
 test('white background is consistent on every section and theme cannot turn dark', () => {
@@ -61,7 +61,7 @@ test('refreshed white interface loads latest assets even under a legacy worker',
   for (const asset of ['styles.css', 'experience.css', 'community.css', 'experience.js', 'pwa.js']) {
     assert.ok(html.includes(`"${asset}?v=17"`), asset);
   }
-  assert.match(html, /id="refreshSiteLink"[^>]*href="\.\/\?site-refresh=22"/);
+  assert.match(html, /id="refreshSiteLink"[^>]*href="\.\/\?site-refresh=23"/);
 });
 
 test('voice command gives a dictated-text fallback and explains mic limitations', () => {
@@ -69,7 +69,7 @@ test('voice command gives a dictated-text fallback and explains mic limitations'
   assert.match(html, /id="voiceCommandText"[^>]*maxlength="80"/);
   assert.match(html, /id="voiceCommandRunBtn"[^>]*>نفّذ الأمر المكتوب/);
   assert.match(html, /id="voiceCommandStatus"[^>]*aria-live="polite"/);
-  assert.match(html, /src="accessibility\.js\?v=21" defer/);
+  assert.match(html, /src="accessibility\.js\?v=23" defer/);
   assert.match(html, /id="voiceBackupConsent"[^>]*hidden/);
   assert.match(behavior, /'audio-capture'/);
   assert.match(behavior, /'network'/);
@@ -96,7 +96,15 @@ test('Saudi commands include recognition correction for ابحث الرابط', 
 });
 
 test('voice intent parser is explicitly versioned to avoid stale cached recognition logic', () => {
-  assert.ok(html.includes('src="voice-commands.js?v=22" defer'));
+  assert.ok(html.includes('src="voice-commands.js?v=23" defer'));
   const voice = readFileSync(join(root, 'voice-commands.js'), 'utf8');
   assert.match(voice, /repeatedIntentFor/);
+});
+
+test('simplified senior voice help avoids repeated troubleshooting text', () => {
+  assert.doesNotMatch(html, /id="voiceCommandHelp"/);
+  assert.match(html, /اكتب أمرك أو أمْلِه من لوحة المفاتيح/);
+  assert.match(html, /id="voiceDiagnostics"/);
+  assert.match(html, /id="voiceCommandPrivacy"/);
+  assert.doesNotMatch(html, /على الآيفون: إذا لم يعمل المايك هنا/);
 });
