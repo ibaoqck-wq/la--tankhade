@@ -183,6 +183,30 @@ def check_accessibility(page):
     page.evaluate("mockRecognition[4].onerror({error: 'network'})")
     expect(page.locator('#voiceCommandStatus')).to_contain_text('الإنترنت')
 
+    # iPhone dictation can hear «ابحث الرابط» rather than «افحص الرابط».
+    with no_scan_requests(page):
+        page.locator('#simpleScanInput').fill(CLIPBOARD_LINK)
+        page.locator('#voiceCommandBtn').click()
+        page.evaluate("mockRecognition[5].onresult({resultIndex: 0, results: [[{transcript: 'ابحث الرابط'}]]})")
+        expect(page.locator('#voiceCommandStatus')).to_contain_text('سمعت «ابحث الرابط»')
+        expect(page.locator('#voiceCommandStatus')).to_contain_text('نُفّذ أمر فحص الرابط.')
+        expect(page.locator('#metaHost')).to_have_text('example.com')
+        page.locator('#voiceCommandText').fill('ابحث عن الرابط لو سمحت')
+        page.locator('#voiceCommandRunBtn').click()
+        expect(page.locator('#voiceCommandStatus')).to_contain_text('نُفّذ أمر فحص الرابط.')
+        page.locator('#voiceCommandBtn').click()
+        page.evaluate("mockRecognition[6].onresult({resultIndex: 0, results: [[{transcript: 'افتح الرابط'}, {transcript: 'افحص الرابط'}]]})")
+        expect(page.locator('#voiceCommandStatus')).to_contain_text('سمعت «افحص الرابط»')
+    # Do not treat negation or an opening request as a scan command.
+    page.locator('#voiceCommandBtn').click()
+    page.evaluate("mockRecognition[7].onresult({resultIndex: 0, results: [[{transcript: 'لا تفحص الرابط'}]]})")
+    expect(page.locator('#voiceCommandStatus')).to_contain_text('لم يُفهم الأمر')
+    page.locator('#simpleScanInput').fill('')
+    page.evaluate("document.getElementById('urlInput').value = ''")
+    page.locator('#voiceCommandText').fill('ابحث الرابط')
+    page.locator('#voiceCommandRunBtn').click()
+    expect(page.locator('#voiceCommandStatus')).to_contain_text('لم تضع رابطاً')
+
     with no_scan_requests(page):
         page.locator('#simpleScanInput').fill('https://pti.saso.gov.sa/')
         page.locator('#simpleScanBtn').click()
