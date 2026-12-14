@@ -13,6 +13,8 @@
   const contrastButton = get('highContrastBtn');
   const voiceButton = get('voiceCommandBtn');
   const voiceStatus = get('voiceCommandStatus');
+  const dictatedCommand = get('voiceCommandText');
+  const runDictatedCommand = get('voiceCommandRunBtn');
   const readButton = get('readResultVoiceBtn');
   const repeatButton = get('repeatResultVoiceBtn');
   const stopButton = get('stopResultVoiceBtn');
@@ -227,6 +229,7 @@
     listening = undefined;
     clearTimeout(listenTimer);
     voiceButton.replaceChildren(...listenLabel.map((node) => node.cloneNode(true)));
+    voiceButton.setAttribute('aria-pressed', 'false');
     voiceStatus.textContent = message;
     return true;
   }
@@ -244,11 +247,22 @@
     switch (command) {
       case 'افحص الرابط':
       case 'فحص الرابط':
+      case 'افحص':
+      case 'افحصي الرابط':
+      case 'افحص لي الرابط':
+      case 'شيك الرابط':
+      case 'شيكي الرابط':
+      case 'شيك على الرابط':
         scan(simpleInput.value.trim() ? simpleInput.value : mainInput.value);
         return 'نُفّذ أمر فحص الرابط.';
       case 'اقرا النتيجة':
       case 'اسمع النتيجة':
       case 'اعد القراءة':
+      case 'اقري النتيجة':
+      case 'قول النتيجة':
+      case 'قولي النتيجة':
+      case 'وش النتيجة':
+      case 'ايش النتيجة':
         speakResult();
         return 'نُفّذ أمر قراءة النتيجة.';
       case 'ساعدني':
@@ -270,6 +284,39 @@
     }
   }
 
+  function useDictatedCommand() {
+    const command = dictatedCommand.value.trim();
+    if (!command) {
+      voiceStatus.textContent = 'اكتب أمراً أو استخدم زر الإملاء في لوحة المفاتيح، ثم اضغط «نفّذ الأمر المكتوب».';
+      dictatedCommand.focus();
+      return;
+    }
+    voiceStatus.textContent = runVoiceCommand(command);
+  }
+
+  runDictatedCommand?.addEventListener('click', useDictatedCommand);
+  dictatedCommand?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.isComposing) useDictatedCommand();
+  });
+
+  function listeningError(error) {
+    switch (error) {
+      case 'not-allowed':
+      case 'service-not-allowed':
+        return 'الميكروفون أو التعرّف الصوتي غير مسموح في هذا المتصفح. اسمح به من إعدادات الموقع، أو افتح الموقع في Safari، أو استخدم الإملاء من لوحة المفاتيح.';
+      case 'audio-capture':
+        return 'تعذّر الوصول إلى الميكروفون. تحقق من إذن المايك، أو جرّب Safari، أو استخدم إملاء لوحة المفاتيح.';
+      case 'network':
+        return 'خدمة التعرّف على الكلام تحتاج اتصالاً بالإنترنت في هذا المتصفح. يمكنك تنفيذ الأمر المكتوب.';
+      case 'language-not-supported':
+        return 'اللغة العربية غير مدعومة للتعرّف الصوتي في هذا المتصفح. استخدم إملاء لوحة المفاتيح أو الأزرار.';
+      case 'no-speech':
+        return 'لم يُسمع كلام واضح. حاول مجدداً قريباً من الميكروفون أو استخدم الأمر المكتوب.';
+      default:
+        return 'تعذّر التعرف على الكلام في هذا المتصفح. جرّب فتح الموقع في Safari أو استخدم إملاء لوحة المفاتيح.';
+    }
+  }
+
   function startListening() {
     if (listening) {
       cancelListening('توقف الاستماع.');
@@ -282,26 +329,26 @@
       session.continuous = false;
       session.interimResults = false;
       session.maxAlternatives = 1;
+      session.onstart = () => {
+        if (listening === session) voiceStatus.textContent = 'الميكروفون يستمع الآن. قل «افحص الرابط» مثلاً.';
+      };
       session.onresult = (event) => {
         if (listening !== session) return;
         const transcript = event.results[event.resultIndex]?.[0]?.transcript;
+        if (typeof transcript === 'string') dictatedCommand.value = transcript.slice(0, 80);
         resetListening(session, runVoiceCommand(transcript));
       };
-      session.onerror = ({error}) => {
-        const message = error === 'not-allowed' || error === 'service-not-allowed'
-          ? 'لم يُسمح بالميكروفون. يمكنك استخدام الأزرار.'
-          : 'تعذّر الاستماع. يمكنك استخدام الأزرار.';
-        resetListening(session, message);
-      };
-      session.onend = () => resetListening(session, 'انتهى الاستماع.');
+      session.onerror = ({error}) => resetListening(session, listeningError(error));
+      session.onend = () => resetListening(session, 'انتهى الاستماع دون أمر. جرّب مجدداً أو استخدم الإملاء من لوحة المفاتيح.');
       listening = session;
       voiceButton.textContent = 'أوقف الاستماع';
-      voiceStatus.textContent = 'الاستماع جارٍ. قل أمراً قصيراً.';
-      listenTimer = setTimeout(() => cancelListening('انتهت مهلة الاستماع.'), 10_000);
+      voiceButton.setAttribute('aria-pressed', 'true');
+      voiceStatus.textContent = 'يجري طلب تشغيل الميكروفون… وافق على إذن المتصفح إن ظهر.';
+      listenTimer = setTimeout(() => cancelListening('انتهت مهلة الاستماع. جرّب مرة أخرى أو استخدم الإملاء من لوحة المفاتيح.'), 15_000);
       session.start();
     } catch (_) {
-      if (session && listening === session) resetListening(session, 'تعذّر تشغيل الميكروفون.');
-      else voiceStatus.textContent = 'تعذّر تشغيل الميكروفون.';
+      if (session && listening === session) resetListening(session, listeningError('start-failed'));
+      else voiceStatus.textContent = listeningError('start-failed');
     }
   }
 
@@ -312,7 +359,7 @@
     });
   } else {
     voiceButton.disabled = true;
-    voiceStatus.textContent = 'الأوامر الصوتية غير متاحة. يمكنك استخدام الأزرار.';
+    voiceStatus.textContent = 'الميكروفون غير مدعوم هنا. جرّب فتح الموقع في Safari على الآيفون، أو أمْلِ الأمر من لوحة المفاتيح واضغط «نفّذ الأمر المكتوب». ';
   }
 
   window.addEventListener('pagehide', () => {
