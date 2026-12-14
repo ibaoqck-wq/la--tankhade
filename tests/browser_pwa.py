@@ -202,7 +202,7 @@ def check_accessibility(page):
     page.evaluate("mockRecognition[7].onresult({resultIndex: 0, results: [[{transcript: 'لا تفحص الرابط'}]]})")
     expect(page.locator('#voiceCommandStatus')).to_contain_text('لم يُفهم الأمر')
     page.locator('#simpleScanInput').fill('')
-    page.locator('#urlInput').fill('')
+    page.evaluate("document.getElementById('urlInput').value = ''")
     page.locator('#voiceCommandText').fill('ابحث الرابط')
     page.locator('#voiceCommandRunBtn').click()
     expect(page.locator('#voiceCommandStatus')).to_contain_text('لم تضع رابطاً')
