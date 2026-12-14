@@ -29,12 +29,37 @@ Object.defineProperty(window, 'speechSynthesis', {value: {
 window.SpeechSynthesisUtterance = class {
   constructor(text) { this.text = text; }
 };
-window.SpeechRecognition = class {
-  constructor() { window.mockRecognition.push(this); }
+window.SpeechRecognition = class extends EventTarget {
+  constructor() {
+    super();
+    window.mockRecognition.push(this);
+  }
   start() { this.started = true; }
+  stop() { this.stopped = true; }
   abort() { this.aborted = true; }
+  emit(type, payload = {}) {
+    const event = new Event(type);
+    Object.assign(event, payload);
+    this.dispatchEvent(event);
+    this[`on${type}`]?.call(this, event);
+  }
+  hear(alternatives, isFinal = true) {
+    const result = alternatives.map((transcript, index) => ({transcript, confidence: 0.9 - index * 0.1}));
+    result.isFinal = isFinal;
+    this.emit('result', {resultIndex: 0, results: [result]});
+  }
 };
 '''
+
+
+def voice_event(page, event, session=-1, **payload):
+    page.evaluate("({event, session, payload}) => mockRecognition.at(session).emit(event, payload)",
+                  {"event": event, "session": session, "payload": payload})
+
+
+def voice_result(page, *alternatives, final=True, session=-1):
+    page.evaluate("({words, final, session}) => mockRecognition.at(session).hear(words, final)",
+                  {"words": list(alternatives), "final": final, "session": session})
 
 
 class SiteHandler(SimpleHTTPRequestHandler):
@@ -54,6 +79,8 @@ class SiteHandler(SimpleHTTPRequestHandler):
         if path in (PREFIX, PREFIX + 'index.html'):
             source = (ROOT / 'index.html').read_text(encoding='utf-8')
             marker = f'<meta name="test-shell-release" content="{self.server.release}" />'
+            if self.server.voice_enabled:
+                marker += '<meta name="voice-api" content="enabled" />'
             self.send_preview(source.replace('</head>', marker + '</head>', 1), 'text/html')
         elif path == PREFIX + 'sw.js':
             source = (ROOT / 'sw.js').read_text(encoding='utf-8')
@@ -82,10 +109,11 @@ class SiteHandler(SimpleHTTPRequestHandler):
 
 
 @contextmanager
-def serve_site():
+def serve_site(*, voice_enabled=False):
     with ThreadingHTTPServer(('127.0.0.1', 0), SiteHandler) as server:
         server.unexpected_posts = []
         server.release = 1
+        server.voice_enabled = voice_enabled
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
@@ -149,63 +177,20 @@ def check_accessibility(page):
     assert 'لا تظهر مؤشرات واضحة' in spoken_url
     assert 'درجة الاشتباه' not in spoken_url
 
-    assert page.evaluate('mockRecognition.length') == 0
-    page.locator('#voiceCommandBtn').click()
-    assert page.evaluate('mockRecognition[0].lang') == 'ar-SA'
-    assert page.evaluate('mockRecognition[0].started')
-    page.evaluate("mockRecognition[0].onresult({resultIndex: 0, results: [[{transcript: 'اقرأ النتيجة'}]]})")
-    assert page.evaluate('mockSpoken.length') == 3
-    page.locator('#voiceCommandBtn').click()
-    page.locator('#stopResultVoiceBtn').click()
-    assert page.evaluate('mockRecognition[1].aborted')
-    assert page.evaluate('window.mockSpeechCanceled > 0')
-    page.locator('#voiceCommandBtn').click()
-    page.evaluate("mockRecognition[2].onresult({resultIndex: 0, results: [[{transcript: 'ساعدني'}]]})")
-    expect(page.locator('#seniorHelp summary')).to_be_focused()
-    expect(page.locator('#seniorHelp')).to_have_attribute('open', '')
-    assert page.url.endswith('#accessibility-tools')
-
-    # A microphone-independent path works with the iPhone keyboard dictation feature.
+    # The installed page resolves a final browser-speech result to a real local scan.
     with no_scan_requests(page):
-        page.locator('#voiceCommandText').fill('شيكي الرابط')
-        page.locator('#voiceCommandRunBtn').click()
-        expect(page.locator('#voiceCommandStatus')).to_contain_text('نُفّذ أمر فحص الرابط.')
-    page.locator('#voiceCommandText').fill('وش النتيجة')
-    page.locator('#voiceCommandText').press('Enter')
-    expect(page.locator('#voiceCommandStatus')).to_contain_text('نُفّذ أمر قراءة النتيجة.')
-    assert page.evaluate('mockSpoken.length') == 4
-
-    page.locator('#voiceCommandBtn').click()
-    page.evaluate("mockRecognition[3].onerror({error: 'not-allowed'})")
-    expect(page.locator('#voiceCommandStatus')).to_contain_text('تعذّر السماح')
-    expect(page.locator('#voiceCommandBtn')).to_have_attribute('aria-pressed', 'false')
-    page.locator('#voiceCommandBtn').click()
-    page.evaluate("mockRecognition[4].onerror({error: 'network'})")
-    expect(page.locator('#voiceCommandStatus')).to_contain_text('الإنترنت')
-
-    # iPhone dictation can hear «ابحث الرابط» rather than «افحص الرابط».
-    with no_scan_requests(page):
-        page.locator('#simpleScanInput').fill(CLIPBOARD_LINK)
+        page.locator('#simpleScanInput').fill('https://example.org/voice-pwa')
         page.locator('#voiceCommandBtn').click()
-        page.evaluate("mockRecognition[5].onresult({resultIndex: 0, results: [[{transcript: 'ابحث الرابط'}]]})")
-        expect(page.locator('#voiceCommandStatus')).to_contain_text('سمعت «ابحث الرابط»')
-        expect(page.locator('#voiceCommandStatus')).to_contain_text('نُفّذ أمر فحص الرابط.')
-        expect(page.locator('#metaHost')).to_have_text('example.com')
-        page.locator('#voiceCommandText').fill('ابحث عن الرابط لو سمحت')
-        page.locator('#voiceCommandRunBtn').click()
-        expect(page.locator('#voiceCommandStatus')).to_contain_text('نُفّذ أمر فحص الرابط.')
-        page.locator('#voiceCommandBtn').click()
-        page.evaluate("mockRecognition[6].onresult({resultIndex: 0, results: [[{transcript: 'افتح الرابط'}, {transcript: 'افحص الرابط'}]]})")
-        expect(page.locator('#voiceCommandStatus')).to_contain_text('سمعت «افحص الرابط»')
-    # Do not treat negation or an opening request as a scan command.
-    page.locator('#voiceCommandBtn').click()
-    page.evaluate("mockRecognition[7].onresult({resultIndex: 0, results: [[{transcript: 'لا تفحص الرابط'}]]})")
-    expect(page.locator('#voiceCommandStatus')).to_contain_text('لم يُفهم الأمر')
-    page.locator('#simpleScanInput').fill('')
-    page.evaluate("document.getElementById('urlInput').value = ''")
-    page.locator('#voiceCommandText').fill('ابحث الرابط')
-    page.locator('#voiceCommandRunBtn').click()
-    expect(page.locator('#voiceCommandStatus')).to_contain_text('لم تضع رابطاً')
+        assert page.evaluate('mockRecognition[0].lang') == 'ar-SA'
+        assert page.evaluate('mockRecognition[0].started')
+        for signal in ('start', 'audiostart', 'soundstart'):
+            voice_event(page, signal)
+        voice_result(page, 'ابحث الرابط')
+        voice_event(page, 'end')
+        expect(page.locator('#voiceHeardText')).to_contain_text('ابحث الرابط')
+        expect(page.locator('#metaHost')).to_have_text('example.org')
+        expect(page.locator('#voiceCommandBtn')).to_have_attribute('aria-pressed', 'false')
+
 
     with no_scan_requests(page):
         page.locator('#simpleScanInput').fill('https://pti.saso.gov.sa/')

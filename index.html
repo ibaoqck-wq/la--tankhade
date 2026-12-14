@@ -32,7 +32,7 @@
   <link rel="stylesheet" href="styles.css?v=17" />
   <link rel="stylesheet" href="platform.css" />
   <link rel="stylesheet" href="experience.css?v=17" />
-  <link rel="stylesheet" href="accessibility.css" />
+  <link rel="stylesheet" href="accessibility.css?v=21" />
   <link rel="stylesheet" href="training.css" />
   <link rel="stylesheet" href="impact.css" />
   <link rel="stylesheet" href="community.css?v=17" />
@@ -261,9 +261,23 @@
                 <button id="stopResultVoiceBtn" class="btn btn-outline" type="button">أوقف الصوت</button>
               </div>
               <p id="resultVoiceStatus" class="accessibility-status" role="status"></p>
-              <p id="voiceCommandPrivacy">قد يستخدم المتصفح أو إملاء لوحة المفاتيح خدمة تعرّف صوتي عبر الإنترنت. اضغط «تكلم معي» واسمح بالميكروفون، ثم قل «افحص الرابط» أو «ابحث الرابط» أو «اسمع النتيجة» أو «ساعدني».</p>
-              <button id="voiceCommandBtn" class="btn btn-outline" type="button" aria-describedby="voiceCommandPrivacy" aria-pressed="false"><span aria-hidden="true">🎙️</span> تكلم معي</button>
+              <p id="voiceCommandPrivacy">عند الضغط على «تكلم معي»، قد يستخدم المتصفح خدمة تعرّف عبر الإنترنت. قل مثلاً «افحص الرابط» أو «ابحث الرابط» أو «اسمع النتيجة».</p>
+              <button id="voiceCommandBtn" class="btn btn-primary voice-command-control" type="button" aria-describedby="voiceCommandPrivacy" aria-pressed="false"><span aria-hidden="true">🎙️</span> تكلم معي</button>
               <p id="voiceCommandStatus" class="accessibility-status" role="status" aria-live="polite"></p>
+              <p id="voiceHeardText" class="accessibility-status" dir="auto" hidden></p>
+              <button id="voiceBackupBtn" class="btn btn-outline" type="button" hidden>جرّب تسجيل الأمر</button>
+              <div id="voiceBackupConsent" class="voice-command-fallback" hidden>
+                <p id="voiceBackupPrivacy">سيُرسل مقطع قصير إلى خادم الموقع لتحويله إلى نص. يعالجه الخادم مؤقتاً ثم يحذفه. قل الأمر فقط دون بيانات شخصية.</p>
+                <button id="voiceBackupStart" class="btn btn-primary" type="button" aria-describedby="voiceBackupPrivacy">أوافق، سجّل وأرسل</button>
+                <button id="voiceBackupClose" class="btn btn-outline" type="button">إلغاء</button>
+              </div>
+              <details id="voiceDiagnostics">
+                <summary>تشخيص الصوت</summary>
+                <p>إذن الميكروفون في المتصفح <span id="voiceMicPermission">غير معروف</span></p>
+                <pre id="voiceTrace" dir="ltr">لم تبدأ محاولة.</pre>
+                <p>يسجل التشخيص حالة الخدمة مؤقتاً في هذه الصفحة.</p>
+                <button id="copyVoiceDiagnosticBtn" class="btn btn-outline" type="button">انسخ التشخيص</button>
+              </details>
               <div id="voiceBrowserNotice" class="accessibility-status" role="note" hidden>
                 <p>تنبيه للآيفون: المايك داخل متصفح ChatGPT أو بعض التطبيقات قد لا يدعم الأوامر الصوتية حتى مع إعطاء الإذن. افتح الرابط مباشرة في Safari، ثم جرّب «تكلم معي».</p>
                 <button id="copyVoiceSafariLink" class="btn btn-outline" type="button">انسخ رابط الموقع لفتحه في Safari</button>
@@ -294,7 +308,7 @@
             <div class="accessibility-actions">
               <button id="pwaInstallBtn" class="btn btn-outline" type="button" hidden>ثبّت التطبيق</button>
               <button id="pwaUpdateBtn" class="btn btn-outline" type="button" hidden>حدّث التطبيق</button>
-              <a id="refreshSiteLink" class="btn btn-outline" href="./?site-refresh=20">عرض أحدث نسخة من الموقع</a>
+              <a id="refreshSiteLink" class="btn btn-outline" href="./?site-refresh=21">عرض أحدث نسخة من الموقع</a>
             </div>
             <p id="pwaInstallStatus" role="status">إذا وجدت خيار التثبيت في قائمة المتصفح، يمكنك إضافة «لاتنخدع» إلى جهازك.</p>
             <details id="mobile-install-guide" class="scan-disclosure">
@@ -898,7 +912,9 @@
   <script src="link-intelligence.js" defer></script>
   <script src="app.js" defer></script>
   <script src="experience.js?v=17" defer></script>
-  <script src="accessibility.js?v=20" defer></script>
+  <script src="voice-commands.js?v=21" defer></script>
+  <script src="voice-backup.js?v=21" defer></script>
+  <script src="accessibility.js?v=21" defer></script>
   <script src="pwa.js?v=17" defer></script>
   <script src="training.js" defer></script>
   <script src="impact.js" defer></script>

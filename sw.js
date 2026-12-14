@@ -5,7 +5,7 @@ const workerScript = new URL('sw.js', scope);
 const trainingAssets = new URL('assets/training/', scope);
 const cachePrefix = `la-tankhade-shell:${scope.href}:`;
 // Increment the version when releasing any of the cached shell files.
-const shellVersion = 20;
+const shellVersion = 21;
 const cacheName = `${cachePrefix}${shellVersion}`;
 const shellFiles = [
   'index.html',
@@ -30,6 +30,9 @@ const shellFiles = [
   'impact.js',
   'accessibility.css',
   'accessibility.js',
+  'voice-commands.js',
+  'voice-backup.js',
+  'voice-pcm-processor.js',
   'pwa.js',
   'manifest.webmanifest',
   'assets/vendor/chart.umd-4.6.2.min.js',
@@ -56,7 +59,8 @@ const shellFiles = [
 ].map((path) => new URL(path, scope).href);
 const cacheableFiles = new Set(shellFiles);
 const refreshedShellFiles = new Set([
-  'styles.css', 'experience.css', 'community.css', 'experience.js', 'accessibility.js', 'pwa.js'
+  'styles.css', 'experience.css', 'community.css', 'experience.js', 'accessibility.css', 'accessibility.js',
+  'voice-commands.js', 'voice-backup.js', 'voice-pcm-processor.js', 'pwa.js'
 ].map((path) => new URL(path, scope).href));
 const pendingShares = new Map();
 const maxPendingShares = 8;

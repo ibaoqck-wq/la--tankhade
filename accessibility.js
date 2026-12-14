@@ -13,6 +13,15 @@
   const contrastButton = get('highContrastBtn');
   const voiceButton = get('voiceCommandBtn');
   const voiceStatus = get('voiceCommandStatus');
+  const heardText = get('voiceHeardText');
+  const voiceDiagnostics = get('voiceDiagnostics');
+  const voiceTrace = get('voiceTrace');
+  const micPermission = get('voiceMicPermission');
+  const copyDiagnostic = get('copyVoiceDiagnosticBtn');
+  const backupButton = get('voiceBackupBtn');
+  const backupConsent = get('voiceBackupConsent');
+  const backupStart = get('voiceBackupStart');
+  const backupClose = get('voiceBackupClose');
   const dictatedCommand = get('voiceCommandText');
   const runDictatedCommand = get('voiceCommandRunBtn');
   const readButton = get('readResultVoiceBtn');
@@ -27,7 +36,13 @@
   const contrastKey = 'la_tankhade_high_contrast_v1';
   const resultVoiceStatus = get('resultVoiceStatus');
   const speech = window.speechSynthesis;
-  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const capacitor = window.Capacitor;
+  const isNative = capacitor?.isNativePlatform?.() === true;
+  const nativeVoice = isNative && capacitor.Plugins?.LatenkhadeVoice;
+  const Recognition = !isNative && (window.SpeechRecognition || window.webkitSpeechRecognition);
+  const primaryEngine = nativeVoice ? 'native' : Recognition ? 'browser' : '';
+  const backup = !isNative && window.LatenkhadeVoiceBackup;
+  const backupAvailable = Boolean(backup?.isAvailable?.());
   const browserNotice = get('voiceBrowserNotice');
   const copySafariLink = get('copyVoiceSafariLink');
   const copySafariStatus = get('copyVoiceSafariStatus');
@@ -50,8 +65,7 @@
   });
   const listenLabel = [...voiceButton.childNodes].map((node) => node.cloneNode(true));
   let listening;
-  let listenTimer;
-  let startTimer;
+  let voiceSerial = 0;
   let currentUtterance;
   let simpleNeedsScan = false;
 
@@ -72,6 +86,9 @@
     if (active && focusHeading) seniorTitle.focus();
     if (wasActive && !active) {
       cancelListening('توقف الاستماع عند مغادرة الواجهة.');
+      heardText.hidden = true;
+      heardText.textContent = '';
+      backupConsent.hidden = true;
       currentUtterance = undefined;
       speech?.cancel();
       const destination = get(window.location.hash.slice(1));
@@ -116,17 +133,18 @@
   function scan(text) {
     if (text.length > simpleInput.maxLength) {
       simpleResult.textContent = 'الرابط يتجاوز الحد المسموح للفحص.';
-      return;
+      return false;
     }
     if (!text.trim()) {
       simpleResult.textContent = 'أدخل رابطاً أو الصقه أولاً.';
-      return;
+      return false;
     }
     mainInput.value = text;
     mainInput.dispatchEvent(new Event('input', {bubbles: true}));
     scanButton.click();
     simpleNeedsScan = false;
     simpleResult.textContent = resultText() || resultPlaceholder;
+    return mainResult.hasAttribute('data-checked');
   }
 
   function pasteManually() {
@@ -195,12 +213,12 @@
     const text = resultText(true);
     if (!text) {
       resultVoiceStatus.textContent = 'افحص الرابط أو حلّل الرسالة أولاً.';
-      return;
+      return resultVoiceStatus.textContent;
     }
     const voice = speech?.getVoices().find((item) => item.localService && /^ar(?:-|_|$)/i.test(item.lang));
     if (!voice || typeof window.SpeechSynthesisUtterance !== 'function') {
       resultVoiceStatus.textContent = 'يتطلب نطق النتيجة صوتاً عربياً محلياً في جهازك.';
-      return;
+      return resultVoiceStatus.textContent;
     }
     speech.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
@@ -221,7 +239,8 @@
     };
     currentUtterance = utterance;
     speech.speak(utterance);
-    resultVoiceStatus.textContent = 'يُقرأ ملخص النتيجة بصوت محلي.';
+    resultVoiceStatus.textContent = 'بدأت قراءة ملخص النتيجة بصوت محلي.';
+    return resultVoiceStatus.textContent;
   }
 
   function stopSpeaking() {
@@ -230,7 +249,7 @@
     resultVoiceStatus.textContent = 'توقفت القراءة.';
   }
 
-  stopButton.disabled = !speech && !Recognition;
+  stopButton.disabled = !speech && !primaryEngine && !backupAvailable;
   stopButton.addEventListener('click', () => {
     cancelListening('توقف الاستماع.');
     stopSpeaking();
@@ -245,171 +264,276 @@
     resultVoiceStatus.textContent = 'قراءة النتيجة غير متاحة في هذا المتصفح.';
   }
 
-  function resetListening(session, message) {
+  function clearHeard() {
+    heardText.hidden = true;
+    heardText.textContent = '';
+  }
+
+  function logEvent(session, code) {
+    const elapsed = Math.round(performance.now() - session.startedAt);
+    session.trace.push(`${elapsed}ms ${code}`);
+    if (session.trace.length > 24) session.trace.shift();
+    voiceTrace.textContent = `${session.engine}
+${session.trace.join('\n')}`;
+  }
+
+  function endSession(session, message) {
     if (listening !== session) return false;
     listening = undefined;
-    clearTimeout(listenTimer);
-    clearTimeout(startTimer);
+    clearTimeout(session.timer);
+    clearTimeout(session.graceTimer);
     voiceButton.replaceChildren(...listenLabel.map((node) => node.cloneNode(true)));
+    voiceButton.disabled = !primaryEngine;
     voiceButton.setAttribute('aria-pressed', 'false');
+    backupButton.disabled = false;
     voiceStatus.textContent = message;
+    try { session.controller?.cancel(); } catch (_) { /* Recognition may already be stopped. */ }
     return true;
   }
 
   function cancelListening(message) {
-    const session = listening;
-    if (session && resetListening(session, message)) session.abort();
+    if (!listening) return;
+    logEvent(listening, 'cancel');
+    endSession(listening, message);
   }
 
-  // Keep voice intent recognition on-device and bound to a small set of safe actions.
-  // Dictation may hear «ابحث الرابط» instead of «افحص الرابط» on iPhone.
-  function classifyVoiceCommand(raw) {
-    if (typeof raw !== 'string' || raw.length > 80) return '';
-    const normalized = raw.normalize('NFKC')
-      .replace(/[\u0610-\u061A\u0640\u064B-\u065F\u0670]/gu, '')
-      .replace(/[أإآٱ]/gu, 'ا').replace(/ى/gu, 'ي')
-      .replace(/[.,!?؟،؛:…]+/gu, ' ').replace(/\s+/gu, ' ').trim();
-    const command = normalized
-      .replace(/^(?:(?:ممكن|طيب|ياليت|يا ليت|لو سمحت|تكفى|تكفين|ابي|ابغى|ابغا|اريد|بغيت|بالله)\s+){1,3}/u, '')
-      .replace(/\s+(?:لو سمحت|تكفى|تكفين|بالله|الحين|الان)$/u, '')
-      .trim();
-    // An ambiguous request to open a link must never be treated as permission to visit it.
-    if (/^(?:افحص|افحصي|فحص|شيك|شيكي|ابحث|ابحثي|بحث|تحقق)(?:\s+لي)?(?:\s+(?:عن|على))?(?:\s+هذا)?\s+(?:ال)?(?:رابط|لينك|موقع)$/u.test(command)
-      || /^(?:افحص|افحصي|فحص)$/u.test(command)) return 'scan';
-    if (/^(?:اقرا|اقري|قول|قولي|اسمع|سمعني|اعد|عيد|وش|ايش)(?:\s+لي)?\s+(?:ال)?(?:نتيجة|نتيجه|فحص|قراءة|قراءه)$/u.test(command)
-      || /^(?:اعد القراءة|اعد القراءه|عيد القراءة|عيد القراءه)$/u.test(command)) return 'read';
-    if (/^(?:ساعدني|مساعدة|مساعده|احتاج مساعدة|احتاج مساعده)$/u.test(command)) return 'help';
-    if (/^(?:اوقف|وقف|وقفي|اسكت)(?:\s+لي)?\s+(?:ال)?(?:صوت|قراءة|قراءه)$/u.test(command)) return 'stop';
-    return '';
-  }
-
-  function runVoiceCommand(raw) {
-    switch (classifyVoiceCommand(raw)) {
+  function runVoiceCommand(intent) {
+    switch (intent) {
       case 'scan': {
-        const link = simpleInput.value.trim() ? simpleInput.value : mainInput.value;
-        if (!link.trim()) {
+        const seniorView = document.documentElement.classList.contains('senior-experience');
+        const input = seniorView ? simpleInput : (simpleInput.value.trim() ? simpleInput : mainInput);
+        if (!input.value.trim()) {
           simpleResult.textContent = 'ألصق الرابط أولاً، ثم قل «افحص الرابط».';
-          return 'فهمت طلب فحص الرابط، لكن لم تضع رابطاً بعد. الصقه أولاً.';
+          input.focus();
+          return 'فهمت طلب الفحص. الصق الرابط أولاً.';
         }
-        scan(link);
-        return 'نُفّذ أمر فحص الرابط.';
+        return scan(input.value) ? 'ظهرت نتيجة الفحص.' : 'تعذّر إكمال الفحص. راجع الرابط.';
       }
-      case 'read':
-        speakResult();
-        return 'نُفّذ أمر قراءة النتيجة.';
+      case 'read': return speakResult();
       case 'help':
-        if (help) {
-          help.open = true;
-          help.querySelector('summary').focus();
-        } else {
-          window.location.hash = 'what-to-do';
-        }
+        help.open = true;
+        help.querySelector('summary')?.focus();
         return 'ظهرت خطوات المساعدة.';
       case 'stop':
         stopSpeaking();
-        return 'نُفّذ أمر إيقاف القراءة.';
-      default:
-        return 'لم يُفهم الأمر. جرّب «افحص الرابط» أو «ابحث الرابط»، أو استخدم الأزرار.';
+        return resultVoiceStatus.textContent;
+      default: return 'لم يُفهم أمر واضح. جرّب «افحص الرابط» أو استخدم الأزرار.';
     }
+  }
+
+  function handleWords(alternatives, showHeard) {
+    const { intent, heard } = LatenkhadeVoiceCommands.choose(alternatives);
+    if (showHeard) {
+      const displayed = heard.replace(/[\p{Cc}\p{Cf}]/gu, '');
+      heardText.hidden = !displayed;
+      heardText.textContent = displayed ? `سمعت «${displayed}»` : '';
+    }
+    voiceStatus.textContent = runVoiceCommand(intent);
   }
 
   function useDictatedCommand() {
     const command = dictatedCommand.value.trim();
     if (!command) {
-      voiceStatus.textContent = 'اكتب أمراً أو استخدم زر الإملاء في لوحة المفاتيح، ثم اضغط «نفّذ الأمر المكتوب».';
+      voiceStatus.textContent = 'اكتب أمراً أو استخدم إملاء لوحة المفاتيح.';
       dictatedCommand.focus();
       return;
     }
-    voiceStatus.textContent = runVoiceCommand(command);
+    cancelListening('توقف الاستماع.');
+    clearHeard();
+    handleWords([command], false);
   }
 
-  runDictatedCommand?.addEventListener('click', useDictatedCommand);
-  dictatedCommand?.addEventListener('keydown', (event) => {
+  runDictatedCommand.addEventListener('click', useDictatedCommand);
+  dictatedCommand.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.isComposing) useDictatedCommand();
   });
 
-  function listeningError(error) {
-    switch (error) {
-      case 'not-allowed':
-      case 'service-not-allowed':
-        return 'تعذّر السماح بخدمة الأوامر الصوتية. بعض متصفحات التطبيقات على الآيفون تمنعها حتى لو كان المايك مسموحاً. افتح الموقع مباشرة في Safari، أو استخدم الإملاء من لوحة المفاتيح.';
-      case 'audio-capture':
-        return 'تعذّر الوصول إلى الميكروفون. تحقق من إذن المايك، أو جرّب Safari، أو استخدم إملاء لوحة المفاتيح.';
-      case 'network':
-        return 'خدمة التعرّف على الكلام تحتاج اتصالاً بالإنترنت في هذا المتصفح. يمكنك تنفيذ الأمر المكتوب.';
-      case 'language-not-supported':
-        return 'اللغة العربية غير مدعومة للتعرّف الصوتي في هذا المتصفح. استخدم إملاء لوحة المفاتيح أو الأزرار.';
-      case 'no-speech':
-        return 'لم يُسمع كلام واضح. حاول مجدداً قريباً من الميكروفون أو استخدم الأمر المكتوب.';
-      default:
-        return 'تعذّر التعرف على الكلام في هذا المتصفح. جرّب فتح الموقع في Safari أو استخدم إملاء لوحة المفاتيح.';
+  const errors = new Map([
+    ['not-allowed', 'لم يُمنح الإذن. تحقّق من أذونات الميكروفون والتعرّف على الكلام.'],
+    ['service-not-allowed', 'خدمة التعرّف غير متاحة هنا. جرّب Safari أو الأمر المكتوب.'],
+    ['audio-capture', 'تعذّر تشغيل الميكروفون. تحقّق من الإذن أو استخدم الأزرار.'],
+    ['network', 'انقطع الاتصال بخدمة التعرّف. استخدم الأمر المكتوب.'],
+    ['language-not-supported', 'التعرّف باللغة العربية غير متاح هنا. استخدم لوحة المفاتيح أو الأزرار.'],
+    ['no-speech', 'لم يُلتقط كلام واضح. جرّب مرة أخرى أو استخدم الأزرار.'],
+    ['aborted', 'توقفت خدمة التعرّف. جرّب الأزرار أو الأمر المكتوب.']
+  ]);
+
+  function silentMessage(session) {
+    if (session.hadAudio) return 'وصل الميكروفون، لكن خدمة التعرّف لم ترسل نصاً. استخدم الأزرار أو الأمر المكتوب.';
+    if (session.serviceStarted) return 'بدأت الخدمة دون إشارة صوت من الميكروفون. تحقّق من الإذن أو استخدم الأزرار.';
+    return 'لم تبدأ خدمة التعرّف الصوتي. افتح الموقع في Safari أو استخدم الأزرار.';
+  }
+
+  function armDeadline(session, ms) {
+    clearTimeout(session.timer);
+    session.timer = setTimeout(() => {
+      if (listening !== session) return;
+      logEvent(session, 'timeout');
+      endSession(session, silentMessage(session));
+    }, ms);
+  }
+
+  function receive(session, event) {
+    if (listening !== session) return;
+    const type = event?.type;
+    switch (type) {
+      case 'start':
+        session.serviceStarted = true;
+        logEvent(session, type);
+        voiceStatus.textContent = 'بدأت خدمة التعرّف. بانتظار الميكروفون.';
+        break;
+      case 'audiostart':
+      case 'soundstart':
+      case 'listening':
+        logEvent(session, type);
+        if (!session.hadAudio) {
+          session.hadAudio = true;
+          armDeadline(session, 12_000);
+          voiceStatus.textContent = 'جارٍ الاستماع. قل «افحص الرابط».';
+        }
+        break;
+      case 'soundend':
+      case 'audioend':
+      case 'processing':
+        logEvent(session, type);
+        voiceStatus.textContent = 'جارٍ التعرّف على الكلمات…';
+        if (session.engine === 'backup') armDeadline(session, 26_000);
+        break;
+      case 'interim':
+        logEvent(session, 'result-interim');
+        break;
+      case 'result':
+        logEvent(session, type);
+        endSession(session, 'وصل النص.');
+        handleWords(event.alternatives || [event.text], true);
+        break;
+      case 'error': {
+        const code = errors.has(event.code) ? event.code : 'unavailable';
+        logEvent(session, `error:${code}`);
+        endSession(session, errors.get(code) || 'تعذّر التعرّف. استخدم الأزرار أو الأمر المكتوب.');
+        break;
+      }
+      case 'end':
+        logEvent(session, type);
+        if (!session.graceTimer) {
+          // WebKit can finish the microphone stream before delivering its final callback.
+          session.graceTimer = setTimeout(() => endSession(session, silentMessage(session)), 350);
+        }
+        break;
     }
   }
 
-  function startListening() {
+  function browserController(emit) {
+    const recognizer = new Recognition();
+    recognizer.lang = 'ar-SA';
+    recognizer.continuous = false;
+    recognizer.interimResults = false;
+    recognizer.maxAlternatives = 3;
+    for (const type of ['start', 'audiostart', 'soundstart', 'soundend', 'audioend', 'end']) {
+      recognizer[`on${type}`] = () => emit({type});
+    }
+    recognizer.onerror = ({error}) => emit({type: 'error', code: error});
+    recognizer.onresult = (event) => {
+      const result = event.results?.[event.resultIndex ?? 0];
+      if (result?.isFinal !== true) return emit({type: 'interim'});
+      emit({type: 'result', alternatives: Array.from(result, (item) => item?.transcript).slice(0, 3)});
+    };
+    return {start: () => recognizer.start(), cancel: () => recognizer.abort()};
+  }
+
+  function nativeController(session, emit) {
+    const sessionId = String(++voiceSerial);
+    let listener;
+    let requested = false;
+    return {
+      async start() {
+        const handle = await nativeVoice.addListener('voiceRecognition', (event) => {
+          if (event.sessionId === sessionId) emit(event);
+        });
+        if (listening !== session) return handle.remove();
+        listener = handle;
+        requested = true;
+        await nativeVoice.start({sessionId, language: 'ar-SA'});
+      },
+      cancel() {
+        if (requested) Promise.resolve(nativeVoice.cancel({sessionId})).catch(() => {});
+        if (listener) Promise.resolve(listener.remove()).catch(() => {});
+      }
+    };
+  }
+
+  function startListening(engine) {
     if (listening) {
       cancelListening('توقف الاستماع.');
       return;
     }
-    let session;
+    if (!engine) return;
+    clearHeard();
+    backupConsent.hidden = true;
+    if (currentUtterance) stopSpeaking();
+    const session = {engine, startedAt: performance.now(), trace: []};
+    listening = session;
+    logEvent(session, 'request');
+    voiceButton.disabled = false;
+    voiceButton.textContent = 'أوقف الاستماع';
+    voiceButton.setAttribute('aria-pressed', 'true');
+    backupButton.disabled = true;
+    voiceStatus.textContent = 'بانتظار الميكروفون. وافق على الإذن إن ظهر.';
+    armDeadline(session, engine === 'native' ? 25_000 : 12_000);
+    const onEvent = (event) => receive(session, event);
     try {
-      session = new Recognition();
-      session.lang = 'ar-SA';
-      session.continuous = false;
-      session.interimResults = false;
-      session.maxAlternatives = 3;
-      session.onstart = () => {
-        if (listening === session) {
-          clearTimeout(startTimer);
-          voiceStatus.textContent = 'الميكروفون يستمع الآن. قل «افحص الرابط» مثلاً.';
-        }
-      };
-      session.onresult = (event) => {
-        if (listening !== session) return;
-        const result = event.results?.[event.resultIndex ?? 0];
-        const alternatives = Array.from(result || [], (item) => item?.transcript)
-          .filter((text) => typeof text === 'string' && text.trim());
-        const transcript = alternatives.find((text) => classifyVoiceCommand(text))
-          || alternatives[0] || '';
-        dictatedCommand.value = transcript.slice(0, 80);
-        const outcome = runVoiceCommand(transcript);
-        const heard = transcript ? `سمعت «${transcript.slice(0, 80)}». ` : 'لم تُلتقط كلمات واضحة. ';
-        resetListening(session, heard + outcome);
-      };
-      session.onerror = ({error}) => resetListening(session, listeningError(error));
-      session.onend = () => resetListening(session, 'انتهى الاستماع دون أمر. جرّب مجدداً أو استخدم الإملاء من لوحة المفاتيح.');
-      listening = session;
-      voiceButton.textContent = 'أوقف الاستماع';
-      voiceButton.setAttribute('aria-pressed', 'true');
-      voiceStatus.textContent = 'يجري طلب تشغيل الميكروفون… وافق على إذن المتصفح إن ظهر.';
-      listenTimer = setTimeout(() => cancelListening('لم يصل أمر صوتي خلال المهلة. على الآيفون افتح الموقع مباشرة في Safari، أو استخدم الإملاء من لوحة المفاتيح.'), 25_000);
-      startTimer = setTimeout(() => {
-        if (listening !== session) return;
-        resetListening(session, 'خدمة التعرف الصوتي لم تبدأ. إذا كنت داخل ChatGPT أو متصفح تطبيق آخر على الآيفون، افتح الموقع في Safari مباشرة؛ لا يستطيع الموقع تجاوز قيود المتصفح.');
-        try { session.abort(); } catch (_) { /* No active microphone session. */ }
-      }, 11_000);
-      session.start();
+      session.controller = engine === 'browser' ? browserController(onEvent)
+        : engine === 'native' ? nativeController(session, onEvent) : backup.createSession({onEvent});
+      Promise.resolve(session.controller.start()).catch(() => onEvent({type: 'error'}));
     } catch (_) {
-      if (session && listening === session) resetListening(session, listeningError('start-failed'));
-      else voiceStatus.textContent = listeningError('start-failed');
+      onEvent({type: 'error'});
     }
   }
 
-  if (Recognition) {
-    if (inAppIOS) {
-      voiceStatus.textContent = 'داخل متصفح التطبيقات على الآيفون قد لا تعمل خدمة التعرف الصوتي رغم ظهور زر المايك. لنتيجة أفضل افتح الموقع في Safari مباشرة.';
+  voiceButton.disabled = !primaryEngine;
+  if (!primaryEngine) voiceStatus.textContent = 'التعرّف الصوتي غير متاح هنا. استخدم الإملاء أو الأزرار.';
+  voiceButton.addEventListener('click', () => startListening(primaryEngine));
+  backupButton.hidden = !backupAvailable;
+  backupButton.addEventListener('click', () => {
+    if (!backupAvailable || listening) return;
+    backupConsent.hidden = false;
+    backupStart.focus();
+  });
+  backupStart.addEventListener('click', () => {
+    if (backupAvailable && !backupConsent.hidden && !listening) startListening('backup');
+  });
+  backupClose.addEventListener('click', () => {
+    backupConsent.hidden = true;
+    backupButton.focus();
+  });
+
+  voiceDiagnostics.addEventListener('toggle', async () => {
+    if (!voiceDiagnostics.open || !navigator.permissions?.query || isNative) return;
+    try {
+      const permission = await navigator.permissions.query({ name: 'microphone' });
+      micPermission.textContent = {granted: 'مسموح', denied: 'مرفوض', prompt: 'يُطلب عند التشغيل'}[permission.state] || 'غير معروف';
+    } catch (_) { /* Safari may not expose microphone permission queries. */ }
+  });
+  copyDiagnostic.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(`mic: ${micPermission.textContent}\n${voiceTrace.textContent}`);
+      voiceStatus.textContent = 'نُسخ التشخيص دون كلمات الأمر.';
+    } catch (_) {
+      voiceStatus.textContent = 'يمكنك تحديد نص التشخيص ونسخه يدوياً.';
     }
-    voiceButton.addEventListener('click', startListening);
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) cancelListening('توقف الاستماع عند مغادرة الصفحة.');
-    });
-  } else {
-    voiceButton.disabled = true;
-    voiceStatus.textContent = 'خدمة التعرف على الكلام غير متوفرة في هذا المتصفح. على الآيفون افتح الموقع في Safari مباشرة، أو استخدم إملاء لوحة المفاتيح.';
-  }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return;
+    if (!isNative || listening?.hadAudio) cancelListening('توقف الاستماع عند مغادرة الصفحة.');
+    clearHeard();
+    backupConsent.hidden = true;
+  });
 
   window.addEventListener('pagehide', () => {
     cancelListening('توقف الاستماع.');
+    clearHeard();
+    backupConsent.hidden = true;
     speech?.cancel();
   });
 })();

@@ -35,6 +35,22 @@
   min-height: 44px;
 }
 
+.accessibility-tools .voice-command-control {
+  min-height: 52px;
+}
+
+#voiceTrace {
+  max-height: 12rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#voiceBackupConsent[hidden],
+#voiceHeardText[hidden] {
+  display: none;
+}
+
 .accessibility-tools .btn[hidden] {
   display: none;
 }

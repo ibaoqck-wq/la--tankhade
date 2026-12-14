@@ -6,10 +6,18 @@ import Capacitor
 
 @objc(LatenkhadeViewController)
 final class LatenkhadeViewController: CAPBridgeViewController, WKUIDelegate {
+    private let voice = LatenkhadeVoice()
+
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(LatenkhadeBridge())
+        bridge?.registerPluginInstance(voice)
         webView?.configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         webView?.uiDelegate = self
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        voice.cancelActive()
+        super.viewWillDisappear(animated)
     }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
