@@ -165,6 +165,24 @@ def check_accessibility(page):
     expect(page.locator('#seniorHelp')).to_have_attribute('open', '')
     assert page.url.endswith('#accessibility-tools')
 
+    # A microphone-independent path works with the iPhone keyboard dictation feature.
+    with no_scan_requests(page):
+        page.locator('#voiceCommandText').fill('شيكي الرابط')
+        page.locator('#voiceCommandRunBtn').click()
+        expect(page.locator('#voiceCommandStatus')).to_contain_text('نُفّذ أمر فحص الرابط.')
+    page.locator('#voiceCommandText').fill('وش النتيجة')
+    page.locator('#voiceCommandText').press('Enter')
+    expect(page.locator('#voiceCommandStatus')).to_contain_text('نُفّذ أمر قراءة النتيجة.')
+    assert page.evaluate('mockSpoken.length') == 4
+
+    page.locator('#voiceCommandBtn').click()
+    page.evaluate("mockRecognition[3].onerror({error: 'not-allowed'})")
+    expect(page.locator('#voiceCommandStatus')).to_contain_text('غير مسموح')
+    expect(page.locator('#voiceCommandBtn')).to_have_attribute('aria-pressed', 'false')
+    page.locator('#voiceCommandBtn').click()
+    page.evaluate("mockRecognition[4].onerror({error: 'network'})")
+    expect(page.locator('#voiceCommandStatus')).to_contain_text('الإنترنت')
+
     with no_scan_requests(page):
         page.locator('#simpleScanInput').fill('https://pti.saso.gov.sa/')
         page.locator('#simpleScanBtn').click()
