@@ -264,6 +264,11 @@
               <p id="voiceCommandPrivacy">قد يستخدم المتصفح أو إملاء لوحة المفاتيح خدمة تعرّف صوتي عبر الإنترنت. اضغط «تكلم معي» واسمح بالميكروفون، ثم قل «افحص الرابط» أو «اسمع النتيجة» أو «ساعدني».</p>
               <button id="voiceCommandBtn" class="btn btn-outline" type="button" aria-describedby="voiceCommandPrivacy" aria-pressed="false"><span aria-hidden="true">🎙️</span> تكلم معي</button>
               <p id="voiceCommandStatus" class="accessibility-status" role="status" aria-live="polite"></p>
+              <div id="voiceBrowserNotice" class="accessibility-status" role="note" hidden>
+                <p>تنبيه للآيفون: المايك داخل متصفح ChatGPT أو بعض التطبيقات قد لا يدعم الأوامر الصوتية حتى مع إعطاء الإذن. افتح الرابط مباشرة في Safari، ثم جرّب «تكلم معي».</p>
+                <button id="copyVoiceSafariLink" class="btn btn-outline" type="button">انسخ رابط الموقع لفتحه في Safari</button>
+                <p id="copyVoiceSafariStatus" role="status"></p>
+              </div>
               <div class="voice-command-fallback">
                 <label for="voiceCommandText">بديل المايك: اكتب الأمر أو أمْلِه من لوحة مفاتيح الجوال</label>
                 <input id="voiceCommandText" type="text" inputmode="text" maxlength="80"
@@ -289,7 +294,7 @@
             <div class="accessibility-actions">
               <button id="pwaInstallBtn" class="btn btn-outline" type="button" hidden>ثبّت التطبيق</button>
               <button id="pwaUpdateBtn" class="btn btn-outline" type="button" hidden>حدّث التطبيق</button>
-              <a id="refreshSiteLink" class="btn btn-outline" href="./?site-refresh=18">عرض أحدث نسخة من الموقع</a>
+              <a id="refreshSiteLink" class="btn btn-outline" href="./?site-refresh=19">عرض أحدث نسخة من الموقع</a>
             </div>
             <p id="pwaInstallStatus" role="status">إذا وجدت خيار التثبيت في قائمة المتصفح، يمكنك إضافة «لاتنخدع» إلى جهازك.</p>
             <details id="mobile-install-guide" class="scan-disclosure">
@@ -893,7 +898,7 @@
   <script src="link-intelligence.js" defer></script>
   <script src="app.js" defer></script>
   <script src="experience.js?v=17" defer></script>
-  <script src="accessibility.js?v=18" defer></script>
+  <script src="accessibility.js?v=19" defer></script>
   <script src="pwa.js?v=17" defer></script>
   <script src="training.js" defer></script>
   <script src="impact.js" defer></script>
