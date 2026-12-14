@@ -39,7 +39,7 @@ test('places prize, fee, and verification guidance next to the scan result', () 
   assert.doesNotMatch(warning, /href=|\bhttp/);
 });
 test('PWA cache version is advanced for the UI release', () => {
-  assert.match(worker, /const shellVersion = 21;/);
+  assert.match(worker, /const shellVersion = 22;/);
 });
 
 test('white background is consistent on every section and theme cannot turn dark', () => {
@@ -61,7 +61,7 @@ test('refreshed white interface loads latest assets even under a legacy worker',
   for (const asset of ['styles.css', 'experience.css', 'community.css', 'experience.js', 'pwa.js']) {
     assert.ok(html.includes(`"${asset}?v=17"`), asset);
   }
-  assert.match(html, /id="refreshSiteLink"[^>]*href="\.\/\?site-refresh=21"/);
+  assert.match(html, /id="refreshSiteLink"[^>]*href="\.\/\?site-refresh=22"/);
 });
 
 test('voice command gives a dictated-text fallback and explains mic limitations', () => {
@@ -93,4 +93,10 @@ test('Saudi commands include recognition correction for ابحث الرابط', 
   assert.match(voice, /سمعت «/);
   assert.match(voice, /result\?\.isFinal !== true/);
   assert.match(html, /«ابحث الرابط»/);
+});
+
+test('voice intent parser is explicitly versioned to avoid stale cached recognition logic', () => {
+  assert.match(html, /src="voice-commands\\.js\\?v=22" defer/);
+  const voice = readFileSync(join(root, 'voice-commands.js'), 'utf8');
+  assert.match(voice, /repeatedIntentFor/);
 });
