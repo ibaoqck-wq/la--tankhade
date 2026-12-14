@@ -89,7 +89,7 @@ test('Saudi commands include recognition correction for ابحث الرابط', 
   const voice = readFileSync(join(root, 'accessibility.js'), 'utf8');
   const commands = readFileSync(join(root, 'voice-commands.js'), 'utf8');
   assert.match(commands, /ابحث\|ابحثي/);
-  assert.match(voice, /maxAlternatives = 3/);
+  assert.match(voice, /maxAlternatives = 1/);
   assert.match(voice, /سمعت «/);
   assert.match(voice, /result\?\.isFinal !== true/);
   assert.match(html, /«ابحث الرابط»/);
