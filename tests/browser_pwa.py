@@ -177,7 +177,7 @@ def check_accessibility(page):
 
     page.locator('#voiceCommandBtn').click()
     page.evaluate("mockRecognition[3].onerror({error: 'not-allowed'})")
-    expect(page.locator('#voiceCommandStatus')).to_contain_text('غير مسموح')
+    expect(page.locator('#voiceCommandStatus')).to_contain_text('تعذّر السماح')
     expect(page.locator('#voiceCommandBtn')).to_have_attribute('aria-pressed', 'false')
     page.locator('#voiceCommandBtn').click()
     page.evaluate("mockRecognition[4].onerror({error: 'network'})")
