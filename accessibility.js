@@ -43,6 +43,7 @@
   const primaryEngine = nativeVoice ? 'native' : Recognition ? 'browser' : '';
   const backup = !isNative && window.LatenkhadeVoiceBackup;
   const backupAvailable = Boolean(backup?.isAvailable?.());
+  if (isNative) get('voiceCommandPrivacy').textContent = 'يستخدم التطبيق التعرّف المحلي إذا توفرت العربية على جهازك، ويطلب الإذن عند الضغط على «تكلم معي».';
   const browserNotice = get('voiceBrowserNotice');
   const copySafariLink = get('copyVoiceSafariLink');
   const copySafariStatus = get('copyVoiceSafariStatus');
@@ -85,10 +86,6 @@
     }
     if (active && focusHeading) seniorTitle.focus();
     if (wasActive && !active) {
-      cancelListening('توقف الاستماع عند مغادرة الواجهة.');
-      heardText.hidden = true;
-      heardText.textContent = '';
-      backupConsent.hidden = true;
       currentUtterance = undefined;
       speech?.cancel();
       const destination = get(window.location.hash.slice(1));
@@ -101,7 +98,12 @@
   }
 
   showSeniorExperience(Boolean(window.location.hash));
-  window.addEventListener('hashchange', () => showSeniorExperience(true));
+  window.addEventListener('hashchange', () => {
+    cancelListening('توقف الاستماع عند الانتقال إلى قسم آخر.');
+    clearHeard();
+    backupConsent.hidden = true;
+    showSeniorExperience(true);
+  });
 
   textSize?.addEventListener('change', () => {
     seniorTools.querySelector('.accessibility-tools').dataset.seniorTextSize = textSize.value;
@@ -479,14 +481,14 @@ ${session.trace.join('\n')}`;
     voiceButton.setAttribute('aria-pressed', 'true');
     backupButton.disabled = true;
     voiceStatus.textContent = 'بانتظار الميكروفون. وافق على الإذن إن ظهر.';
-    armDeadline(session, engine === 'native' ? 25_000 : 12_000);
+    armDeadline(session, engine === 'browser' ? 12_000 : 25_000);
     const onEvent = (event) => receive(session, event);
     try {
       session.controller = engine === 'browser' ? browserController(onEvent)
         : engine === 'native' ? nativeController(session, onEvent) : backup.createSession({onEvent});
-      Promise.resolve(session.controller.start()).catch(() => onEvent({type: 'error'}));
-    } catch (_) {
-      onEvent({type: 'error'});
+      Promise.resolve(session.controller.start()).catch((error) => onEvent({type: 'error', code: error?.code}));
+    } catch (error) {
+      onEvent({type: 'error', code: ['NotAllowedError', 'SecurityError'].includes(error?.name) ? 'not-allowed' : undefined});
     }
   }
 

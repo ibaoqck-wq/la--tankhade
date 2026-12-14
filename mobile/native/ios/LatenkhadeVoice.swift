@@ -21,7 +21,7 @@ final class LatenkhadeVoice: CAPPlugin, CAPBridgedPlugin {
         var task: SFSpeechRecognitionTask?
         var engine: AVAudioEngine?
         var deadline: DispatchWorkItem?
-        var lastText = ""
+        var hadPartial = false
 
         init(id: String, recognizer: SFSpeechRecognizer) {
             self.id = id
@@ -180,16 +180,16 @@ final class LatenkhadeVoice: CAPPlugin, CAPBridgedPlugin {
                 DispatchQueue.main.async {
                     guard let self, let session, self.active === session else { return }
                     if let result {
-                        let text = String(result.bestTranscription.formattedString.prefix(256))
-                            .trimmingCharacters(in: .whitespacesAndNewlines)
                         if result.isFinal {
+                            let text = String(result.bestTranscription.formattedString.prefix(256))
+                                .trimmingCharacters(in: .whitespacesAndNewlines)
                             if text.isEmpty { self.finish(session, type: "error", code: "no-speech") }
                             else { self.finish(session, type: "result", text: text) }
                             return
                         }
-                        if !text.isEmpty, text != session.lastText {
-                            session.lastText = text
-                            self.emit(session, type: "partial", text: text)
+                        if !session.hadPartial, !result.bestTranscription.segments.isEmpty {
+                            session.hadPartial = true
+                            self.emit(session, type: "interim")
                         }
                     }
                     if error != nil {
@@ -212,7 +212,7 @@ final class LatenkhadeVoice: CAPPlugin, CAPBridgedPlugin {
             self.emit(session, type: "processing")
             self.schedule(session, delay: 2) { [weak self, weak session] in
                 guard let self, let session, self.active === session else { return }
-                self.finish(session, type: "error", code: session.lastText.isEmpty ? "no-speech" : "service-not-allowed")
+                self.finish(session, type: "error", code: session.hadPartial ? "service-not-allowed" : "no-speech")
             }
         }
     }

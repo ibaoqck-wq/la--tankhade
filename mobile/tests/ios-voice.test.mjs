@@ -25,7 +25,9 @@ test('iOS speech is bounded and ends on cancellation, backgrounding and interrup
   assert.match(voice, /didEnterBackgroundNotification[\s\S]*?self\?\.cancelActive\(\)/);
   assert.match(voice, /interruptionNotification[\s\S]*?self\?\.cancelActive\(\)/);
   assert.match(voice, /session.id == call.getString\("sessionId"\)/);
-  assert.match(voice, /result.isFinal[\s\S]*?type: "result"[\s\S]*?type: "partial"/);
+  assert.match(voice, /if result.isFinal\s*\{\s*let text = String\(result.bestTranscription.formattedString[\s\S]*?type: "result", text: text/);
+  assert.match(voice, /session.hadPartial = true\s*self.emit\(session, type: "interim"\)/);
+  assert.doesNotMatch(voice, /lastText|type: "partial"|type: "interim", text:/);
   assert.match(voice, /try engine.start\(\)[\s\S]*?type: "listening"/);
   assert.match(voice, /delay: 8[\s\S]*?stopRecording\(session\)[\s\S]*?type: "processing"[\s\S]*?delay: 2/);
   assert.match(voice, /removeTap\(onBus: 0\)[\s\S]*?request\?\.endAudio\(\)[\s\S]*?setActive\(false/);

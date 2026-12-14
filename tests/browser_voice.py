@@ -307,6 +307,57 @@ def check_backup_capture(playwright, options):
     print('chromium: AudioWorklet captured a synthetic WAV after opt-in, posted once on loopback and released the track.')
 
 
+def check_native_bridge(browser, site, block_external):
+    bridge_mock = '''
+    window.nativeVoiceMock = {starts: [], cancels: [], listeners: new Set(), error: null};
+    window.Capacitor = {
+      isNativePlatform: () => true, getPlatform: () => window.mockNativePlatform,
+      Plugins: { LatenkhadeVoice: {
+        addListener: async (_, notify) => {
+          nativeVoiceMock.listeners.add(notify);
+          return {remove: async () => nativeVoiceMock.listeners.delete(notify)};
+        },
+        start: async (config) => {
+          nativeVoiceMock.starts.push(config);
+          if (nativeVoiceMock.error) throw {code: nativeVoiceMock.error};
+        },
+        cancel: async (config) => { nativeVoiceMock.cancels.push(config); }
+      } }
+    };
+    nativeVoiceMock.emit = (event) => nativeVoiceMock.listeners.forEach((notify) => notify(event));
+    '''
+    for platform in ('ios', 'android'):
+        with browser.new_context(service_workers='block') as context:
+            context.route('**/*', block_external)
+            context.add_init_script(VOICE_MOCK + f'window.mockNativePlatform = "{platform}";' + bridge_mock)
+            page = context.new_page()
+            enter(page, site)
+            expect(page.locator('#voiceCommandPrivacy')).to_contain_text('التعرّف المحلي')
+            page.locator('#simpleScanInput').fill(TEST_LINK)
+            button = page.locator('#voiceCommandBtn')
+            button.click()
+            page.wait_for_function('nativeVoiceMock.starts.length === 1')
+            first = page.evaluate('nativeVoiceMock.starts[0]')
+            assert first['language'] == 'ar-SA'
+            page.evaluate("""() => nativeVoiceMock.emit({sessionId:'stale',type:'result',text:'افحص الرابط'})""")
+            assert page.evaluate('voiceTriggeredScans') == 0
+            with no_scan_requests(page):
+                page.evaluate("""(sessionId) => {
+                    nativeVoiceMock.emit({sessionId,type:'listening'});
+                    nativeVoiceMock.emit({sessionId,type:'interim'});
+                    nativeVoiceMock.emit({sessionId,type:'result',text:'ابحث الرابط'});
+                }""", first['sessionId'])
+                expect(page.locator('#metaHost')).to_have_text('example.org')
+            assert page.evaluate('voiceTriggeredScans') == 1
+            assert page.evaluate('mockRecognition.length') == 0
+            page.wait_for_function('nativeVoiceMock.listeners.size === 0 && nativeVoiceMock.cancels.length === 1')
+            assert page.evaluate('nativeVoiceMock.cancels[0]') == {'sessionId': first['sessionId']}
+            page.evaluate("nativeVoiceMock.error = 'language-not-supported'")
+            button.click()
+            expect(page.locator('#voiceCommandStatus')).to_contain_text('باللغة العربية غير متاح')
+            assert page.evaluate('voiceTriggeredScans') == 1
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--engine', choices=('chromium', 'webkit', 'firefox'), default='chromium')
@@ -340,6 +391,8 @@ def main():
                 check_error_end_timeout(page)
                 check_cancellation_and_diagnostics(page)
             check_unsupported(browser, site, block_external)
+            if args.engine == 'chromium':
+                check_native_bridge(browser, site, block_external)
         assert not external, external
         if args.engine == 'chromium' and not args.skip_audio_capture:
             check_backup_capture(playwright, options)
