@@ -370,12 +370,12 @@
       voiceButton.setAttribute('aria-pressed', 'true');
       voiceStatus.textContent = 'يجري طلب تشغيل الميكروفون… وافق على إذن المتصفح إن ظهر.';
       listenTimer = setTimeout(() => cancelListening('لم يصل أمر صوتي خلال المهلة. على الآيفون افتح الموقع مباشرة في Safari، أو استخدم الإملاء من لوحة المفاتيح.'), 25_000);
-      session.start();
       startTimer = setTimeout(() => {
         if (listening !== session) return;
         resetListening(session, 'خدمة التعرف الصوتي لم تبدأ. إذا كنت داخل ChatGPT أو متصفح تطبيق آخر على الآيفون، افتح الموقع في Safari مباشرة؛ لا يستطيع الموقع تجاوز قيود المتصفح.');
         try { session.abort(); } catch (_) { /* No active microphone session. */ }
       }, 11_000);
+      session.start();
     } catch (_) {
       if (session && listening === session) resetListening(session, listeningError('start-failed'));
       else voiceStatus.textContent = listeningError('start-failed');
