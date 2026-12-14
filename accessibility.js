@@ -28,9 +28,30 @@
   const resultVoiceStatus = get('resultVoiceStatus');
   const speech = window.speechSynthesis;
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const browserNotice = get('voiceBrowserNotice');
+  const copySafariLink = get('copyVoiceSafariLink');
+  const copySafariStatus = get('copyVoiceSafariStatus');
+  const browserUA = navigator.userAgent || '';
+  const isIOS = /iPhone|iPad|iPod/i.test(browserUA);
+  const standalone = navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches;
+  const inAppIOS = isIOS && !standalone && (
+    /ChatGPT|FBAN|FBAV|Instagram|MicroMessenger|GSA\//i.test(browserUA)
+    || !/Safari\/|CriOS\/|FxiOS\/|EdgiOS\//i.test(browserUA)
+  );
+  if (inAppIOS && browserNotice) browserNotice.hidden = false;
+  copySafariLink?.addEventListener('click', async () => {
+    const site = new URL('./', window.location.href).href;
+    try {
+      await navigator.clipboard.writeText(site);
+      copySafariStatus.textContent = 'نُسخ الرابط. افتح Safari والصقه في شريط العنوان.';
+    } catch (_) {
+      copySafariStatus.textContent = 'افتح Safari واكتب عنوان الموقع: ' + site;
+    }
+  });
   const listenLabel = [...voiceButton.childNodes].map((node) => node.cloneNode(true));
   let listening;
   let listenTimer;
+  let startTimer;
   let currentUtterance;
   let simpleNeedsScan = false;
 
@@ -228,6 +249,7 @@
     if (listening !== session) return false;
     listening = undefined;
     clearTimeout(listenTimer);
+    clearTimeout(startTimer);
     voiceButton.replaceChildren(...listenLabel.map((node) => node.cloneNode(true)));
     voiceButton.setAttribute('aria-pressed', 'false');
     voiceStatus.textContent = message;
@@ -303,7 +325,7 @@
     switch (error) {
       case 'not-allowed':
       case 'service-not-allowed':
-        return 'الميكروفون أو التعرّف الصوتي غير مسموح في هذا المتصفح. اسمح به من إعدادات الموقع، أو افتح الموقع في Safari، أو استخدم الإملاء من لوحة المفاتيح.';
+        return 'تعذّر السماح بخدمة الأوامر الصوتية. بعض متصفحات التطبيقات على الآيفون تمنعها حتى لو كان المايك مسموحاً. افتح الموقع مباشرة في Safari، أو استخدم الإملاء من لوحة المفاتيح.';
       case 'audio-capture':
         return 'تعذّر الوصول إلى الميكروفون. تحقق من إذن المايك، أو جرّب Safari، أو استخدم إملاء لوحة المفاتيح.';
       case 'network':
@@ -330,7 +352,10 @@
       session.interimResults = false;
       session.maxAlternatives = 1;
       session.onstart = () => {
-        if (listening === session) voiceStatus.textContent = 'الميكروفون يستمع الآن. قل «افحص الرابط» مثلاً.';
+        if (listening === session) {
+          clearTimeout(startTimer);
+          voiceStatus.textContent = 'الميكروفون يستمع الآن. قل «افحص الرابط» مثلاً.';
+        }
       };
       session.onresult = (event) => {
         if (listening !== session) return;
@@ -344,8 +369,13 @@
       voiceButton.textContent = 'أوقف الاستماع';
       voiceButton.setAttribute('aria-pressed', 'true');
       voiceStatus.textContent = 'يجري طلب تشغيل الميكروفون… وافق على إذن المتصفح إن ظهر.';
-      listenTimer = setTimeout(() => cancelListening('انتهت مهلة الاستماع. جرّب مرة أخرى أو استخدم الإملاء من لوحة المفاتيح.'), 15_000);
+      listenTimer = setTimeout(() => cancelListening('لم يصل أمر صوتي خلال المهلة. على الآيفون افتح الموقع مباشرة في Safari، أو استخدم الإملاء من لوحة المفاتيح.'), 25_000);
       session.start();
+      startTimer = setTimeout(() => {
+        if (listening !== session) return;
+        resetListening(session, 'خدمة التعرف الصوتي لم تبدأ. إذا كنت داخل ChatGPT أو متصفح تطبيق آخر على الآيفون، افتح الموقع في Safari مباشرة؛ لا يستطيع الموقع تجاوز قيود المتصفح.');
+        try { session.abort(); } catch (_) { /* No active microphone session. */ }
+      }, 11_000);
     } catch (_) {
       if (session && listening === session) resetListening(session, listeningError('start-failed'));
       else voiceStatus.textContent = listeningError('start-failed');
@@ -353,13 +383,16 @@
   }
 
   if (Recognition) {
+    if (inAppIOS) {
+      voiceStatus.textContent = 'داخل متصفح التطبيقات على الآيفون قد لا تعمل خدمة التعرف الصوتي رغم ظهور زر المايك. لنتيجة أفضل افتح الموقع في Safari مباشرة.';
+    }
     voiceButton.addEventListener('click', startListening);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) cancelListening('توقف الاستماع عند مغادرة الصفحة.');
     });
   } else {
     voiceButton.disabled = true;
-    voiceStatus.textContent = 'الميكروفون غير مدعوم هنا. جرّب فتح الموقع في Safari على الآيفون، أو أمْلِ الأمر من لوحة المفاتيح واضغط «نفّذ الأمر المكتوب». ';
+    voiceStatus.textContent = 'خدمة التعرف على الكلام غير متوفرة في هذا المتصفح. على الآيفون افتح الموقع في Safari مباشرة، أو استخدم إملاء لوحة المفاتيح.';
   }
 
   window.addEventListener('pagehide', () => {
