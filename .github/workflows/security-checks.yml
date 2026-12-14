@@ -78,6 +78,10 @@ jobs:
         env:
           TEST_ENGINE: ${{ matrix.engine }}
         run: python tests/browser_platform.py --engine "$TEST_ENGINE"
+      - name: Test voice events and command execution
+        env:
+          TEST_ENGINE: ${{ matrix.engine }}
+        run: python tests/browser_voice.py --engine "$TEST_ENGINE"
       - name: Test clipboard, speech fallback and offline PWA
         if: matrix.engine == 'chromium'
         run: python tests/browser_pwa.py

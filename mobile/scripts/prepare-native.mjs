@@ -29,11 +29,13 @@ function customizeAndroid() {
   copy('android/AndroidManifest.xml', join(main, 'AndroidManifest.xml'));
   copy('android/backup-exclusions.xml', join(resources, 'xml', 'backup_exclusions.xml'));
   copy('android/MainActivity.java', join(java, 'MainActivity.java'));
+  copy('android/LatenkhadeVoice.java', join(java, 'LatenkhadeVoice.java'));
   writeFileSync(join(java, 'LatenkhadeBridge.java'),
     replacePaths(readFileSync(join(native, 'android', 'LatenkhadeBridge.java'), 'utf8')));
   const appTest = join(android, 'app', 'src', 'test', 'java', 'sa', 'latenkhade', 'awareness');
   mkdirSync(appTest, {recursive: true});
   copy('android/ExternalPolicyTest.java', join(appTest, 'ExternalPolicyTest.java'));
+  copy('android/VoiceRecognitionPolicyTest.java', join(appTest, 'VoiceRecognitionPolicyTest.java'));
   copy('android/brand-launcher.xml', join(resources, 'drawable', 'brand_launcher.xml'));
   edit(join(resources, 'values', 'styles.xml'), /(<style name="AppTheme\.NoActionBarLaunch"[^>]*>)[\s\S]*?(<\/style>)/,
     '$1\n        <item name="windowSplashScreenBackground">#123A40</item>\n' +
@@ -55,7 +57,18 @@ function customizeIos() {
   const marker = '// Compiled in the App target alongside the generated AppDelegate.';
   const original = readFileSync(delegate, 'utf8').split(marker, 1)[0].trimEnd();
   const overlay = replacePaths(readFileSync(join(native, 'ios', 'LatenkhadeBridge.swift'), 'utf8'));
-  writeFileSync(delegate, original + '\n\n' + overlay);
+  const voice = readFileSync(join(native, 'ios', 'LatenkhadeVoice.swift'), 'utf8');
+  writeFileSync(delegate, original + '\n\n' + overlay + '\n' + voice);
+  const info = join(app, 'Info.plist');
+  const appInfo = readFileSync(info, 'utf8');
+  const descriptions = {
+    NSMicrophoneUsageDescription: 'يستخدم لاتنخدع الميكروفون عندما تضغط «تكلم معي» لتنفيذ أمر قصير.',
+    NSSpeechRecognitionUsageDescription: 'يفسّر لاتنخدع أوامرك العربية على جهازك عند دعم التعرف المحلي.'
+  };
+  const permissions = Object.entries(descriptions)
+    .filter(([key]) => !appInfo.includes(`<key>${key}</key>`))
+    .map(([key, description]) => `<key>${key}</key>\n\t<string>${description}</string>\n\t`).join('');
+  if (permissions) edit(info, /<key>LSRequiresIPhoneOS<\/key>/, (key) => permissions + key);
   const assets = join(app, 'Assets.xcassets');
   copy('artwork/app-icon.png', join(assets, 'AppIcon.appiconset', 'AppIcon-512@2x.png'));
   const splash = join(assets, 'Splash.imageset');

@@ -8,6 +8,7 @@ const projectRoot = dirname(mobileRoot);
 export const webFiles = Object.freeze([
   'index.html', 'styles.css', 'platform.css', 'experience.css', 'experience.js',
   'app.js', 'accessibility.css', 'accessibility.js', 'training.css', 'training.js',
+  'voice-commands.js', 'voice-backup.js', 'voice-pcm-processor.js',
   'impact.css', 'impact.js', 'community.css', 'community.js',
   'domain-boundaries.js', 'authority-registry.js', 'authority-identity.js',
   'link-scanner.js', 'link-intelligence.js', 'fraud-analyzer.js', 'analysis-worker.js',

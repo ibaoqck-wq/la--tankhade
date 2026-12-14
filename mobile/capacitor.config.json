@@ -2,6 +2,7 @@
   "appId": "sa.latenkhade.awareness",
   "appName": "لاتنخدع",
   "webDir": "www",
+  "loggingBehavior": "none",
   "server": {
     "androidScheme": "https",
     "iosScheme": "capacitor",
