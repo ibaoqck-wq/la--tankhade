@@ -261,7 +261,7 @@
                 <button id="stopResultVoiceBtn" class="btn btn-outline" type="button">أوقف الصوت</button>
               </div>
               <p id="resultVoiceStatus" class="accessibility-status" role="status"></p>
-              <p id="voiceCommandPrivacy">عند الضغط على «تكلم معي»، قد يستخدم المتصفح خدمة تعرّف عبر الإنترنت. قل مثلاً «افحص الرابط» أو «ابحث الرابط» أو «اسمع النتيجة».</p>
+              <p id="voiceCommandPrivacy">قد يستعين المتصفح بخدمة عبر الإنترنت لفهم كلامك. يبدأ الاستماع عند الضغط على «تكلم معي».</p>
               <button id="voiceCommandBtn" class="btn btn-primary voice-command-control" type="button" aria-describedby="voiceCommandPrivacy" aria-pressed="false"><span aria-hidden="true">🎙️</span> تكلم معي</button>
               <p id="voiceCommandStatus" class="accessibility-status" role="status" aria-live="polite"></p>
               <p id="voiceHeardText" class="accessibility-status" dir="auto" hidden></p>
@@ -275,20 +275,18 @@
                 <summary>تشخيص الصوت</summary>
                 <p>إذن الميكروفون في المتصفح <span id="voiceMicPermission">غير معروف</span></p>
                 <pre id="voiceTrace" dir="ltr">لم تبدأ محاولة.</pre>
-                <p>يسجل التشخيص حالة الخدمة مؤقتاً في هذه الصفحة.</p>
                 <button id="copyVoiceDiagnosticBtn" class="btn btn-outline" type="button">انسخ التشخيص</button>
               </details>
               <div id="voiceBrowserNotice" class="accessibility-status" role="note" hidden>
-                <p>تنبيه للآيفون: المايك داخل متصفح ChatGPT أو بعض التطبيقات قد لا يدعم الأوامر الصوتية حتى مع إعطاء الإذن. افتح الرابط مباشرة في Safari، ثم جرّب «تكلم معي».</p>
+                <p>قد لا يعمل الصوت داخل متصفح التطبيقات على الآيفون. افتح الموقع في Safari.</p>
                 <button id="copyVoiceSafariLink" class="btn btn-outline" type="button">انسخ رابط الموقع لفتحه في Safari</button>
                 <p id="copyVoiceSafariStatus" role="status"></p>
               </div>
               <div class="voice-command-fallback">
-                <label for="voiceCommandText">بديل المايك: اكتب الأمر أو أمْلِه من لوحة مفاتيح الجوال</label>
+                <label for="voiceCommandText">اكتب أمرك أو أمْلِه من لوحة المفاتيح</label>
                 <input id="voiceCommandText" type="text" inputmode="text" maxlength="80"
                   autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="مثلاً: افحص الرابط" />
                 <button id="voiceCommandRunBtn" class="btn btn-outline" type="button">نفّذ الأمر المكتوب</button>
-                <p id="voiceCommandHelp" class="accessibility-status">على الآيفون: إذا لم يعمل المايك هنا، افتح الموقع في Safari. ويمكنك أيضاً استخدام زر الإملاء 🎙️ في لوحة المفاتيح ثم الضغط على «نفّذ الأمر المكتوب».</p>
               </div>
             </div>
           </div>
@@ -308,9 +306,9 @@
             <div class="accessibility-actions">
               <button id="pwaInstallBtn" class="btn btn-outline" type="button" hidden>ثبّت التطبيق</button>
               <button id="pwaUpdateBtn" class="btn btn-outline" type="button" hidden>حدّث التطبيق</button>
-              <a id="refreshSiteLink" class="btn btn-outline" href="./?site-refresh=22">عرض أحدث نسخة من الموقع</a>
+              <a id="refreshSiteLink" class="btn btn-outline" href="./?site-refresh=23">عرض أحدث نسخة من الموقع</a>
             </div>
-            <p id="pwaInstallStatus" role="status">إذا وجدت خيار التثبيت في قائمة المتصفح، يمكنك إضافة «لاتنخدع» إلى جهازك.</p>
+            <p id="pwaInstallStatus" role="status">يمكنك تثبيت الموقع من قائمة المتصفح.</p>
             <details id="mobile-install-guide" class="scan-disclosure">
               <summary>طريقة تثبيت «لاتنخدع» على أندرويد وآيفون</summary>
               <p><strong>أندرويد:</strong> افتح هذا الموقع في Chrome، ثم افتح قائمة المتصفح واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». قد يظهر زر «ثبّت التطبيق» أعلاه مباشرة إذا كان المتصفح يدعم ذلك.</p>
@@ -912,9 +910,9 @@
   <script src="link-intelligence.js" defer></script>
   <script src="app.js" defer></script>
   <script src="experience.js?v=17" defer></script>
-  <script src="voice-commands.js?v=22" defer></script>
+  <script src="voice-commands.js?v=23" defer></script>
   <script src="voice-backup.js?v=21" defer></script>
-  <script src="accessibility.js?v=21" defer></script>
+  <script src="accessibility.js?v=23" defer></script>
   <script src="pwa.js?v=17" defer></script>
   <script src="training.js" defer></script>
   <script src="impact.js" defer></script>
