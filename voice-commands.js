@@ -9,8 +9,12 @@ const LatenkhadeVoiceCommands = (() => {
   ];
 
   function normalize(raw) {
-    if (typeof raw !== 'string' || raw.length > MAX_TEXT || /[\p{Cc}\p{Cf}]/u.test(raw)) return '';
-    return raw.normalize('NFKC').replace(/[\p{M}\u0640]/gu, '')
+    if (typeof raw !== 'string' || raw.length > MAX_TEXT) return '';
+    // iOS Arabic dictation can surround correct words with invisible direction
+    // marks. Strip only benign marks; reject overrides, isolates and controls.
+    const cleaned = raw.replace(/[\u061c\u200c\u200d\u200e\u200f]/gu, '');
+    if (/[\p{Cc}\p{Cf}]/u.test(cleaned)) return '';
+    return cleaned.normalize('NFKC').replace(/[\p{M}\u0640]/gu, '')
       .replace(/[أإآٱ]/gu, 'ا').replace(/ى/gu, 'ي').replace(/ة/gu, 'ه')
       .replace(/[.,!?؟،؛:…]+/gu, ' ').replace(/\s+/gu, ' ').trim();
   }
