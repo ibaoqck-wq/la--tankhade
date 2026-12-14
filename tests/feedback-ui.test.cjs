@@ -96,7 +96,7 @@ test('Saudi commands include recognition correction for ابحث الرابط', 
 });
 
 test('voice intent parser is explicitly versioned to avoid stale cached recognition logic', () => {
-  assert.match(html, /src="voice-commands\\.js\\?v=22" defer/);
+  assert.ok(html.includes('src="voice-commands.js?v=22" defer'));
   const voice = readFileSync(join(root, 'voice-commands.js'), 'utf8');
   assert.match(voice, /repeatedIntentFor/);
 });
