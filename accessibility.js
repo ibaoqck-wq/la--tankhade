@@ -380,7 +380,7 @@ ${session.trace.join('\n')}`;
       case 'start':
         session.serviceStarted = true;
         logEvent(session, type);
-        voiceStatus.textContent = 'بدأت خدمة التعرّف. بانتظار الميكروفون.';
+        if (!session.hadAudio) voiceStatus.textContent = 'بدأت خدمة التعرّف. بانتظار الميكروفون.';
         break;
       case 'audiostart':
       case 'soundstart':

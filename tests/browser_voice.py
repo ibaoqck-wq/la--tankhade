@@ -1,7 +1,7 @@
-"""Loopback-only browser integrations using controlled speech-recognition events.
+"""Loopback-only browser tests with simulated recognition and synthetic audio.
 
-The recognizer is simulated in a real browser. This suite does not capture sound,
-contact a speech provider, or verify a physical Safari/Android microphone.
+The tests run in real browser engines without contacting a speech provider or
+opening a physical microphone.
 """
 
 import argparse
@@ -26,6 +26,12 @@ IOS_BROWSER = (
 )
 IOS_EMBEDDED = IOS_BROWSER.replace('Version/18.6 Mobile/15E148 Safari/604.1', 'Mobile/15E148 ChatGPT/1')
 PRIVATE_PHRASE = 'هذه عينة محلية لا تحفظ الكلام'
+
+
+def is_local_resource(url, origin):
+    # WebKit also routes in-memory blob URLs for first-party training audio.
+    parsed = urlsplit(url.removeprefix('blob:'))
+    return parsed.scheme == 'http' and parsed.netloc == origin
 
 
 def enter(page, site):
@@ -257,7 +263,7 @@ def check_backup_capture(playwright, options):
                     assert any(captured.readframes(80000)), 'AudioWorklet submitted silent samples'
                 sent.append(len(packet))
                 route.fulfill(status=200, json={'text': 'افحص الرابط'})
-            elif urlsplit(request.url).netloc == origin:
+            elif is_local_resource(request.url, origin):
                 route.continue_()
             else:
                 outside.append(request.url)
@@ -313,7 +319,7 @@ def main():
         external = []
 
         def block_external(route):
-            if urlsplit(route.request.url).netloc == origin:
+            if is_local_resource(route.request.url, origin):
                 route.continue_()
             else:
                 external.append(route.request.url)
