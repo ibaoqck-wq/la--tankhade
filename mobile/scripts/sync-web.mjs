@@ -43,7 +43,7 @@ function adaptHtml(html) {
   const firstScript = /<script src="assets\/vendor\/tldts-[^"]+\.js"/;
   if (!webPwa.test(html) || !firstScript.test(html)) throw new Error('Review native HTML adaptation');
   return html.replace(webPwa, '')
-    .replace(/\?v=17(?=")/g, '')
+    .replace(/\?v=\d+(?=")/g, '')
     .replace(/<a id="refreshSiteLink"[^>]*>[^<]*<\/a>/g, '')
     .replace(firstScript, '<script src="native-bridge.js" defer></script>\n  $&')
     .replace(/<link rel="manifest" href="manifest\.webmanifest"\s*\/>/, '')
