@@ -236,3 +236,13 @@
   min-height: 50px;
   justify-self: start;
 }
+
+#voiceBrowserNotice:not([hidden]) {
+  border: 1px solid #d8dde0;
+  border-radius: 0.7rem;
+  padding: 0.85rem;
+  margin-block: 0.75rem;
+  background: #ffffff;
+  color: var(--text-main);
+}
+#copyVoiceSafariLink { min-height: 48px; }
