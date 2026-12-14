@@ -194,3 +194,10 @@ test('versioned refresh assets retain offline support without intercepting other
   assert.equal(app.request({url: `${scope}styles.css?v=999`, method: 'GET', mode: 'cors'}), undefined);
   assert.equal(app.request({url: `${scope}?site-refresh=${shellVersion}`, method: 'GET', mode: 'navigate'}), undefined);
 });
+
+test('the new speech-command JavaScript remains an offline cached asset', async () => {
+  const app = worker();
+  await app.lifecycle('install');
+  const res = await app.request({url: `${scope}accessibility.js?v=${shellVersion}`, method:'GET', mode:'cors'});
+  assert.equal(await res.text(), shellContents);
+});

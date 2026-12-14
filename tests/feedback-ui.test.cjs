@@ -39,7 +39,7 @@ test('places prize, fee, and verification guidance next to the scan result', () 
   assert.doesNotMatch(warning, /href=|\bhttp/);
 });
 test('PWA cache version is advanced for the UI release', () => {
-  assert.match(worker, /const shellVersion = 18;/);
+  assert.match(worker, /const shellVersion = 19;/);
 });
 
 test('white background is consistent on every section and theme cannot turn dark', () => {
@@ -61,7 +61,7 @@ test('refreshed white interface loads latest assets even under a legacy worker',
   for (const asset of ['styles.css', 'experience.css', 'community.css', 'experience.js', 'pwa.js']) {
     assert.ok(html.includes(`"${asset}?v=17"`), asset);
   }
-  assert.match(html, /id="refreshSiteLink"[^>]*href="\.\/\?site-refresh=18"/);
+  assert.match(html, /id="refreshSiteLink"[^>]*href="\.\/\?site-refresh=19"/);
 });
 
 test('voice command gives a dictated-text fallback and explains mic limitations', () => {
@@ -69,8 +69,17 @@ test('voice command gives a dictated-text fallback and explains mic limitations'
   assert.match(html, /id="voiceCommandText"[^>]*maxlength="80"/);
   assert.match(html, /id="voiceCommandRunBtn"[^>]*>نفّذ الأمر المكتوب/);
   assert.match(html, /id="voiceCommandStatus"[^>]*aria-live="polite"/);
-  assert.match(html, /src="accessibility\.js\?v=18" defer/);
+  assert.match(html, /src="accessibility\.js\?v=19" defer/);
   assert.match(behavior, /case 'audio-capture'/);
   assert.match(behavior, /case 'network'/);
   assert.match(behavior, /case 'no-speech'/);
+});
+
+test('in-app iOS browser voice UI shows Safari handoff and handles recognizer silence', () => {
+  const behavior = readFileSync(join(root, 'accessibility.js'), 'utf8');
+  assert.match(html, /id="voiceBrowserNotice"/);
+  assert.match(html, /id="copyVoiceSafariLink"/);
+  assert.match(behavior, /inAppIOS/);
+  assert.match(behavior, /خدمة التعرف الصوتي لم تبدأ/);
+  assert.match(behavior, /startTimer = setTimeout/);
 });
