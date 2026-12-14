@@ -61,7 +61,7 @@ test('refreshed white interface loads latest assets even under a legacy worker',
   for (const asset of ['styles.css', 'experience.css', 'community.css', 'experience.js', 'pwa.js']) {
     assert.ok(html.includes(`"${asset}?v=17"`), asset);
   }
-  assert.match(html, /id="refreshSiteLink"[^>]*href="\.\/\?site-refresh=18"/);
+  assert.match(html, /id="refreshSiteLink"[^>]*href="\.\/\?site-refresh=19"/);
 });
 
 test('voice command gives a dictated-text fallback and explains mic limitations', () => {
