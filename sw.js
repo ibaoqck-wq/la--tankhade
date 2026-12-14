@@ -5,7 +5,7 @@ const workerScript = new URL('sw.js', scope);
 const trainingAssets = new URL('assets/training/', scope);
 const cachePrefix = `la-tankhade-shell:${scope.href}:`;
 // Increment the version when releasing any of the cached shell files.
-const shellVersion = 17;
+const shellVersion = 18;
 const cacheName = `${cachePrefix}${shellVersion}`;
 const shellFiles = [
   'index.html',
@@ -56,7 +56,7 @@ const shellFiles = [
 ].map((path) => new URL(path, scope).href);
 const cacheableFiles = new Set(shellFiles);
 const refreshedShellFiles = new Set([
-  'styles.css', 'experience.css', 'community.css', 'experience.js', 'pwa.js'
+  'styles.css', 'experience.css', 'community.css', 'experience.js', 'accessibility.js', 'pwa.js'
 ].map((path) => new URL(path, scope).href));
 const pendingShares = new Map();
 const maxPendingShares = 8;
