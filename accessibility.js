@@ -43,7 +43,7 @@
   const primaryEngine = nativeVoice ? 'native' : Recognition ? 'browser' : '';
   const backup = !isNative && window.LatenkhadeVoiceBackup;
   const backupAvailable = Boolean(backup?.isAvailable?.());
-  if (isNative) get('voiceCommandPrivacy').textContent = 'يستخدم التطبيق التعرّف المحلي إذا توفرت العربية على جهازك، ويطلب الإذن عند الضغط على «تكلم معي».';
+  if (isNative) get('voiceCommandPrivacy').textContent = 'يُستخدم التعرّف المحلي إن توفرت العربية على جهازك؛ يبدأ المايك عند الضغط فقط.';
   const browserNotice = get('voiceBrowserNotice');
   const copySafariLink = get('copyVoiceSafariLink');
   const copySafariStatus = get('copyVoiceSafariStatus');
@@ -325,6 +325,8 @@ ${session.trace.join('\n')}`;
 
   function handleWords(alternatives, showHeard) {
     const { intent, heard } = LatenkhadeVoiceCommands.choose(alternatives);
+    // Private diagnostics: never include spoken words, links, or audio.
+    voiceTrace.textContent += `\nintent:${intent || 'unknown'} alternatives:${Array.isArray(alternatives) ? alternatives.length : 0}`;
     if (showHeard) {
       const displayed = heard.replace(/[\p{Cc}\p{Cf}]/gu, '');
       heardText.hidden = !displayed;
@@ -430,7 +432,9 @@ ${session.trace.join('\n')}`;
     recognizer.lang = 'ar-SA';
     recognizer.continuous = false;
     recognizer.interimResults = false;
-    recognizer.maxAlternatives = 3;
+    // Safari can supply low-ranked unsafe or conflicting alternatives even when
+    // its best transcription correctly says «افحص الرابط». Prefer the best one.
+    recognizer.maxAlternatives = 1;
     for (const type of ['start', 'audiostart', 'soundstart', 'soundend', 'audioend', 'end']) {
       recognizer[`on${type}`] = () => emit({type});
     }
@@ -438,7 +442,7 @@ ${session.trace.join('\n')}`;
     recognizer.onresult = (event) => {
       const result = event.results?.[event.resultIndex ?? 0];
       if (result?.isFinal !== true) return emit({type: 'interim'});
-      emit({type: 'result', alternatives: Array.from(result, (item) => item?.transcript).slice(0, 3)});
+      emit({type: 'result', alternatives: Array.from(result, (item) => item?.transcript).slice(0, 1)});
     };
     return {start: () => recognizer.start(), cancel: () => recognizer.abort()};
   }
