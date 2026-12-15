@@ -55,6 +55,23 @@
     }
   }
 
+  async function checkService() {
+    if (!isAvailable() || root.navigator.onLine === false) return false;
+    const controller = new root.AbortController();
+    const timeout = root.setTimeout(() => controller.abort(), 3000);
+    try {
+      const response = await root.fetch(endpoint('api/voice/availability'), {
+        method: 'GET', mode: 'same-origin', credentials: 'omit', redirect: 'error',
+        cache: 'no-store', referrerPolicy: 'no-referrer', signal: controller.signal
+      });
+      return response.status === 204 && !controller.signal.aborted;
+    } catch (_) {
+      return false;
+    } finally {
+      root.clearTimeout(timeout);
+    }
+  }
+
   async function readTranscript(response) {
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) throw failure('not-allowed');
@@ -225,7 +242,7 @@
     return Object.freeze({ start, cancel() { if (active) finish(active); } });
   }
 
-  const api = Object.freeze({ createSession, isAvailable });
+  const api = Object.freeze({ createSession, isAvailable, checkService });
   if (typeof module === 'object' && module.exports) module.exports = { ...api, encodeWave };
   else root.LatenkhadeVoiceBackup = api;
 })(typeof window === 'object' ? window : globalThis);

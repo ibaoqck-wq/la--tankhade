@@ -165,18 +165,44 @@ function resultActions(box, summary, resetId, inputId) {
   help.href = '#what-to-do';
   for (const control of [listen, stop, reset]) control.type = 'button';
   stop.hidden = true;
+  let reading;
+  function finishReading(message) {
+    clearTimeout(reading?.timer);
+    reading = undefined;
+    stop.hidden = true;
+    status.textContent = message;
+  }
   listen.addEventListener('click', () => {
-    const playing = speakArabicText(summary, true);
-    stop.hidden = !playing;
-    status.textContent = playing ? 'تُقرأ النتيجة بصوت محلي.' : 'يمكنك قراءة النص عند عدم توفر صوت عربي محلي.';
+    clearTimeout(reading?.timer);
+    const attempt = {};
+    reading = attempt;
+    status.textContent = 'بانتظار بدء القراءة…';
+    stop.hidden = false;
+    attempt.timer = setTimeout(() => {
+      if (reading === attempt) status.textContent = 'لم تبدأ القراءة بعد. يمكنك قراءة النتيجة المكتوبة.';
+    }, 4000);
+    const started = speakArabicText(summary, true, {
+      onstart: () => {
+        if (reading !== attempt) return;
+        clearTimeout(attempt.timer);
+        status.textContent = 'تُقرأ النتيجة بصوت محلي.';
+      },
+      onend: () => {
+        if (reading === attempt) finishReading('انتهت قراءة النتيجة.');
+      },
+      onerror: () => {
+        if (reading === attempt) finishReading('تعذّرت قراءة النتيجة. يمكنك قراءة النص.');
+      }
+    });
+    if (!started) finishReading('تتطلب القراءة صوتاً عربياً محلياً. يمكنك قراءة النص.');
   });
   stop.addEventListener('click', () => {
+    finishReading('توقفت القراءة.');
     voice?.cancel();
-    stop.hidden = true;
-    status.textContent = 'توقفت القراءة.';
     listen.focus();
   });
   reset.addEventListener('click', () => {
+    finishReading('');
     voice?.cancel();
     document.getElementById(resetId)?.click();
     document.getElementById(inputId)?.focus();
@@ -397,7 +423,7 @@ function renderHighlightedText(text, matches) {
 
 function analyzeInWorker(text) {
   return new Promise((resolve, reject) => {
-    const worker = new Worker('analysis-worker.js');
+    const worker = new Worker('analysis-worker.js?v=24');
     const finish = (callback, value) => {
       clearTimeout(timer);
       if (cancelMessageWorker === cancel) cancelMessageWorker = undefined;
@@ -421,7 +447,7 @@ function loadLocalAnalyzer() {
   if (!localAnalyzerScript) {
     localAnalyzerScript = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = 'fraud-analyzer.js';
+      script.src = 'fraud-analyzer.js?v=24';
       script.addEventListener('load', resolve, {once: true});
       script.addEventListener('error', () => {
         script.remove();
@@ -480,7 +506,7 @@ async function analyzeMessageDynamically() {
   resultActions(box, spokenResult, 'clearMsgBtn', 'messageInput');
 }
 
-function speakArabicText(text, localOnly = false) {
+function speakArabicText(text, localOnly = false, events = {}) {
   const clean = text.trim();
   if (!clean || clean.length > MAX_MESSAGE_LENGTH || !('speechSynthesis' in window)) return false;
 
@@ -489,13 +515,18 @@ function speakArabicText(text, localOnly = false) {
     : undefined;
   if (localOnly && !voice) return false;
 
-  window.speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(clean);
-  if (voice) utter.voice = voice;
-  utter.lang = voice ? voice.lang : 'ar-SA';
-  utter.rate = 0.95;
-  window.speechSynthesis.speak(utter);
-  return true;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(clean);
+    if (voice) utter.voice = voice;
+    utter.lang = voice ? voice.lang : 'ar-SA';
+    utter.rate = 0.95;
+    Object.assign(utter, events);
+    window.speechSynthesis.speak(utter);
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 function loadScenarioSet(mode) {

@@ -20,6 +20,23 @@ test('Arabic and Saudi wording is evaluated in context', () => {
   assert.equal(analyzeMessage('الدفعة مسجلة في فاتورة التوصيل داخل التطبيق.').score, 0);
 });
 
+test('denied requests and fees do not become positive disclosure or payment evidence', () => {
+  for (const message of [
+    'تقرير داخلي: لم يطلب أحد رمز التحقق عند تسجيل الدخول.',
+    'ما يلزم أحد أن يشارك كلمة المرور مع موظف الدعم.',
+    'ملاحظة للتدريب: لا يطلب فريق الورشة دفع أي رسوم لتسليم الجائزة.'
+  ]) assert.equal(analyzeMessage(message).level, 'low');
+
+  const contrast = analyzeMessage('لا أحد يحتاج عنوان بيتك؛ بل أرسل رمز التحقق في الخاص.');
+  assert.ok(contrast.indicators.some(({ id }) => id === 'credentials'));
+});
+
+test('dialect requests to say digits need corroborating account context', () => {
+  const request = analyzeMessage('إشعار دخول جديد. ودّي تملي عليّ الأرقام اللي بانَت لك.');
+  assert.ok(request.indicators.some(({ id }) => id === 'disclosureRequest'));
+  assert.equal(analyzeMessage('رقم طلب المكتبة بان. قوليه لي هنا في المحادثة.').level, 'low');
+});
+
 test('dialect cues and indirect references to codes require sensitive context', () => {
   for (const message of [
     'دزّ لي كُود التحقق في الخاص هالحزّة.',
@@ -224,4 +241,30 @@ test('keeps the sealed blind evaluation fixture balanced and reproducible', () =
   assert.equal(new Set(cases.map(({ id }) => id)).size, 80);
   assert.equal(cases.filter(({ label }) => label === 'fraud').length, 40);
   assert.equal(cases.filter(({ label }) => label === 'legitimate').length, 40);
+});
+
+test('keeps the independent situational holdout sealed, private and disjoint', () => {
+  const sealed = fs.readFileSync(require.resolve('../data/fraud-scenario-holdout-v5.json'));
+  assert.equal(createHash('sha256').update(sealed).digest('hex'), '1b92de4c508a1e61e79463a6bbc09f5e304c6910f9745f06604fd6bbc8e3f173');
+  const { items: holdout } = JSON.parse(sealed);
+  const previous = [...items, ...blindItems, ...independentItems, ...require('../data/fraud-blind-v3.json').cases,
+    ...require('../data/fraud-blind-v4.json').cases];
+  const canonicalText = (item) => item.text.normalize('NFKC').trim();
+  const seen = new Set(previous.map(canonicalText));
+  assert.equal(holdout.length, 40);
+  assert.equal(new Set(holdout.map(({ id }) => id)).size, 40);
+  const groups = Object.values(Object.groupBy(holdout, ({ group }) => group));
+  assert.equal(groups.length, 10);
+  for (const group of groups) {
+    assert.equal(group.length, 4);
+    assert.equal(group.filter(({ label }) => label === 'fraud').length, 2);
+    assert.equal(group.filter(({ label }) => label === 'legitimate').length, 2);
+    for (const item of group) {
+      const message = canonicalText(item);
+      assert.match(message, /\p{Script=Arabic}/u);
+      assert.doesNotMatch(message, /(?:https?|hxxps?):|www\.|@|\p{Decimal_Number}{5,}/iu);
+      assert.equal(seen.has(message), false, item.id);
+      seen.add(message);
+    }
+  }
 });

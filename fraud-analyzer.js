@@ -7,11 +7,12 @@ const FraudAnalyzer = (() => {
   const BARE_WEB_ADDRESS = /(?<![\p{L}\p{N}_.@/\-])(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.){1,7}(?:[a-z]{2,24})(?=$|[\s/?#.,!؛،؟)\]])(?:[/\?#][^\s<>«»؛،؟]*)?/giu;
   const MASKED_LINK = /(?:hxxps?\s*[:：]\s*[/／]\s*[/／][^\s<>«»]+|https?\s*[:：]\s*[/／]\s+[/／][^\s<>«»]+|(?<![\p{L}\p{N}])(?:[\p{L}\p{N}-]{1,63}\s*(?:\[\s*(?:[.。]|dot|نقطه)\s*\]|\(\s*(?:[.。]|dot|نقطه)\s*\)|\{\s*[.。]\s*\})\s*){1,5}[\p{L}]{2,24}(?![\p{L}\p{N}])[^\s<>«»؛،؟]*)/giu;
   const SENTENCE_PATTERN = /[^.!?؟؛\n]+/gu;
-  const TURN_PATTERN = /(?:[،,]\s*|\s+)(?:لكن|ولكن|بس|بينما|مع ذلك|في المقابل|غير ان|بالمقابل)(?=\s)/gu;
+  const TURN_PATTERN = /(?:[،,]\s*|\s+)(?:لكن|ولكن|بس|بل|بينما|مع ذلك|في المقابل|غير ان|بالمقابل)(?=\s)/gu;
   const WORD_PATTERN = /\p{L}+/gu;
   const LOCAL_PREFIXES = /^(?:[وف]?(?:بال|كال|لل|ال)|[وف][بكل]|[وفبكل]|[أاتني])/u;
   const LOCAL_SUFFIXES = /(?:اتكم|اتهم|اتها|تكم|تهم|تها|نا|كم|كن|هم|هن|ها|ات|ون|ين|ان|وا|ه|ك|ي|ت)$/u;
-  const NEGATED_PREFIX = /(?:^|[\s،,])[وف]?(?:ما|لم|لن|لا|دون|بدون)\s+$/u;
+  const NEGATED_PREFIX = /(?:^|[\s،,:])[وف]?(?:(?:ما|لم|لن|لا)\s+(?:(?:سبق|راح|كان|يلزم|يحتاج|يجب|ينبغي)\s+(?:(?:احد|اي احد|الفريق|الموظف)\s+)?(?:ان\s+)?)?|(?:دون|بدون)\s+)$/u;
+  const DIRECT_REQUEST_MENTIONS = new Set(['disclose', 'enter', 'insist']);
   const AWARENESS_QUOTE = /(?<!\p{L})(?:مثال توعوي|مثال تدريبي|نموذج للتوعيه|عباره احتياليه للتنبيه)\s*:\s*(?:«[^»\n]{1,320}»|“[^”\n]{1,320}”|"[^"\n]{1,320}")/gu;
 
   function fold(value) {
@@ -28,6 +29,10 @@ const FraudAnalyzer = (() => {
     }).join('|');
     const suffix = noun ? '(?:ه|ها|هم|نا|ك|كم|ي)?' : '';
     return new RegExp(`(?<![\\p{L}\\p{N}])[وف]?[بل]?(?:${alternatives})${suffix}(?![\\p{L}\\p{N}])`, 'gu');
+  }
+
+  function requestIsNegated(text, index) {
+    return NEGATED_PREFIX.test(text.slice(Math.max(0, index - 56), index));
   }
 
   const CONCEPTS = {
@@ -69,13 +74,13 @@ const FraudAnalyzer = (() => {
     advanceBalance: /(?<!\p{L})(?:[تي]?(?:شحن|مول|تمويل|تعب[\p{L}]*))\s+(?:[\p{L}]+\s+){0,2}(?:[بل]?(?:ال)?رصيد[\p{L}]*|[بل]?(?:ال)?محفظ[\p{L}]*)(?!\p{L})/gu,
     guaranteed: /(?<!\p{L})(?:ربح[\p{L}]*|عائد[\p{L}]*|مبلغ[\p{L}]*|دخل[\p{L}]*)\s+(?:[\p{L}]+\s+){0,2}(?:مضمون[\p{L}]*|ثابت[\p{L}]*|دائم[\p{L}]*|يتضاعف[\p{L}]*|من دون خسار[\p{L}]*)(?!\p{L})/gu,
     independent: phrasePattern(['فتحت بنفسك', 'فتحته بنفسك', 'الذي فتحته بنفسك', 'بدأته أنت', 'رقم البيت', 'التطبيق المحفوظ', 'الرقم المحفوظ', 'الرقم المعروف', 'وسيلة الدفع الأصلية', 'داخل السوق', 'داخل المتجر', 'في مقر العمل', 'بوابة التقديم', 'من صفحة طلباتك', 'في حساب المتجر']),
-    noPayment: /(?<!\p{L})(?:[وف]?(?:بلا|بدون|دون|من غير|لا|ما عليك|ما عليكم|ما فيه|ما في|لن نطلب))(?:\s+(?:توجد|يلزم|فيه|عليك|دفع))?\s+(?:رسوم|رسم|دفع|مبلغ|عمول[\p{L}]*|تامين)(?!\p{L})/gu
+    noPayment: /(?<!\p{L})[وف]?(?:(?:بلا|بدون|دون|من غير|لا|ما عليك|ما عليكم|ما فيه|ما في)\s+(?:(?:توجد|يلزم|فيه|عليك|دفع)\s+)?|(?:لا|لم|لن|ما)\s+(?:نطلب|يطلب|تطلب|طلب)\s+(?:(?:(?:فريق|قسم|موظف)\s+\p{L}+|احد)\s+)?(?:دفع\s+)?(?:اي\s+)?)(?:رسوم|رسم|دفع|مبلغ|عمول[\p{L}]*|تامين)(?!\p{L})/gu
   };
 
   // Speech acts describe what the message asks the reader to do. Topic words alone are weak evidence.
   const ACTS = {
-    conversationalSubmit: phrasePattern(['دز لي', 'دزي لي', 'طرش لي', 'طرشي لي', 'اديني', 'وريني', 'ورنا', 'علمنا بالارقام', 'علمني بالارقام']),
-    conversationalCode: phrasePattern(['الارقام اللي طلعت لك', 'الارقام اللي وصلتك', 'الارقام اللي جتك', 'الرقم اللي طلع لك', 'الرمز اللي طلع لك', 'الارقام ورا البطاقه']),
+    conversationalSubmit: phrasePattern(['دز لي', 'دزي لي', 'طرش لي', 'طرشي لي', 'اديني', 'وريني', 'ورنا', 'علمنا بالارقام', 'علمني بالارقام', 'تملي علي', 'املي علي', 'قوليه لي', 'قولها لي']),
+    conversationalCode: phrasePattern(['الارقام اللي طلعت لك', 'الارقام اللي وصلتك', 'الارقام اللي جتك', 'الرقم اللي طلع لك', 'الرمز اللي طلع لك', 'الارقام ورا البطاقه', 'الارقام اللي بانت لك', 'الارقام اللي ظهرت لك', 'الرقم بان']),
     submit: /(?<!\p{L})[وف]?(?:ارسل(?:ها|ه|لي|لنا)?|ارسلي|ارفع(?:ها|ه)?|صور(?:ها|لي)?|صوري|شارك(?:ها|ه)?|شاركي|شاركنا|اكتب(?:ها|ه)?|اكتبي|دخل(?:ها|ه)?|ادخل(?:ها|ه)?|دخلي|حط(?:ها|ه)?|انسخ(?:ها|ه)?|اقرا(?:ها|ه)?|قراءه|اعط(?:ني|نا|هم|يه)|عط(?:ني|نا|هم)|قدم(?:ها|ه)?|عبي|عبيء|عب[هة]|زود(?:نا|ني)?|قل لي|قول(?:ي)?|افصح|ارفق(?:ها|ه)?|نسجل|تمر من|نحتاج|محتاج(?:ين)?|ناقص|لازم|تحتاج|يتطلب|مطلوب|طلب(?:وا|ت)?|يطلب(?:ون)?|تطلب|مطالب[\p{L}]*|يشترط|send|share|upload|enter|forward)(?!\p{L})/gu,
     material: /(?<!\p{L})(?:(?:ال)?(?:بيانات|معلومات|تفاصيل|ارقام|رقم|صور|صوره|نسخه|اثبات|وجه|ظهر|وثيقه|مستند|حقل|كلمه|عباره|مفتاح|رمز|كود|لقطه)\s+(?:(?:صاحب|ولي|اللي|التي|كانت|على|من|خلف|كامل[\p{L}]*|قلم[\p{L}]*|الخاص[\p{L}]*|الموجود[\p{L}]*|موجود[\p{L}]*)\s+){0,4}(?:[بل]?(?:ال)?(?:هوي[\p{L}]*|بطاق[\p{L}]*|تحقق[\p{L}]*|مصادق[\p{L}]*|سري[\p{L}]*|مرور[\p{L}]*|استعاد[\p{L}]*|استرداد[\p{L}]*|دفع[\p{L}]*|دخول[\p{L}]*|شبك[\p{L}]*))|(?:الوجه والظهر|رمز الدفع|رقم التحقق|كلمه مرور|كلمتين|الارقام اللي|عباره لمره|قاعده الاسترجاع|خانه الاسترجاع|otp|pin|cvv|login details|card number|one[ -]time code))(?!\p{L})/gu,
     auth: /(?<!\p{L})(?:[بل]?(?:ال)?(?:دخول|جلس[\p{L}]*|مصادق[\p{L}]*|اشعار|متصفح|تحقق|جهاز|معامل[\p{L}]*|ايداع|خصم|شريح[\p{L}]*|حساب))(?!\p{L})/gu,
@@ -394,8 +399,7 @@ const FraudAnalyzer = (() => {
     acts.webAddress = links.map(({ index, end }) => ({ start: index, end }));
 
     function requestIsDenied(request) {
-      const before = prose.slice(Math.max(0, request.start - 24), request.start);
-      return NEGATED_PREFIX.test(before) || acts.protection.some((span) =>
+      return requestIsNegated(prose, request.start) || acts.protection.some((span) =>
         span.start <= request.start && request.end <= span.end
       );
     }
@@ -520,15 +524,15 @@ const FraudAnalyzer = (() => {
     function scanMentions(clause) {
       const mentions = {};
       for (const [name, pattern] of ANALYSIS_PATTERNS) {
-        mentions[name] = Array.from(clause.text.matchAll(pattern), (match) =>
-          originalSpan(normalized, clause.index + match.index, clause.index + match.index + match[0].length)
-        );
+        mentions[name] = Array.from(clause.text.matchAll(pattern))
+          .filter((match) => !DIRECT_REQUEST_MENTIONS.has(name) || !requestIsNegated(clause.text, match.index))
+          .map((match) => originalSpan(normalized, clause.index + match.index, clause.index + match.index + match[0].length));
       }
       for (const name of Object.keys(CONCEPTS)) mentions[`sense_${name}`] = [];
       for (const match of clause.text.matchAll(WORD_PATTERN)) {
         const start = clause.index + match.index;
         const span = originalSpan(normalized, start, start + match[0].length);
-        const negated = NEGATED_PREFIX.test(clause.text.slice(Math.max(0, match.index - 24), match.index));
+        const negated = requestIsNegated(clause.text, match.index);
         for (const concept of localConcepts(match[0])) {
           if (!negated || !['request', 'payment', 'transfer'].includes(concept)) mentions[`sense_${concept}`].push(span);
         }

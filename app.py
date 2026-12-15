@@ -11,7 +11,7 @@ from flask import Blueprint, Flask, abort, current_app, g, jsonify, redirect, re
 from flask.json.provider import DefaultJSONProvider
 
 from impact import register_impact
-from voice_transcription import register_voice
+from voice_transcription import register_voice, voice_available_for_request
 from whatsapp_bot import create_whatsapp_blueprint, reject_nonfinite, unique_object
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -286,7 +286,7 @@ def index():
     api_markers = ['  <meta name="assessment-api" content="enabled" />']
     if "impact_study" in current_app.extensions:
         api_markers.append('  <meta name="impact-api" content="enabled" />')
-    if "local_voice" in current_app.extensions:
+    if voice_available_for_request():
         api_markers.append('  <meta name="voice-api" content="enabled" />')
     page = page.replace("</head>", "\n".join(api_markers) + "\n</head>", 1)
     response = current_app.response_class(page, mimetype="text/html")

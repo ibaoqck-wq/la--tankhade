@@ -1,5 +1,5 @@
 // The worker has no data store or network integration. It imports a fixed local rule file.
-importScripts('fraud-analyzer.js');
+importScripts('fraud-analyzer.js?v=24');
 
 self.addEventListener('message', ({ data }) => {
   self.postMessage(FraudAnalyzer.analyzeMessage(data));

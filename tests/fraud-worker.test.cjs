@@ -23,8 +23,8 @@ test('message worker imports only local rules and returns findings without stori
       postMessage: (reply) => replies.push(reply)
     },
     importScripts(name) {
-      assert.equal(name, 'fraud-analyzer.js');
-      vm.runInContext(fs.readFileSync(path.join(root, name), 'utf8'), isolated);
+      assert.equal(name, 'fraud-analyzer.js?v=24');
+      vm.runInContext(fs.readFileSync(path.join(root, 'fraud-analyzer.js'), 'utf8'), isolated);
     }
   });
 
