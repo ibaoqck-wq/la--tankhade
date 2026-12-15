@@ -1,0 +1,663 @@
+{
+  "schemaVersion": 1,
+  "baselineCommit": "4f96c8458de5e9e54093cbe958ed958da8ecc3ac",
+  "candidateScannerSha256": "51faecef6e7f0cd6e6c7367f2c25ec6978c2e5589e498f324718a47c6543f316",
+  "candidateSupportFilesSha256": {
+    "authority-identity.js": "3694667906bcca50cbaa0576a4a9b65e1fb74d17de19446c08caf816d55174ac",
+    "authority-registry.js": "52397377f9244db3bd9c65f061c5be7e4622dadad5d23aa3838eeba8e4892dd6",
+    "domain-boundaries.js": "0b5c03940209e1c1f01a122d33d6a755ebab3de739fab1f8558bb2290a208488"
+  },
+  "scoring": {
+    "offline": true,
+    "holdoutInputsUsedForTuning": false,
+    "alert": "medium/high or actionable invalid masking",
+    "falseNegativeIncludesUnassessablePositiveWithoutAlert": true,
+    "labels": "publisher-assigned",
+    "inputsToScanner": [
+      "url"
+    ]
+  },
+  "runtime": {
+    "node": "v24.22.3",
+    "python": "3.12.14",
+    "libpsl": "0.21.2 (+libidn2/2.3.7)",
+    "libpslBuiltinSha1": "4fbf845143fc9b0c7bb11d3956a13ab0d8ff3bd3"
+  },
+  "cohorts": [
+    {
+      "provenance": {
+        "source": "url-phish-v2",
+        "sourceSha256": "d68b3cd0648dcf9c775347416ad1a8995e8a025921fbe3871ca6158d4db3c3a1",
+        "doi": "10.17632/65z9twcx3r.2",
+        "published": "2026-03-09",
+        "license": "CC BY 4.0",
+        "hasPerObservationDates": false,
+        "publisherPositiveObservationRange": [
+          "2024-11",
+          "2025-09"
+        ],
+        "cohortSha256": "520bc545c0e2297bc5a7daf182a42a547bb0215d2d0bc8cea79715c71fffbda8",
+        "sourceAndExclusionCounts": {
+          "publishedRows": 116600,
+          "sourceNegative": 100000,
+          "parsedNegative": 100000,
+          "sourcePositive": 16600,
+          "parsedPositive": 16600,
+          "conflictingAddresses": 0,
+          "duplicatesOrConflictsRemoved": 1524,
+          "knownAddress": 2699,
+          "knownDomain": 18311,
+          "knownPathTemplate": 1,
+          "connectedToKnownGroup": 127,
+          "removedConnectedComponents": 7671,
+          "productKeyConflicts": 0
+        },
+        "novel": {
+          "rows": 93938,
+          "groups": 85661,
+          "phishing": 8611,
+          "legitimate": 85327,
+          "dateRange": null
+        },
+        "selected": {
+          "rows": 12000,
+          "groups": 10536,
+          "phishing": 6000,
+          "legitimate": 6000,
+          "dateRange": null
+        },
+        "scoringClusters": 10374,
+        "sampling": "At most 6,000 per class, deterministic SHA-256 URL key rank",
+        "separation": "Exclude prior exact keys, registrable domains and connected non-generic path templates",
+        "scoringFields": [
+          "url",
+          "label"
+        ]
+      },
+      "results": {
+        "dataset": {
+          "name": "url-phish-v2",
+          "sha256": "520bc545c0e2297bc5a7daf182a42a547bb0215d2d0bc8cea79715c71fffbda8"
+        },
+        "examples": 12000,
+        "baseline": {
+          "revision": "4f96c8458de5e9e54093cbe958ed958da8ecc3ac",
+          "tp": 14,
+          "fp": 0,
+          "tn": 6000,
+          "fn": 5986,
+          "examples": 12000,
+          "binaryExamples": 12000,
+          "valid": 11998,
+          "unknown": 11984,
+          "low": 0,
+          "medium": 4,
+          "high": 10,
+          "abstentions": 2,
+          "abstentionsWithAlert": 0,
+          "invalidFixtures": 0,
+          "invalidFixturesRejected": 0,
+          "invalidFixturesAccepted": 0,
+          "invalidFixturesWithAlert": 0,
+          "precision": 1,
+          "recall": 0.0023333333333333335,
+          "f1": 0.004655803126039242,
+          "fpr": 0,
+          "fnr": 0.9976666666666667,
+          "accuracy": 0.5011666666666666,
+          "confidence95": {
+            "wilsonByUrl": {
+              "precision": [
+                0.7846891972623643,
+                1
+              ],
+              "recall": [
+                0.0013904661339688067,
+                0.003913048130871323
+              ],
+              "fpr": [
+                0,
+                0.0006398334877831175
+              ],
+              "fnr": [
+                0.9960869518691287,
+                0.9986095338660312
+              ],
+              "accuracy": [
+                0.4922217784890951,
+                0.5101108081329503
+              ]
+            },
+            "stratifiedCampaignBootstrap": {
+              "groups": 10374,
+              "seed": 20261206,
+              "resamples": 3000,
+              "intervals": {
+                "precision": [
+                  1,
+                  1
+                ],
+                "recall": [
+                  0.0010500525026251313,
+                  0.0038523274478330658
+                ],
+                "f1": [
+                  0.002097902097902098,
+                  0.007675087943716022
+                ],
+                "fpr": [
+                  0,
+                  0
+                ],
+                "fnr": [
+                  0.996147672552167,
+                  0.9989499474973749
+                ],
+                "accuracy": [
+                  0.47708168120539257,
+                  0.5219880301847515
+                ]
+              }
+            }
+          },
+          "byCategory": {
+            "unclassified": {
+              "tp": 14,
+              "fp": 0,
+              "tn": 6000,
+              "fn": 5986,
+              "examples": 12000,
+              "binaryExamples": 12000,
+              "valid": 11998,
+              "unknown": 11984,
+              "low": 0,
+              "medium": 4,
+              "high": 10,
+              "abstentions": 2,
+              "abstentionsWithAlert": 0,
+              "invalidFixtures": 0,
+              "invalidFixturesRejected": 0,
+              "invalidFixturesAccepted": 0,
+              "invalidFixturesWithAlert": 0
+            }
+          }
+        },
+        "candidate": {
+          "tp": 20,
+          "fp": 0,
+          "tn": 6000,
+          "fn": 5980,
+          "examples": 12000,
+          "binaryExamples": 12000,
+          "valid": 11998,
+          "unknown": 11978,
+          "low": 0,
+          "medium": 10,
+          "high": 10,
+          "abstentions": 2,
+          "abstentionsWithAlert": 0,
+          "invalidFixtures": 0,
+          "invalidFixturesRejected": 0,
+          "invalidFixturesAccepted": 0,
+          "invalidFixturesWithAlert": 0,
+          "precision": 1,
+          "recall": 0.0033333333333333335,
+          "f1": 0.006644518272425249,
+          "fpr": 0,
+          "fnr": 0.9966666666666667,
+          "accuracy": 0.5016666666666667,
+          "confidence95": {
+            "wilsonByUrl": {
+              "precision": [
+                0.8388748419471806,
+                1
+              ],
+              "recall": [
+                0.002158919027781019,
+                0.005143315570083544
+              ],
+              "fpr": [
+                0,
+                0.0006398334877831175
+              ],
+              "fnr": [
+                0.9948566844299165,
+                0.9978410809722189
+              ],
+              "accuracy": [
+                0.49272164381438915,
+                0.5106106227885332
+              ]
+            },
+            "stratifiedCampaignBootstrap": {
+              "groups": 10374,
+              "seed": 20261206,
+              "resamples": 3000,
+              "intervals": {
+                "precision": [
+                  1,
+                  1
+                ],
+                "recall": [
+                  0.0017670682730923696,
+                  0.005115961800818554
+                ],
+                "f1": [
+                  0.003527902501603592,
+                  0.01017984390906006
+                ],
+                "fpr": [
+                  0,
+                  0
+                ],
+                "fnr": [
+                  0.9948840381991815,
+                  0.9982329317269076
+                ],
+                "accuracy": [
+                  0.47740605676232756,
+                  0.5225616105518917
+                ]
+              }
+            }
+          },
+          "byCategory": {
+            "unclassified": {
+              "tp": 20,
+              "fp": 0,
+              "tn": 6000,
+              "fn": 5980,
+              "examples": 12000,
+              "binaryExamples": 12000,
+              "valid": 11998,
+              "unknown": 11978,
+              "low": 0,
+              "medium": 10,
+              "high": 10,
+              "abstentions": 2,
+              "abstentionsWithAlert": 0,
+              "invalidFixtures": 0,
+              "invalidFixturesRejected": 0,
+              "invalidFixturesAccepted": 0,
+              "invalidFixturesWithAlert": 0
+            }
+          }
+        },
+        "comparison": {
+          "changes": {
+            "precision": 0,
+            "recall": 0.001,
+            "f1": 0.0019887151463860078,
+            "fpr": 0,
+            "fnr": -0.0010000000000000009,
+            "accuracy": 0.000500000000000056
+          },
+          "pairedConfidence95": {
+            "groups": 10374,
+            "seed": 20261206,
+            "resamples": 3000,
+            "intervals": {
+              "precision": [
+                0,
+                0
+              ],
+              "recall": [
+                0.0003167564143173899,
+                0.001933301111648139
+              ],
+              "f1": [
+                0.0006298158055724383,
+                0.003836707182034555
+              ],
+              "fpr": [
+                0,
+                0
+              ],
+              "fnr": [
+                -0.0019333011116481336,
+                -0.0003167564143173873
+              ],
+              "accuracy": [
+                0.000162377202240771,
+                0.0009551858632492194
+              ]
+            }
+          }
+        }
+      },
+      "aggregateDiagnostics": {
+        "pairedAlerts": {
+          "unchanged-no-alert": 11980,
+          "added-fraud": 6,
+          "unchanged-alert": 14
+        },
+        "addedAlertEvidence": {
+          "http": 1,
+          "hosted-credential-route": 6
+        },
+        "remainingMisses": {
+          "hostRootNoQuery": 2628,
+          "hasPathOrQuery": 3350,
+          "unassessable": 2
+        },
+        "remainingMissesWithNoEvidence": 5102
+      }
+    },
+    {
+      "provenance": {
+        "source": "zenodo-23477065-v2",
+        "sourceSha256": "83bca273fd7f3a778d3c83f0cba2085998231c258081c37253f9f2f56adf06ac",
+        "doi": "10.5281/zenodo.23477065",
+        "published": "2026-10-19",
+        "license": "CC BY 4.0",
+        "hasPerObservationDates": false,
+        "publisherPositiveObservationRange": null,
+        "cohortSha256": "1cc548b2c4ab197e9f39c2565bc4223b99f17c0445df96dcfe0b42b333d0ad8d",
+        "sourceAndExclusionCounts": {
+          "publishedRows": 60000,
+          "sourceNegative": 28359,
+          "parsedNegative": 28359,
+          "sourcePositive": 31641,
+          "parsedPositive": 31640,
+          "sourceUnparseablePositive": 1,
+          "conflictingAddresses": 2,
+          "duplicatesOrConflictsRemoved": 73,
+          "knownDomain": 16287,
+          "knownAddress": 12374,
+          "connectedToKnownGroup": 2212,
+          "removedConnectedComponents": 9975,
+          "productKeyConflicts": 0
+        },
+        "novel": {
+          "rows": 29053,
+          "groups": 26129,
+          "phishing": 7799,
+          "legitimate": 21254,
+          "dateRange": null
+        },
+        "selected": {
+          "rows": 12000,
+          "groups": 11253,
+          "phishing": 6000,
+          "legitimate": 6000,
+          "dateRange": null
+        },
+        "scoringClusters": 11249,
+        "sampling": "At most 6,000 per class, deterministic SHA-256 URL key rank",
+        "separation": "Exclude prior exact keys, registrable domains and connected non-generic path templates",
+        "scoringFields": [
+          "url",
+          "label"
+        ]
+      },
+      "results": {
+        "dataset": {
+          "name": "zenodo-23477065-v2",
+          "sha256": "1cc548b2c4ab197e9f39c2565bc4223b99f17c0445df96dcfe0b42b333d0ad8d"
+        },
+        "examples": 12000,
+        "baseline": {
+          "revision": "4f96c8458de5e9e54093cbe958ed958da8ecc3ac",
+          "tp": 19,
+          "fp": 0,
+          "tn": 6000,
+          "fn": 5981,
+          "examples": 12000,
+          "binaryExamples": 12000,
+          "valid": 11996,
+          "unknown": 11977,
+          "low": 0,
+          "medium": 5,
+          "high": 14,
+          "abstentions": 4,
+          "abstentionsWithAlert": 0,
+          "invalidFixtures": 0,
+          "invalidFixturesRejected": 0,
+          "invalidFixturesAccepted": 0,
+          "invalidFixturesWithAlert": 0,
+          "precision": 1,
+          "recall": 0.0031666666666666666,
+          "f1": 0.0063133410865592295,
+          "fpr": 0,
+          "fnr": 0.9968333333333333,
+          "accuracy": 0.5015833333333334,
+          "confidence95": {
+            "wilsonByUrl": {
+              "precision": [
+                0.8318207759473837,
+                1
+              ],
+              "recall": [
+                0.002028268252342428,
+                0.004940846290018062
+              ],
+              "fpr": [
+                0,
+                0.0006398334877831175
+              ],
+              "fnr": [
+                0.995059153709982,
+                0.9979717317476575
+              ],
+              "accuracy": [
+                0.4926383323058823,
+                0.5105273209668939
+              ]
+            },
+            "stratifiedCampaignBootstrap": {
+              "groups": 11249,
+              "seed": 20261206,
+              "resamples": 3000,
+              "intervals": {
+                "precision": [
+                  1,
+                  1
+                ],
+                "recall": [
+                  0.0017753389283408651,
+                  0.004720161834120027
+                ],
+                "f1": [
+                  0.003544385371354922,
+                  0.009395973154362415
+                ],
+                "fpr": [
+                  0,
+                  0
+                ],
+                "fnr": [
+                  0.99527983816588,
+                  0.9982246610716591
+                ],
+                "accuracy": [
+                  0.495660798413092,
+                  0.5067249495628783
+                ]
+              }
+            }
+          },
+          "byCategory": {
+            "unclassified": {
+              "tp": 19,
+              "fp": 0,
+              "tn": 6000,
+              "fn": 5981,
+              "examples": 12000,
+              "binaryExamples": 12000,
+              "valid": 11996,
+              "unknown": 11977,
+              "low": 0,
+              "medium": 5,
+              "high": 14,
+              "abstentions": 4,
+              "abstentionsWithAlert": 0,
+              "invalidFixtures": 0,
+              "invalidFixturesRejected": 0,
+              "invalidFixturesAccepted": 0,
+              "invalidFixturesWithAlert": 0
+            }
+          }
+        },
+        "candidate": {
+          "tp": 24,
+          "fp": 0,
+          "tn": 6000,
+          "fn": 5976,
+          "examples": 12000,
+          "binaryExamples": 12000,
+          "valid": 11996,
+          "unknown": 11972,
+          "low": 0,
+          "medium": 10,
+          "high": 14,
+          "abstentions": 4,
+          "abstentionsWithAlert": 0,
+          "invalidFixtures": 0,
+          "invalidFixturesRejected": 0,
+          "invalidFixturesAccepted": 0,
+          "invalidFixturesWithAlert": 0,
+          "precision": 1,
+          "recall": 0.004,
+          "f1": 0.00796812749003984,
+          "fpr": 0,
+          "fnr": 0.996,
+          "accuracy": 0.502,
+          "confidence95": {
+            "wilsonByUrl": {
+              "precision": [
+                0.8620237953250198,
+                1
+              ],
+              "recall": [
+                0.0026895329903631688,
+                0.005945181829517684
+              ],
+              "fpr": [
+                0,
+                0.0006398334877831175
+              ],
+              "fnr": [
+                0.9940548181704824,
+                0.9973104670096368
+              ],
+              "accuracy": [
+                0.4930548923322614,
+                0.5109438275912451
+              ]
+            },
+            "stratifiedCampaignBootstrap": {
+              "groups": 11249,
+              "seed": 20261206,
+              "resamples": 3000,
+              "intervals": {
+                "precision": [
+                  1,
+                  1
+                ],
+                "recall": [
+                  0.0024703557312252965,
+                  0.005764665988470668
+                ],
+                "f1": [
+                  0.0049285362247412515,
+                  0.011463250168577209
+                ],
+                "fpr": [
+                  0,
+                  0
+                ],
+                "fnr": [
+                  0.9942353340115293,
+                  0.9975296442687747
+                ],
+                "accuracy": [
+                  0.4959703947368421,
+                  0.5071320691391173
+                ]
+              }
+            }
+          },
+          "byCategory": {
+            "unclassified": {
+              "tp": 24,
+              "fp": 0,
+              "tn": 6000,
+              "fn": 5976,
+              "examples": 12000,
+              "binaryExamples": 12000,
+              "valid": 11996,
+              "unknown": 11972,
+              "low": 0,
+              "medium": 10,
+              "high": 14,
+              "abstentions": 4,
+              "abstentionsWithAlert": 0,
+              "invalidFixtures": 0,
+              "invalidFixturesRejected": 0,
+              "invalidFixturesAccepted": 0,
+              "invalidFixturesWithAlert": 0
+            }
+          }
+        },
+        "comparison": {
+          "changes": {
+            "precision": 0,
+            "recall": 0.0008333333333333335,
+            "f1": 0.001654786403480611,
+            "fpr": 0,
+            "fnr": -0.0008333333333333526,
+            "accuracy": 0.0004166666666666208
+          },
+          "pairedConfidence95": {
+            "groups": 11249,
+            "seed": 20261206,
+            "resamples": 3000,
+            "intervals": {
+              "precision": [
+                0,
+                0
+              ],
+              "recall": [
+                0.0001673640167364019,
+                0.0016650016650016654
+              ],
+              "f1": [
+                0.00033255614778415505,
+                0.003302996169118686
+              ],
+              "fpr": [
+                0,
+                0
+              ],
+              "fnr": [
+                -0.0016650016650017196,
+                -0.00016736401673633772
+              ],
+              "accuracy": [
+                0.00008347245409023873,
+                0.0008327088017320294
+              ]
+            }
+          }
+        }
+      },
+      "aggregateDiagnostics": {
+        "pairedAlerts": {
+          "unchanged-no-alert": 11976,
+          "unchanged-alert": 19,
+          "added-fraud": 5
+        },
+        "addedAlertEvidence": {
+          "hosted-credential-route": 5,
+          "sensitive-action": 1
+        },
+        "remainingMisses": {
+          "hostRootNoQuery": 2931,
+          "hasPathOrQuery": 3041,
+          "unassessable": 4
+        },
+        "remainingMissesWithNoEvidence": 5376
+      }
+    }
+  ]
+}
