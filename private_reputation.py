@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 import threading
@@ -26,7 +27,11 @@ MAX_AGE_SECONDS = 86400
 
 
 def bounded_read(path, limit):
-    with path.open("rb") as handle:
+    options = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    with os.fdopen(os.open(path, options), "rb") as handle:
+        info = os.fstat(handle.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
+            raise ValueError("unexpected configured file type or size")
         contents = handle.read(limit + 1)
     if len(contents) > limit:
         raise ValueError("configured file exceeds limit")

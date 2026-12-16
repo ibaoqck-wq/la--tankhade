@@ -304,6 +304,7 @@ const LinkIntelligence = (() => {
     };
     if (status === 'not-checked') return report(status);
     if (source === 'private-threat-lists') return report('unavailable');
+    if (status === 'unassessable') return report(status);
     if (!key || !['match', 'alert', 'miss', 'stale'].includes(status)) return report('unavailable');
     if (status === 'stale') return report('stale');
     const clock = evidenceClock(now);
