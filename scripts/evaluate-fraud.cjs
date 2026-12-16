@@ -16,7 +16,9 @@ const samplesBySplit = {
 const args = process.argv.slice(2);
 const blindOptions = args.filter((argument) => argument.startsWith('--blind='));
 const baselineOptions = args.filter((argument) => argument.startsWith('--baseline=') || argument.startsWith('--baseline-file='));
-const requestedSplits = args.filter((argument) => !blindOptions.includes(argument) && !baselineOptions.includes(argument));
+const withLinkInspection = args.includes('--with-link-inspection');
+const requestedSplits = args.filter((argument) => !blindOptions.includes(argument) &&
+  !baselineOptions.includes(argument) && argument !== '--with-link-inspection');
 if (blindOptions.length > 1 || (blindOptions.length && !blindOptions[0].slice('--blind='.length))) {
   console.error('Specify one dataset with --blind=path/to/corpus.json');
   process.exitCode = 1;
@@ -66,7 +68,7 @@ if (baselineOptions.length) {
 
 const validSplits = Object.keys(samplesBySplit);
 if (requestedSplits.some((split) => !validSplits.includes(split))) {
-  console.error('Usage: node scripts/evaluate-fraud.cjs [development] [validation] [diagnostic] [independent] [--blind=path blind] [--baseline=commit | --baseline-file=path]');
+  console.error('Usage: node scripts/evaluate-fraud.cjs [development] [validation] [diagnostic] [independent] [--blind=path blind] [--baseline=commit | --baseline-file=path] [--with-link-inspection]');
   process.exitCode = 1;
   return;
 }
@@ -118,6 +120,9 @@ function evaluate(split, analyzer) {
 }
 
 const splits = requestedSplits.length ? requestedSplits : validSplits;
-const current = splits.map((split) => evaluate(split, analyzeMessage));
+const candidate = withLinkInspection
+  ? (text) => analyzeMessage(text, { inspectLink: require('../link-scanner.js').inspectUrl })
+  : analyzeMessage;
+const current = splits.map((split) => evaluate(split, candidate));
 const results = baseline ? { baselineRef, baseline: splits.map((split) => evaluate(split, baseline)), current } : current;
 console.log(JSON.stringify(results, null, 2));

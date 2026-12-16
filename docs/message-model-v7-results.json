@@ -1,0 +1,128 @@
+{
+  "developmentExamples": 84,
+  "developmentSourceSha256": "2ade2a6fec899d736d9484114c2454d8b3bd89647ace9f946b80c268000147d7",
+  "scikitLearn": "1.8.0",
+  "methodSha256": "82d82d9d6aea2cd8fbd0a2307d6ed9efd2e6a64cf6c6e3f662ea1a3a5368ff99",
+  "baselineRevision": "8e400cb4d9200156aec499a5c0e2f0dd92d4c277",
+  "fixedAlertCutoff": 0.5,
+  "dimensions": {
+    "character": 8321,
+    "word": 1395
+  },
+  "cohorts": {
+    "validation": {
+      "examples": 60,
+      "positive": 30,
+      "sourceSha256": "2ade2a6fec899d736d9484114c2454d8b3bd89647ace9f946b80c268000147d7",
+      "parseAbstentions": 0,
+      "methods": {
+        "local-rules": {
+          "tp": 30,
+          "fp": 0,
+          "tn": 30,
+          "fn": 0,
+          "recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0,
+          "fpr": 0.0,
+          "fnr": 0.0,
+          "averagePrecision": 1.0
+        },
+        "character": {
+          "tp": 23,
+          "fp": 6,
+          "tn": 24,
+          "fn": 7,
+          "recall": 0.7666666666666667,
+          "precision": 0.7931034482758621,
+          "f1": 0.7796610169491526,
+          "fpr": 0.2,
+          "fnr": 0.23333333333333334,
+          "averagePrecision": 0.8745250663765076
+        },
+        "character-word": {
+          "tp": 21,
+          "fp": 4,
+          "tn": 26,
+          "fn": 9,
+          "recall": 0.7,
+          "precision": 0.84,
+          "f1": 0.7636363636363637,
+          "fpr": 0.13333333333333333,
+          "fnr": 0.3,
+          "averagePrecision": 0.8731727011794428
+        },
+        "character-word-rules": {
+          "tp": 30,
+          "fp": 0,
+          "tn": 30,
+          "fn": 0,
+          "recall": 1.0,
+          "precision": 1.0,
+          "f1": 1.0,
+          "fpr": 0.0,
+          "fnr": 0.0,
+          "averagePrecision": 1.0
+        }
+      },
+      "allResearchTransformsAndScoresMsPerExample": 0.4384904500208601
+    },
+    "blind": {
+      "examples": 36,
+      "positive": 18,
+      "sourceSha256": "6c18ccca4ed7fbd70f84ccba5be2fecacf3c48b0c0f5c8f0e19b240c86e56c4f",
+      "parseAbstentions": 0,
+      "methods": {
+        "local-rules": {
+          "tp": 6,
+          "fp": 7,
+          "tn": 11,
+          "fn": 12,
+          "recall": 0.3333333333333333,
+          "precision": 0.46153846153846156,
+          "f1": 0.3870967741935484,
+          "fpr": 0.3888888888888889,
+          "fnr": 0.6666666666666666,
+          "averagePrecision": 0.4941034274367608
+        },
+        "character": {
+          "tp": 4,
+          "fp": 3,
+          "tn": 15,
+          "fn": 14,
+          "recall": 0.2222222222222222,
+          "precision": 0.5714285714285714,
+          "f1": 0.32,
+          "fpr": 0.16666666666666666,
+          "fnr": 0.7777777777777778,
+          "averagePrecision": 0.5653529275847338
+        },
+        "character-word": {
+          "tp": 3,
+          "fp": 2,
+          "tn": 16,
+          "fn": 15,
+          "recall": 0.16666666666666666,
+          "precision": 0.6,
+          "f1": 0.2608695652173913,
+          "fpr": 0.1111111111111111,
+          "fnr": 0.8333333333333334,
+          "averagePrecision": 0.5533003119607063
+        },
+        "character-word-rules": {
+          "tp": 6,
+          "fp": 7,
+          "tn": 11,
+          "fn": 12,
+          "recall": 0.3333333333333333,
+          "precision": 0.46153846153846156,
+          "f1": 0.3870967741935484,
+          "fpr": 0.3888888888888889,
+          "fnr": 0.6666666666666666,
+          "averagePrecision": 0.5148633189508014
+        }
+      },
+      "allResearchTransformsAndScoresMsPerExample": 0.5979534999925009
+    }
+  }
+}

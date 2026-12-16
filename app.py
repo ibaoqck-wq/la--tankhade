@@ -10,8 +10,10 @@ from pathlib import Path
 from flask import Blueprint, Flask, abort, current_app, g, jsonify, redirect, request, send_from_directory
 from flask.json.provider import DefaultJSONProvider
 
+from google_safe_browsing import google_reputation_available, register_google_reputation
 from impact import register_impact
-from voice_transcription import register_voice
+from private_reputation import private_reputation_available, register_private_reputation
+from voice_transcription import register_voice, voice_available_for_request
 from whatsapp_bot import create_whatsapp_blueprint, reject_nonfinite, unique_object
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -26,6 +28,7 @@ PUBLIC_ASSETS = frozenset({
     "domain-boundaries.js",
     "link-scanner.js",
     "link-intelligence.js",
+    "safe-browsing-client.js",
     "platform.css",
     "experience.css",
     "experience.js",
@@ -150,6 +153,8 @@ def create_app(config=None):
     app.register_blueprint(site)
     register_impact(app)
     register_voice(app, AssessmentRateLimiter)
+    register_google_reputation(app, AssessmentRateLimiter)
+    register_private_reputation(app, AssessmentRateLimiter)
     if whatsapp := create_whatsapp_blueprint():
         app.register_blueprint(whatsapp)
     return app
@@ -286,11 +291,15 @@ def index():
     api_markers = ['  <meta name="assessment-api" content="enabled" />']
     if "impact_study" in current_app.extensions:
         api_markers.append('  <meta name="impact-api" content="enabled" />')
-    if "local_voice" in current_app.extensions:
+    if google_reputation_available():
+        api_markers.append('  <meta name="reputation-api" content="google-safe-browsing" />')
+    if private_reputation_available():
+        api_markers.append('  <meta name="reputation-private" content="enabled" />')
+    if voice_available_for_request():
         api_markers.append('  <meta name="voice-api" content="enabled" />')
     page = page.replace("</head>", "\n".join(api_markers) + "\n</head>", 1)
     response = current_app.response_class(page, mimetype="text/html")
-    response.headers["Cache-Control"] = "no-cache"
+    response.headers["Cache-Control"] = "private, no-store" if private_reputation_available() else "no-cache"
     return response
 
 

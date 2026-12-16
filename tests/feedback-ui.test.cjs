@@ -39,7 +39,7 @@ test('places prize, fee, and verification guidance next to the scan result', () 
   assert.doesNotMatch(warning, /href=|\bhttp/);
 });
 test('PWA cache version is advanced for the UI release', () => {
-  assert.match(worker, /const shellVersion = 23;/);
+  assert.match(worker, /const shellVersion = 26;/);
 });
 
 test('white background is consistent on every section and theme cannot turn dark', () => {
@@ -61,7 +61,7 @@ test('refreshed white interface loads latest assets even under a legacy worker',
   for (const asset of ['styles.css', 'experience.css', 'community.css', 'experience.js', 'pwa.js']) {
     assert.ok(html.includes(`"${asset}?v=17"`), asset);
   }
-  assert.match(html, /id="refreshSiteLink"[^>]*href="\.\/\?site-refresh=23"/);
+  assert.match(html, /id="refreshSiteLink"[^>]*href="\.\/\?site-refresh=26"/);
 });
 
 test('voice command gives a dictated-text fallback and explains mic limitations', () => {
@@ -69,7 +69,7 @@ test('voice command gives a dictated-text fallback and explains mic limitations'
   assert.match(html, /id="voiceCommandText"[^>]*maxlength="80"/);
   assert.match(html, /id="voiceCommandRunBtn"[^>]*>نفّذ الأمر المكتوب/);
   assert.match(html, /id="voiceCommandStatus"[^>]*aria-live="polite"/);
-  assert.match(html, /src="accessibility\.js\?v=23" defer/);
+  assert.match(html, /src="accessibility\.js\?v=26" defer/);
   assert.match(html, /id="voiceBackupConsent"[^>]*hidden/);
   assert.match(behavior, /'audio-capture'/);
   assert.match(behavior, /'network'/);

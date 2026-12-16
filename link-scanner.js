@@ -35,8 +35,15 @@ const LinkScanner = (() => {
     'authenticate', 'login', 'log in', 'logon', 'otp', 'pay', 'reauthenticate',
     'reset password', 'sign in', 'signin', 'تسجيل الدخول', 'ادفع', 'سداد', 'تسديد', 'دفع'
   ]);
+  const CREDENTIAL_ROUTES = new Set([
+    'authenticate', 'login', 'log in', 'logon', 'otp', 'reauthenticate',
+    'reset password', 'sign in', 'signin', 'تسجيل الدخول', 'ادخال رمز التحقق', 'اعاده تعيين كلمه المرور'
+  ]);
   const HOST_QUALIFIED_ROUTES = terms('activate confirm reset unlock validate verify تفعيل تاكيد تحقق التحقق توثيق');
   const authorityAliases = collectAuthorityAliases(registry);
+  const referenceHosts = Array.isArray(registry) ? registry.flatMap(({ domains }) =>
+    domains.map(({ host }) => canonicalHostname(host))) : [];
+  const hasInternationalReference = referenceHosts.some((host) => host.includes('xn--'));
   const EXECUTABLE_FILE = /\.(?:apk|appimage|bat|cmd|com|dmg|exe|hta|iso|msi|msix|pkg|ps1|scr|vbs|xapk)$/i;
   const PATH_REDIRECT = /(?:^|\/)(?:go|out|redirect|forward)\/((?:https?:\/\/|\/\/).+)$/i;
   const DISGUISED_FILE = /\.(?:docx?|jpeg|jpe?g|pdf|png|txt|xlsx?)\.[a-z\d]+$/i;
@@ -69,10 +76,12 @@ const LinkScanner = (() => {
     'redirect-downgrade': 'يشير معامل الانتقال إلى وجهة تستخدم HTTP غير المشفّر.',
     'redirect-nested': 'تشير معاملة الانتقال إلى رابط مختصر أو إلى عنوان يحوي معاملة انتقال أخرى. الوجهة النهائية غير مؤكدة.',
     'redirect-unsafe-form': 'تتضمن وجهة انتقال محتملة محارف مموّهة أو معلومات مستخدم أو بروتوكولاً غير مخصص لروابط الويب.',
+    'redirect-authority-conflict': 'تتضمن وجهة انتقال محتملة عنواناً يقلّد مضيف جهة موثّقة أو يضمّه داخل نطاق آخر. لم يحاول الفاحص فتحه.',
     'download-file': 'ينتهي المسار بامتداد قد يفتح برنامجاً أو مثبتاً أو صورة قرص. لم يُنزّل أي ملف.',
     'disguised-file': 'يظهر امتداد مستند أو صورة قبل امتداد ملف قابل للتشغيل أو التثبيت.',
     'sensitive-action': 'تجتمع في المسار أو اسم المضيف إشارات إلى إجراء حساس، مثل تجديد حساب أو تأكيد هوية أو دفع مبلغ.',
-    'opaque-host-action': 'يقع الإجراء الحساس على مضيف يصعب ربط هويته بالجهة من الرابط وحده.'
+    'opaque-host-action': 'يقع الإجراء الحساس على مضيف يصعب ربط هويته بالجهة من الرابط وحده.',
+    'hosted-credential-route': 'يشير المسار إلى تسجيل دخول أو خطوة تحقق ضمن مساحة نشر يمكن أن يديرها طرف آخر. افتح تطبيق الجهة أو موقعها المعروف قبل إدخال بياناتك.'
   };
 
   function terms(list) {
@@ -169,25 +178,38 @@ const LinkScanner = (() => {
     let request;
     return authorityAliases.some(({ words, joined, registered }) => !registered.has(registrableDomain) &&
       wordsByLabel.some((label) => {
-        const matches = label.includes(joined) || label.some((_, start) =>
-          words.every((word, offset) => word === label[start + offset]));
-        if (!matches) return false;
+        if (!containsAuthorityAlias(label, words, joined)) return false;
         if (request === undefined) request = requestEvidence(path);
         return request === 'direct' || (request === 'qualified' && label.some((word) =>
           word !== joined && !words.includes(word) && AUTHORITY_REQUEST_SUBJECTS.has(word)));
       }));
   }
 
-  function requestEvidence(path) {
+  function containsAuthorityAlias(label, words, joined) {
+    return label.includes(joined) || label.some((_, start) =>
+      words.every((word, offset) => word === label[start + offset]));
+  }
+
+  function routeSegments(path) {
     const segments = path.split('/').filter(Boolean);
     if (/^(?:ar|en)(?:-[a-z]{2})?$/i.test(segments[0])) segments.shift();
-    const label = lexicalWords(segments[0] || '');
+    return segments;
+  }
+
+  function informationalRoute(segment) {
+    const label = lexicalWords(segment);
+    return hasTerm(label, REFERENCE_PATHS) || hasTerm(label, INFORMATIONAL_SECTIONS) || label.join('-') === 'open-data';
+  }
+
+  function terminalRoute(segments) {
+    return lexicalWords((segments.at(-1) || '').replace(/\.(?:aspx?|html?|php)$/i, '')).join(' ');
+  }
+
+  function requestEvidence(path) {
+    const segments = routeSegments(path);
     // Information sections may describe sensitive workflows without making a request.
-    if (hasTerm(label, REFERENCE_PATHS) || hasTerm(label, INFORMATIONAL_SECTIONS) || label.join('-') === 'open-data') {
-      return null;
-    }
-    const last = (segments.at(-1) || '').replace(/\.(?:aspx?|html?|php)$/i, '');
-    const route = lexicalWords(last).join(' ');
+    if (informationalRoute(segments[0] || '')) return null;
+    const route = terminalRoute(segments);
     if (REQUEST_ROUTES.has(route)) return 'direct';
 
     const words = segments.flatMap(lexicalWords);
@@ -195,6 +217,20 @@ const LinkScanner = (() => {
     if (subjects.size && words.some((action) => REQUEST_ACTIONS.has(action) &&
         (subjects.size > 1 || !subjects.has(action)))) return 'direct';
     return HOST_QUALIFIED_ROUTES.has(route) ? 'qualified' : null;
+  }
+
+  function hasHostedCredentialRoute(hostname, boundary, path) {
+    const privateSuffixTenant = Boolean(boundary?.isPrivate && boundary.registrableDomain);
+    if (!privateSuffixTenant && hostname !== 'sites.google.com') return false;
+    const segments = routeSegments(path);
+    if (segments.length < 2 || !CREDENTIAL_ROUTES.has(terminalRoute(segments)) ||
+        segments.slice(0, -1).some(informationalRoute)) return false;
+    if (privateSuffixTenant) return true;
+
+    // Google Sites assigns a publication space in the path, without a new PSL boundary.
+    if (segments.length < 3 || !['view', 'site'].includes(segments[0])) return false;
+    const siteName = lexicalWords(segments[1]);
+    return authorityAliases.some(({ words, joined }) => containsAuthorityAlias(siteName, words, joined));
   }
 
   function pathContext(pathname, allHostWords) {
@@ -228,6 +264,14 @@ const LinkScanner = (() => {
     return name.toLowerCase().replace(/[_-]/g, '');
   }
 
+  function redirectIdentityConflict(hostname) {
+    const dotted = `.${hostname}.`;
+    if (!hasInternationalReference && !hostname.includes('xn--') &&
+        !referenceHosts.some((host) => dotted.includes(`.${host}.`))) return false;
+    const status = authorityMatcher?.inspectHost(hostname, registry)?.status;
+    return status === 'embedded' || status === 'homograph';
+  }
+
   function redirectSignal(value, source, sourceBoundary) {
     let target = value.trim();
     for (let depth = 0; depth <= 2; depth += 1) {
@@ -245,6 +289,7 @@ const LinkScanner = (() => {
           const context = pathContext(path, lexicalWords(hostname));
           return {
             depth, sameSite, workflow: context.workflow,
+            identityConflict: !sameSite && redirectIdentityConflict(hostname),
             downgrade: parsed.protocol === 'http:' && source.protocol === 'https:',
             nested: shortener(hostname) || [...parsed.searchParams.keys()].some((key) => REDIRECT_KEYS.has(parameterKey(key))),
             unsafeForm: authority.includes('@') || INVISIBLE_FORMATTING.test(path)
@@ -266,8 +311,9 @@ const LinkScanner = (() => {
 
   function compatibleOauth(parameterNames, redirects) {
     return redirects.length > 0 &&
-      redirects.every(({ key, depth, downgrade, unsafeForm, workflow, nested }) =>
-        (key === 'redirecturi' || key === 'callback') && depth === 0 && !downgrade && !unsafeForm && !workflow && !nested) &&
+      redirects.every(({ key, depth, downgrade, unsafeForm, workflow, nested, identityConflict }) =>
+        (key === 'redirecturi' || key === 'callback') && depth === 0 && !downgrade && !unsafeForm && !workflow &&
+        !nested && !identityConflict) &&
       parameterNames.has('clientid') &&
       ['codechallenge', 'responsetype', 'scope', 'state'].some((name) => parameterNames.has(name));
   }
@@ -285,7 +331,7 @@ const LinkScanner = (() => {
         (has('download-file') && context.contextual) ||
         (has('ip-literal') && context.contextual) ||
         (has('http') && (context.workflow || (!context.reference && has('unexpected-port') && context.action))) ||
-        has('redirect-action') ||
+        has('redirect-action') || has('redirect-authority-conflict') || has('hosted-credential-route') ||
         (has('redirect') && !context.oauth && context.contextual &&
           (has('redirect-encoded') || has('redirect-downgrade') || has('redirect-nested') || context.workflow)) ||
         has('opaque-host-action')) return 'medium';
@@ -412,6 +458,7 @@ const LinkScanner = (() => {
     if (redirects.some(({ downgrade }) => downgrade)) add('redirect-downgrade');
     if (redirects.some(({ nested }) => nested)) add('redirect-nested');
     if (redirects.some(({ unsafeForm }) => unsafeForm)) add('redirect-unsafe-form');
+    if (redirects.some(({ identityConflict }) => identityConflict)) add('redirect-authority-conflict');
     if ([...parameterNames].some((key) => SENSITIVE_KEYS.has(key))) {
       notes.push('تشير أسماء بعض المعاملات إلى بيانات دخول أو جلسة. احمِ تلك البيانات واكتفِ بعنوان الموقع عند المشاركة.');
     }
@@ -423,6 +470,7 @@ const LinkScanner = (() => {
       : !ipv4 && !ipv6 && labels.length >= 4;
     if (context.workflow && context.pathAction && context.pathSubject &&
         (boundary?.isPrivate || nestedHost)) add('opaque-host-action');
+    if (!context.oauth && hasHostedCredentialRoute(hostname, boundary, path)) add('hosted-credential-route');
 
     if (identity?.status === 'exact' || identity?.status === 'scoped-subdomain') {
       notes.push('يطابق المضيف نطاقاً موثّقاً في سجل الجهات. افحص المسار والطلب حتى على نطاق تعرفه.');

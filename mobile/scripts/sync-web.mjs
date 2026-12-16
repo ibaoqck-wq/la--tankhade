@@ -11,7 +11,7 @@ export const webFiles = Object.freeze([
   'voice-commands.js', 'voice-backup.js', 'voice-pcm-processor.js',
   'impact.css', 'impact.js', 'community.css', 'community.js',
   'domain-boundaries.js', 'authority-registry.js', 'authority-identity.js',
-  'link-scanner.js', 'link-intelligence.js', 'fraud-analyzer.js', 'analysis-worker.js',
+  'link-scanner.js', 'link-intelligence.js', 'safe-browsing-client.js', 'fraud-analyzer.js', 'analysis-worker.js',
   'assets/community/qr-code.png', 'assets/community/qr-family.png',
   'assets/community/qr-stop.png', 'assets/community/share.png',
   'assets/fonts/fonts.css', 'assets/fonts/cairo-LICENSE.txt',

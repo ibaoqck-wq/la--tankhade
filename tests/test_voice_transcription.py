@@ -16,6 +16,7 @@ from voice_transcription import MAX_AUDIO_BYTES, WALL_SECONDS, VoiceUnavailable,
 
 ORIGIN = "https://voice.example"
 ROUTE = "/api/voice/transcribe"
+AVAILABILITY_ROUTE = "/api/voice/availability"
 
 
 def wav_fixture():
@@ -58,6 +59,33 @@ class VoiceEndpointTests(unittest.TestCase):
                 self.assertNotIn(b'name="voice-api"', client.get("/", base_url=ORIGIN).data)
                 self.assertNotIn("voice.transcribe", client.application.view_functions)
                 self.assertEqual(client.post(ROUTE, base_url=ORIGIN).status_code, 405)
+                self.assertEqual(client.get(AVAILABILITY_ROUTE, base_url=ORIGIN).status_code, 404)
+
+    def test_page_only_advertises_voice_on_the_configured_https_origin(self):
+        for base_url in ("http://voice.example", "https://other.example", "https://voice.example:8443"):
+            with self.subTest(base_url=base_url):
+                page = self.client.get("/", base_url=base_url)
+                self.assertEqual(page.status_code, 200)
+                self.assertNotIn(b'name="voice-api"', page.data)
+
+    @patch("voice_transcription.transcribe_voice")
+    def test_availability_is_empty_private_and_origin_bound(self, engine):
+        response = self.client.get(AVAILABILITY_ROUTE, base_url=ORIGIN, headers={"Sec-Fetch-Site": "same-origin"})
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(response.data, b"")
+        self.assertEqual(response.headers["Cache-Control"], "private, no-store")
+        for base_url, headers in (
+            ("https://other.example", {}),
+            ("http://voice.example", {}),
+            ("https://voice.example:8443", {}),
+            (ORIGIN, {"Origin": "https://other.example"}),
+            (ORIGIN, {"Sec-Fetch-Site": "cross-site"}),
+        ):
+            with self.subTest(base_url=base_url, headers=headers):
+                response = self.client.get(AVAILABILITY_ROUTE, base_url=base_url, headers=headers)
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(response.headers["Cache-Control"], "private, no-store")
+        engine.assert_not_called()
 
     @patch("voice_transcription.transcribe_voice", return_value="افحص الرابط")
     def test_same_origin_https_consent_and_byte_payload(self, engine):
@@ -83,6 +111,8 @@ class VoiceEndpointTests(unittest.TestCase):
             ({**self.headers, "X-Voice-Consent": "0"}, ORIGIN),
             ({**self.headers, "Sec-Fetch-Site": "cross-site"}, ORIGIN),
             (self.headers, "http://voice.example"),
+            (self.headers, "https://other.example"),
+            (self.headers, "https://voice.example:8443"),
         ):
             self.assertEqual(self.send(headers=headers, base_url=base_url).status_code, 403)
         engine.assert_not_called()

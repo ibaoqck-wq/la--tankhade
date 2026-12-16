@@ -246,6 +246,46 @@ test('distinguishes documented files and policies from corroborated sensitive wo
   check('https://local.example/ارشادات/الدفع-الآمن', 'unknown');
 });
 
+test('includes scoped credentials on shared publications without promoting shared hosting by itself', () => {
+  check('https://team.github.io/portal/sign-in', 'medium', 'hosted-credential-route');
+  check('https://team.github.io/دخول/ادخال-رمز-التحقق', 'medium', 'hosted-credential-route');
+  assert.equal(check('https://team.github.io/login', 'unknown').evidence.includes('hosted-credential-route'), false);
+  check('https://team.github.io/en/guide/portal/sign-in', 'unknown');
+  check('https://team.github.io/portal/about', 'unknown');
+  check('https://project.example/portal/sign-in', 'unknown');
+
+  const inspect = loadClassicScanner(fixtureRegistry);
+  const publication = inspect('https://sites.google.com/view/atlas-tenant/portal/sign-in');
+  assert.equal(publication.riskLevel, 'medium');
+  assert.ok(publication.evidence.includes('hosted-credential-route'));
+  for (const input of ['https://sites.google.com/view/atlas-tenant/guide/sign-in',
+    'https://sites.google.com/view/math-class/portal/sign-in', 'https://sites.google.com/atlas-tenant/portal/sign-in',
+    'https://sites.google.com.other.example/view/atlas-tenant/portal/sign-in']) {
+    const result = inspect(input);
+    assert.equal(result.riskLevel, 'unknown');
+    assert.ok(!result.evidence.includes('hosted-credential-route'));
+  }
+});
+
+test('identifies a documented host imitation in an explicit redirect destination', () => {
+  const inspect = loadClassicScanner(fixtureRegistry);
+  const source = 'https://other.example/start?next=';
+  const result = inspect(source + encodeURIComponent('https://atlas.example.com.destination.example.org/'));
+  assert.equal(result.riskLevel, 'medium');
+  assert.equal(result.identity.status, 'none');
+  assert.ok(result.evidence.includes('redirect-authority-conflict'));
+  assert.doesNotMatch(JSON.stringify(result), /destination\.example\.org/);
+  const homograph = inspect(source + encodeURIComponent('https://at\u04cfas.example.com/'));
+  assert.equal(homograph.riskLevel, 'medium');
+  assert.ok(homograph.evidence.includes('redirect-authority-conflict'));
+  for (const next of ['https://atlas.example.com/', 'https://ordinary.example/atlas.example.com',
+    'https://preview.atlas.example.com/']) {
+    const ordinary = inspect(source + encodeURIComponent(next));
+    assert.equal(ordinary.riskLevel, 'unknown');
+    assert.ok(!ordinary.evidence.includes('redirect-authority-conflict'));
+  }
+});
+
 test('shares only the origin and keeps credentials and values out of results', () => {
   const url = 'https://hidden-user:hidden-secret@portal.example:8443/path-secret?key=query-secret#fragment-secret';
   const result = check(url, 'high', 'userinfo');
