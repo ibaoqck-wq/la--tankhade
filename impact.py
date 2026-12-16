@@ -27,6 +27,8 @@ WINDOW_END = 28
 PHASES = ("pre", "post", "followup")
 RIGHT_CHOICES = ("b", "c", "a")
 TWO_FACTOR = ("already-active", "activated", "inactive", "unsure", "skip")
+PILOT_COLUMNS = ("pilot_detection", "pilot_reporting", "pilot_ease", "pilot_satisfaction")
+PILOT_FIELDS = {"detection", "reporting", "ease", "satisfaction"}
 NEEDS_OPTIONS = {
     "topic": ("impersonation", "banking", "shopping", "jobs", "privacy", "unsure"),
     "barrier": ("identify", "verify", "report", "account", "unsure"),
@@ -112,6 +114,12 @@ def initialize_impact_database(db):
         if "day" not in columns:
             # Keep earlier survey rows without inventing dates for publication.
             db.execute("ALTER TABLE impact_needs ADD COLUMN day INTEGER")
+        stages = {row["name"] for row in db.execute("PRAGMA table_info(impact_stages)")}
+        for column, bounds in zip(PILOT_COLUMNS, ((0, 1), (0, 1), (1, 3), (1, 3))):
+            if column not in stages:
+                lower, upper = bounds
+                db.execute(f"ALTER TABLE impact_stages ADD COLUMN {column} INTEGER "
+                           f"CHECK({column} BETWEEN {lower} AND {upper})")
 
 
 def current_day():
@@ -152,19 +160,34 @@ def protect_study_writes():
     return None
 
 
-def read_payload(fields):
+def read_payload(fields, optional=()):
     try:
         value = request.get_json(silent=True)
     except RecursionError:
         return None
-    if not isinstance(value, dict) or value.keys() != fields:
+    if not isinstance(value, dict) or not fields <= value.keys() <= fields.union(optional):
         return None
     return value
 
 
+def score_pilot(pilot, phase):
+    if not isinstance(pilot, dict) or pilot.keys() != PILOT_FIELDS or phase == "followup":
+        return None
+    detection, reporting = pilot["detection"], pilot["reporting"]
+    if (detection is None) != (reporting is None):
+        return None
+    if detection is not None and (detection not in ("a", "b", "c") or reporting not in ("a", "b", "c")):
+        return None
+    ratings = (pilot["ease"], pilot["satisfaction"])
+    if any(value is not None and (phase != "post" or type(value) is not int or not 1 <= value <= 3) for value in ratings):
+        return None
+    knowledge = (None, None) if detection is None else (int(detection == "b"), int(reporting == "a"))
+    return (*knowledge, *ratings)
+
+
 @impact.post("/stage")
 def save_stage():
-    data = read_payload({"codeHash", "phase", "choices", "twoFactor", "consent"})
+    data = read_payload({"codeHash", "phase", "choices", "twoFactor", "consent"}, {"pilot"})
     if data is None or data["consent"] is not True:
         return jsonify(error="invalid"), 400
     participant = pseudonym(data["codeHash"], "stages")
@@ -175,19 +198,24 @@ def save_stage():
         return jsonify(error="invalid"), 400
     if (phase == "pre" and two_factor is not None) or (phase != "pre" and two_factor not in TWO_FACTOR):
         return jsonify(error="invalid"), 400
+    pilot = score_pilot(data["pilot"], phase) if "pilot" in data else (None,) * len(PILOT_COLUMNS)
+    if pilot is None:
+        return jsonify(error="invalid"), 400
     score = sum(choice == correct for choice, correct in zip(choices, RIGHT_CHOICES))
     db = impact_database()
     with db:
         db.execute("BEGIN IMMEDIATE")
         today = current_day()
         prior = {row["phase"]: row for row in db.execute(
-            "SELECT phase, day, score, two_factor FROM impact_stages WHERE participant = ?", (participant,),
+            "SELECT phase, day, score, two_factor, pilot_detection, pilot_reporting, pilot_ease, pilot_satisfaction "
+            "FROM impact_stages WHERE participant = ?", (participant,),
         )}
         post_day = prior["post"]["day"] if "post" in prior else None
         followup = dates_for_followup(post_day) if post_day is not None else None
         if phase in prior:
             old = prior[phase]
-            if old["score"] == score and old["two_factor"] == two_factor:
+            same_pilot = "pilot" not in data or tuple(old[column] for column in PILOT_COLUMNS) == pilot
+            if old["score"] == score and old["two_factor"] == two_factor and same_pilot:
                 return jsonify(status="recorded", score=score, followup=followup), 200
             return jsonify(error="already_recorded", followup=followup), 409
         if phase != "pre" and "pre" not in prior:
@@ -200,8 +228,9 @@ def save_stage():
             if not WINDOW_START <= today - post_day <= WINDOW_END:
                 return jsonify(error="followup_window", followup=followup), 409
         db.execute(
-            "INSERT INTO impact_stages (participant, phase, day, score, two_factor) VALUES (?, ?, ?, ?, ?)",
-            (participant, phase, today, score, two_factor),
+            "INSERT INTO impact_stages (participant, phase, day, score, two_factor, "
+            "pilot_detection, pilot_reporting, pilot_ease, pilot_satisfaction) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (participant, phase, today, score, two_factor, *pilot),
         )
     if phase == "post":
         followup = dates_for_followup(today)
@@ -297,6 +326,34 @@ def summarize_needs(db, cutoff):
     return summary
 
 
+def summarize_pilot(db, cutoff):
+    knowledge = db.execute(
+        """
+        SELECT COUNT(*) AS n, AVG(pre.pilot_detection) AS detectionPre, AVG(post.pilot_detection) AS detectionPost,
+               AVG(pre.pilot_reporting) AS reportingPre, AVG(post.pilot_reporting) AS reportingPost
+        FROM impact_stages AS pre
+        JOIN impact_stages AS post ON post.participant = pre.participant AND post.phase = 'post'
+        WHERE pre.phase = 'pre' AND pre.day <= ? AND post.day <= ?
+          AND pre.pilot_detection IS NOT NULL AND post.pilot_detection IS NOT NULL
+        """,
+        (cutoff, cutoff),
+    ).fetchone()
+    ratings = db.execute(
+        """
+        SELECT COUNT(pilot_ease) AS ease_n, AVG(pilot_ease) AS ease,
+               COUNT(pilot_satisfaction) AS satisfaction_n, AVG(pilot_satisfaction) AS satisfaction
+        FROM impact_stages WHERE phase = 'post' AND day <= ?
+        """,
+        (cutoff,),
+    ).fetchone()
+    return {
+        "knowledge": {"n": knowledge["n"], **{key: round(knowledge[key] * 100, 1) for key in knowledge.keys() if key != "n"}}
+        if public_count(knowledge["n"]) else None,
+        **{field: {"n": ratings[f"{field}_n"], "average": round(ratings[field], 2)}
+           if public_count(ratings[f"{field}_n"]) else None for field in ("ease", "satisfaction")},
+    }
+
+
 def empty_report():
     return {
         "asOf": None,
@@ -318,7 +375,7 @@ def build_report(db, cutoff):
     # Publishing both means would reveal the mean of a small complementary group.
     if post_pair and followup_pair and 0 < post_pair["n"] - followup_pair["n"] < MIN_COHORT:
         post_pair = None
-    return {
+    report = {
         "asOf": date_label(cutoff),
         "minimumGroup": MIN_COHORT,
         "phases": {phase: public_count(counts.get(phase, 0)) for phase in PHASES},
@@ -327,6 +384,10 @@ def build_report(db, cutoff):
         "twoFactor": {phase: summarize_two_factor(db, cutoff, phase) for phase in ("post", "followup")},
         "needs": summarize_needs(db, cutoff),
     }
+    pilot = summarize_pilot(db, cutoff)
+    if any(value is not None for value in pilot.values()):
+        report["pilot"] = pilot
+    return report
 
 
 def report_change_is_large_enough(previous, replacement):
@@ -342,6 +403,9 @@ def report_change_is_large_enough(previous, replacement):
     for field in ("postPair", "followupPair", "needs"):
         if not cohort_change_ok(previous[field], replacement[field]):
             return False
+    for field in ("knowledge", "ease", "satisfaction"):
+        if not cohort_change_ok(previous.get("pilot", {}).get(field), replacement.get("pilot", {}).get(field)):
+            return False
     return all(cohort_change_ok(previous["twoFactor"][phase], replacement["twoFactor"][phase])
                for phase in ("post", "followup"))
 
@@ -349,7 +413,10 @@ def report_change_is_large_enough(previous, replacement):
 @impact.get("/metrics")
 def public_metrics():
     snapshot = impact_database().execute("SELECT payload FROM impact_public_report WHERE id = 1").fetchone()
-    return jsonify(json.loads(snapshot["payload"]) if snapshot is not None else empty_report())
+    report = json.loads(snapshot["payload"]) if snapshot is not None else empty_report()
+    if request.args.get("version") != "2":
+        report.pop("pilot", None)
+    return jsonify(report)
 
 
 @impact.cli.command("release-report")

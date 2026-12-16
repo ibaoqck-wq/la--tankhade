@@ -326,3 +326,27 @@ test('fetches just the pinned deployment file and computes lookups without egres
   reply = () => new Response(bytes, {headers: {'Content-Type': 'application/json', 'Content-Length': '10000000'}});
   assert.equal((await load(pin(bytes))).status, 'unavailable');
 });
+
+test('qualifies provider warnings by source, hash scope and freshness', () => {
+  const { attestBrokerEvidence } = intelligence;
+  const now = new Date('2026-12-12T00:10:00Z');
+  const provider = { source: 'google-safe-browsing-v5', status: 'match', scope: 'exact',
+    checkedAt: '2026-12-12T00:09:00Z', expiresAt: '2026-12-12T00:19:00Z',
+    threatTypes: ['SOCIAL_ENGINEERING'] };
+  const evaluate = (...observations) => combineEvidence(clean, { url: exact, observations });
+  const exactMatch = attestBrokerEvidence(exact, provider, { now });
+  const broadMatch = attestBrokerEvidence(exact, {...provider, status: 'alert', scope: 'broader'}, { now });
+  const absent = attestBrokerEvidence(exact, {...provider, source: 'phishtank', status: 'miss'}, {now});
+  const privateMatch = attestBrokerEvidence(exact, {...provider, source: 'urlhaus-active'}, {now});
+  assert.deepEqual([evaluate(exactMatch, absent).verdict, evaluate(exactMatch, absent).severity], ['suspicious', 'high']);
+  assert.equal(evaluate(broadMatch).severity, 'review');
+  assert.equal(evaluate(privateMatch, absent).severity, 'confirmed');
+  assert.equal(evaluate({...exactMatch}).severity, 'insufficient');
+  assert.equal(evaluate(attestBrokerEvidence(altered, provider, { now })).severity, 'insufficient');
+  assert.equal(evaluate(attestBrokerEvidence(exact, {...provider, threatTypes: ['unknown']}, {now})).severity, 'insufficient');
+  assert.equal(evaluate(attestBrokerEvidence(exact, {...provider, expiresAt: '2026-12-13T00:00:00Z'}, {now})).severity,
+    'insufficient');
+  now.setUTCMinutes(20);
+  assert.equal(evaluate(exactMatch).layers.external.status, 'stale');
+  assert.equal(evaluate(exactMatch).severity, 'insufficient');
+});

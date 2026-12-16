@@ -103,6 +103,10 @@
             <button id="primaryPasteBtn" class="btn btn-outline" type="button">📋 لصق من الحافظة وفحص</button>
           </div>
           <p id="primaryPasteStatus" class="scan-status" role="status"></p>
+          <div id="externalReputation" class="result-note" hidden>
+            <p id="reputationConsentText"></p>
+            <button id="reputationCheckBtn" class="btn btn-outline" type="button" aria-describedby="reputationConsentText">أوافق، تحقّق من السمعة</button>
+          </div>
           <div id="linkResult" class="result-box scan-result" aria-live="polite">
             <strong>النتيجة</strong> تظهر هنا بعد الفحص.
           </div>
@@ -218,6 +222,10 @@
                 <button id="simpleScanBtn" class="btn btn-outline" type="button">افحص الرابط</button>
               </div>
               <p id="accessiblePasteStatus" class="accessibility-status" role="status"></p>
+              <div id="simpleReputation" hidden>
+                <p id="simpleReputationConsentText"></p>
+                <button id="simpleReputationCheckBtn" class="btn btn-outline" type="button" aria-describedby="simpleReputationConsentText">أوافق، تحقّق من السمعة</button>
+              </div>
               <p id="simpleScanResult" class="result-box" role="status">تظهر النتيجة هنا بعد الفحص.</p>
               <div class="senior-preferences">
                 <div>
@@ -302,7 +310,7 @@
             <div class="accessibility-actions">
               <button id="pwaInstallBtn" class="btn btn-outline" type="button" hidden>ثبّت التطبيق</button>
               <button id="pwaUpdateBtn" class="btn btn-outline" type="button" hidden>حدّث التطبيق</button>
-              <a id="refreshSiteLink" class="btn btn-outline" href="./?site-refresh=25">عرض أحدث نسخة من الموقع</a>
+              <a id="refreshSiteLink" class="btn btn-outline" href="./?site-refresh=26">عرض أحدث نسخة من الموقع</a>
             </div>
             <p id="pwaInstallStatus" role="status">يمكنك تثبيت الموقع من قائمة المتصفح.</p>
             <details id="mobile-install-guide" class="scan-disclosure">
@@ -642,6 +650,47 @@
                   </select>
                 </div>
               </fieldset>
+              <fieldset class="impact-question-list" id="impact-pilot-field">
+                <legend>مؤشرات التجربة الميدانية</legend>
+                <div>
+                  <label for="impact-pilot-detection">في رسالة تدريبية عن طرد، أي علامة تستدعي الحذر؟</label>
+                  <select id="impact-pilot-detection">
+                    <option value="" selected>تجاوز السؤال</option>
+                    <option value="a">عبارة «تنبيه توصيل» وحدها</option>
+                    <option value="b">طلب رمز دخول في رابط أُرسل لتحديث الشحنة</option>
+                    <option value="c">ذكر وقت متوقع للتسليم</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="impact-pilot-reporting">بعد تحويل مبلغ بناءً على رسالة مشبوهة، أين تبدأ الإبلاغ؟</label>
+                  <select id="impact-pilot-reporting">
+                    <option value="" selected>تجاوز السؤال</option>
+                    <option value="a">أتواصل فوراً مع البنك بقناة رسمية أفتحها بنفسي.</option>
+                    <option value="b">أرسل بيانات التحويل إلى الرقم الوارد في الرسالة.</option>
+                    <option value="c">أستفسر في مجموعة عامة وأرفق إيصال التحويل.</option>
+                  </select>
+                </div>
+                <div id="impact-pilot-experience" hidden>
+                  <div>
+                    <label for="impact-pilot-ease">ما مدى سهولة استخدام التدريب؟</label>
+                    <select id="impact-pilot-ease">
+                      <option value="skip">أفضّل عدم الإجابة</option>
+                      <option value="1">صعب</option>
+                      <option value="2">متوسط</option>
+                      <option value="3">سهل</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="impact-pilot-satisfaction">ما مدى رضاك عن التدريب؟</label>
+                    <select id="impact-pilot-satisfaction">
+                      <option value="skip">أفضّل عدم الإجابة</option>
+                      <option value="1">غير راضٍ</option>
+                      <option value="2">محايد</option>
+                      <option value="3">راضٍ</option>
+                    </select>
+                  </div>
+                </div>
+              </fieldset>
               <div id="impact-2fa-field" hidden>
                 <label for="impact-two-factor">هل فعّلت التحقق بخطوتين على أحد حساباتك بعد التدريب؟</label>
                 <select id="impact-two-factor" aria-describedby="impact-two-factor-note">
@@ -897,15 +946,16 @@
   <script src="authority-registry.js" defer></script>
   <script src="authority-identity.js" defer></script>
   <script src="link-scanner.js?v=25" defer></script>
-  <script src="link-intelligence.js?v=25" defer></script>
-  <script src="app.js?v=25" defer></script>
+  <script src="link-intelligence.js?v=26" defer></script>
+  <script src="safe-browsing-client.js?v=26" defer></script>
+  <script src="app.js?v=26" defer></script>
   <script src="experience.js?v=17" defer></script>
   <script src="voice-commands.js?v=23" defer></script>
   <script src="voice-backup.js?v=24" defer></script>
-  <script src="accessibility.js?v=25" defer></script>
+  <script src="accessibility.js?v=26" defer></script>
   <script src="pwa.js?v=17" defer></script>
   <script src="training.js" defer></script>
-  <script src="impact.js" defer></script>
+  <script src="impact.js?v=26" defer></script>
   <script src="community.js" defer></script>
 </body>
 </html>

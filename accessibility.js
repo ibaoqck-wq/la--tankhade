@@ -133,7 +133,7 @@
     return text.join('. ').slice(0, 2000);
   }
 
-  function scan(text) {
+  function scan(text, verifyReputation = false) {
     if (text.length > simpleInput.maxLength) {
       simpleResult.textContent = 'الرابط يتجاوز الحد المسموح للفحص.';
       return false;
@@ -144,7 +144,8 @@
     }
     mainInput.value = text;
     mainInput.dispatchEvent(new Event('input', {bubbles: true}));
-    scanButton.click();
+    if (verifyReputation) get('reputationCheckBtn').click();
+    else scanButton.click();
     simpleNeedsScan = false;
     simpleResult.textContent = resultText() || resultPlaceholder;
     return mainResult.hasAttribute('data-checked');
@@ -182,6 +183,7 @@
   });
 
   get('simpleScanBtn').addEventListener('click', () => scan(simpleInput.value));
+  get('simpleReputationCheckBtn').addEventListener('click', () => scan(simpleInput.value, true));
   simpleInput.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.isComposing) scan(simpleInput.value);
   });
@@ -189,6 +191,10 @@
     simpleNeedsScan = true;
     simpleResult.textContent = resultPlaceholder;
     pasteStatus.textContent = '';
+    mainResult.dispatchEvent(new Event('link-input-invalidated'));
+  });
+  mainResult.addEventListener('link-evidence-started', () => {
+    if (currentUtterance) stopSpeaking();
   });
   mainResult.addEventListener('link-evidence-updated', () => {
     if (!simpleNeedsScan && simpleInput.value === mainInput.value) {
@@ -218,6 +224,10 @@
   });
 
   function speakResult() {
+    if (readTarget.value !== 'message' && mainResult.hasAttribute('data-reputation-pending')) {
+      resultVoiceStatus.textContent = 'انتظر حتى ينتهي التحقق من السمعة، ثم اسمع النتيجة.';
+      return resultVoiceStatus.textContent;
+    }
     const text = resultText(true);
     if (!text) {
       resultVoiceStatus.textContent = 'افحص الرابط أو حلّل الرسالة أولاً.';

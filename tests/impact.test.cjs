@@ -101,3 +101,30 @@ test('metrics validation rejects small complements and malformed public export v
   assert.equal(validPublicMetrics({ ...summary, postPair: { n: 6, pre: 1, post: 3 } }), false);
   assert.equal(validPublicMetrics({ ...summary, twoFactor: { post: { n: 6, activated: 5 }, followup: null } }), false);
 });
+
+test('pilot reports paired recognition and reporting with separately thresholded ratings', () => {
+  const state = sample();
+  for (let index = 0; index < 6; index += 1) {
+    const code = digest(index);
+    const pre = { detection: index === 0 ? 'b' : 'a', reporting: 'b', ease: null, satisfaction: null };
+    const post = { detection: 'b', reporting: 'a', ease: 3, satisfaction: index < 4 ? 2 : null };
+    assert.equal(addStage(state, code, 'pre', mixed, null, DAY, pre).score, 1);
+    assert.equal(addStage(state, code, 'post', correct, 'skip', DAY, index < 5 ? post : undefined).score, 3);
+    if (index === 0) {
+      assert.equal(addStage(state, code, 'post', correct, 'skip', DAY).score, 3);
+      assert.equal(addStage(state, code, 'post', correct, 'skip', DAY, { ...post, ease: 2 }).error, 'already_recorded');
+      assert.equal(addStage(state, code, 'followup', correct, 'skip', DAY + 21, post).error, 'invalid');
+    }
+  }
+  const summary = collectMetrics(parseStoredStudy(JSON.stringify(state)), DAY);
+  assert.deepEqual(summary.pilot, {
+    knowledge: { n: 5, detectionPre: 20, detectionPost: 100, reportingPre: 0, reportingPost: 100 },
+    ease: { n: 5, average: 3 },
+    satisfaction: null
+  });
+  assert.equal(validPublicMetrics(summary), true);
+  assert.equal(validPublicMetrics({ ...summary, pilot: { ...summary.pilot, ease: { n: 7, average: 3 } } }), false);
+  assert.equal(validPublicMetrics({ ...summary, pilot: { ...summary.pilot, ease: { n: 5, average: 0 } } }), false);
+  assert.equal(addStage(sample(), digest(44), 'pre', correct, null, DAY,
+    { detection: 'a', reporting: null, ease: null, satisfaction: null }).error, 'invalid');
+});

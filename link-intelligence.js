@@ -6,6 +6,8 @@ const LinkIntelligence = (() => {
   const MAX_OBSERVATION_AGE_MS = 24 * 60 * 60 * 1000;
   const MAX_OBSERVATIONS = 16;
   const REPUTATION_STATUSES = ['match', 'alert', 'miss', 'reachable', 'no-alert', 'unreachable', 'unassessable', 'blocked', 'stale', 'unavailable'];
+  const BROKER_SOURCES = new Set(['google-safe-browsing-v5', 'phishtank', 'openphish', 'urlhaus-active']);
+  const GOOGLE_THREAT_TYPES = new Set(['MALWARE', 'SOCIAL_ENGINEERING', 'UNWANTED_SOFTWARE', 'POTENTIALLY_HARMFUL_APPLICATION']);
   const SHA256 = /^[a-f0-9]{64}$/;
   const IDENTIFIER = /^[a-z\d][a-z\d.\-+]{0,79}$/i;
   const UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
@@ -288,6 +290,42 @@ const LinkIntelligence = (() => {
     return result;
   }
 
+  // Only the first-party adapters call this after validating a response over the configured origin.
+  function attestBrokerEvidence(raw, input, { now } = {}) {
+    const source = input?.source;
+    if (!BROKER_SOURCES.has(source)) return null;
+    const key = canonicalLinkKey(raw);
+    const status = input.status;
+    const google = source === 'google-safe-browsing-v5';
+    const report = (value, details = {}, isFresh) => {
+      const record = Object.freeze({ ...evidence('external', value, source), ...details });
+      verifiedEvidence.set(record, { key, isFresh });
+      return record;
+    };
+    if (status === 'not-checked') return report(status);
+    if (!key || !['match', 'alert', 'miss', 'stale'].includes(status)) return report('unavailable');
+    if (status === 'stale') return report('stale');
+    const clock = evidenceClock(now);
+    const created = utcMillis(input.observedAt ?? input.checkedAt);
+    const expires = utcMillis(input.expiresAt);
+    const cap = google ? 30 * 60 * 1000 : MAX_AGE_MS;
+    if (!Number.isFinite(created) || !Number.isFinite(expires) || expires <= created ||
+        created > clock() || expires - created > cap) return report('unavailable');
+    const isFresh = trackFreshness(clock, created, expires);
+    const details = { observedAt: input.observedAt ?? input.checkedAt, expiresAt: input.expiresAt };
+    if (!isFresh()) return report('stale', details);
+    if (google && (status === 'match' || status === 'alert')) {
+      const scope = input.scope;
+      const types = input.threatTypes;
+      if (!['exact', 'broader'].includes(scope) || !Array.isArray(types) || !types.length ||
+          types.length > GOOGLE_THREAT_TYPES.size || !types.every((type) => GOOGLE_THREAT_TYPES.has(type))) {
+        return report('unavailable');
+      }
+      return report('alert', { ...details, scope, threatTypes: Object.freeze([...new Set(types)]) }, isFresh);
+    }
+    return report(status, details, isFresh);
+  }
+
   function acceptedEvidence(kind, input, key, allowTest) {
     if (!input || input.kind !== kind || (input.scope === 'test' && allowTest !== true)) return evidence(kind, 'not-checked');
     if (kind === 'model') {
@@ -364,7 +402,9 @@ const LinkIntelligence = (() => {
       severity = 'confirmed';
     } else if ([layers.structural, layers.model, layers.external, layers.content].some((layer) => layer.status === 'alert')) {
       verdict = 'suspicious';
-      severity = structural.riskLevel === 'high' ? 'high' : 'review';
+      const scopedGoogleHit = audit.some((entry) => entry.source === 'google-safe-browsing-v5' &&
+        entry.status === 'alert' && entry.scope === 'exact');
+      severity = structural.riskLevel === 'high' || scopedGoogleHit ? 'high' : 'review';
     }
     return Object.freeze({
       verdict, severity, layers, observations: audit,
@@ -431,7 +471,7 @@ const LinkIntelligence = (() => {
   }
 
   return Object.freeze({ canonicalLinkKey, digestLinkKey, openSnapshot, openPinnedSnapshot, openSignedSnapshot,
-    loadDeploymentSnapshot, combineEvidence, attestTestEvidence, createMockReputationClient });
+    loadDeploymentSnapshot, combineEvidence, attestBrokerEvidence, attestTestEvidence, createMockReputationClient });
 })();
 
 if (typeof module === 'object' && module.exports) {

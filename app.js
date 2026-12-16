@@ -20,6 +20,14 @@ let chartLoading = false;
 let metricsGeneration = 0;
 let messageGeneration = 0;
 let linkGeneration = 0;
+let reputationController;
+let reputationProviders = [];
+const reputationLabels = {
+  'google-safe-browsing-v5': 'Google Safe Browsing',
+  phishtank: 'PhishTank · التصيد',
+  openphish: 'OpenPhish · التصيد',
+  'urlhaus-active': 'URLhaus · توزيع البرمجيات الخبيثة'
+};
 const cancelResultReading = new WeakMap();
 const snapshotPin = document.querySelector('meta[name="threat-snapshot-sha256"]')?.content;
 const deploymentSnapshot = snapshotPin
@@ -143,7 +151,7 @@ function makeRiskBadge(state, band, tag = 'span') {
   return badge;
 }
 
-function resultActions(box, summary, resetId, inputId) {
+function resultActions(box, summary, resetId, inputId, pending = false) {
   const actions = textElement('div', '', 'result-actions');
   const listen = textElement('button', 'اسمع النتيجة', 'btn btn-outline btn-sm');
   const stop = textElement('button', 'أوقف القراءة', 'btn btn-outline btn-sm');
@@ -155,6 +163,7 @@ function resultActions(box, summary, resetId, inputId) {
   help.href = '#what-to-do';
   for (const control of [listen, stop, reset]) control.type = 'button';
   stop.hidden = true;
+  listen.disabled = pending;
   let reading;
   cancelResultReading.set(box, () => {
     if (!reading) return;
@@ -269,11 +278,13 @@ function linkScope(assessment) {
   const external = {
     'not-checked': 'لم تُفحص السمعة الخارجية.',
     unavailable: 'تعذّر فحص السمعة الخارجية.',
+    unassessable: 'تعذّر تقييم صيغة الرابط لدى مصدر السمعة.',
+    pending: 'يجري التحقق من السمعة. هذه نتيجة الفحص المحلي الأولية.',
     stale: 'انتهت صلاحية نتيجة السمعة الخارجية.',
     miss: 'لم يظهر تطابق في فحص السمعة الخارجية.',
     match: 'أكد مصدر السمعة تطابقاً مع مؤشر تهديد.',
     alert: 'سجّل مصدر السمعة قرينة تحتاج إلى تحقق.'
-  }[assessment.layers.external.status];
+  }[assessment.reputationPending ? 'pending' : assessment.layers.external.status];
   const destination = {
     reachable: 'توفرت ملاحظة عن وصول الموقع.',
     unreachable: 'تعذّر الوصول إلى الموقع.',
@@ -355,8 +366,20 @@ function sourceDetails(assessment) {
   };
   for (const observation of assessment.observations ?? []) {
     if (!observation.source || !Object.hasOwn(labels, observation.status)) continue;
-    const line = linkDomainLine('المصدر ', observation.source);
+    const line = textElement('p', 'المصدر ', 'link-host');
+    line.append(textElement('bdi', reputationLabels[observation.source] || observation.source));
     line.append(` · ${labels[observation.status]}`);
+    if (observation.source === 'google-safe-browsing-v5' && observation.status === 'alert') {
+      line.append(observation.scope === 'exact' ? ' · تطابق مع تعبير العنوان الكامل'
+        : ' · تطابق مع تعبير أوسع للنطاق أو المسار');
+      const types = {
+        SOCIAL_ENGINEERING: 'هندسة اجتماعية أو تصيد',
+        MALWARE: 'برمجيات خبيثة',
+        UNWANTED_SOFTWARE: 'برمجيات غير مرغوب فيها',
+        POTENTIALLY_HARMFUL_APPLICATION: 'تطبيق قد يكون ضاراً'
+      };
+      line.append(` · ${observation.threatTypes.map((type) => types[type]).join('، ')}`);
+    }
     const timestamp = observation.observedAt || observation.generatedAt;
     if (timestamp) {
       const date = textElement('time', timestamp);
@@ -373,7 +396,7 @@ function renderLinkVerdict(box, result, assessment) {
   const { severity } = assessment;
   const band = severity === 'confirmed' || severity === 'high' ? 'high'
     : severity === 'review' ? 'medium' : '';
-  const state = severity === 'confirmed' ? {
+  let state = severity === 'confirmed' ? {
     ...RISK_STATES.high,
     label: 'خطر مؤكد',
     advice: 'تطابق الرابط بدقة مع مؤشر تهديد موثوق. لا تفتح الرابط ولا تشارك بياناتك.'
@@ -382,6 +405,11 @@ function renderLinkVerdict(box, result, assessment) {
     symbol: '؟',
     advice: 'لا تتوفر أدلة كافية للحكم على سلامة الرابط. قد يفوّت الفحص حالات احتيال. تحقّق من المرسل والوجهة عبر قناة تعرفها.'
   } : RISK_STATES[band];
+  const googleWarning = assessment.observations?.some((entry) =>
+    entry.source === 'google-safe-browsing-v5' && entry.status === 'alert');
+  if (googleWarning) {
+    state = {...state, advice: `${state.advice} أشار Google Safe Browsing إلى تهديد محتمل. بيانات Google قد تكون غير كاملة أو غير دقيقة.`};
+  }
   const identity = renderLinkIdentity(result);
   const identitySpeech = [...identity.children].map((line) => line.textContent.trim().replace(/\.$/, '')).join('. ');
   const scope = linkScope(assessment);
@@ -389,14 +417,41 @@ function renderLinkVerdict(box, result, assessment) {
   identity.dataset.spokenLabel = `${identitySpeech}. ${scope}`.replace(/\.$/, '');
   box.replaceChildren(makeRiskBadge(state, band, 'h3'), textElement('p', state.advice, 'risk-advice'),
     identity, textElement('p', linkPrecaution, 'result-note'));
+  if (googleWarning) {
+    const attribution = textElement('a', 'إرشاد Google Safe Browsing', 'result-note');
+    attribution.href = 'https://transparencyreport.google.com/safe-browsing/search';
+    attribution.target = '_blank';
+    attribution.rel = 'noopener noreferrer';
+    box.append(attribution);
+  }
   return `${state.label}. ${state.advice} ${identitySpeech}. ${scope} ${linkPrecaution}`;
 }
 
-function handleUrlAnalysis(share = false) {
+function updateReputationButtons(busy = false) {
+  for (const id of ['reputationCheckBtn', 'simpleReputationCheckBtn']) {
+    document.getElementById(id).disabled = busy;
+  }
+}
+
+function findReputationProviders() {
+  const marker = document.querySelector('meta[name="reputation-api"]')?.content;
+  const google = marker === 'google-safe-browsing' && typeof SafeBrowsingClient !== 'undefined';
+  return google ? [{
+    source: 'google-safe-browsing-v5',
+    disclosure: 'عند الموافقة، يرسل جهازك بصمات قصيرة إلى خادم الموقع، ثم يرسل الخادم البادئات إلى Google Safe Browsing. قد تُستخدم البادئات لتخمين عناوين مرشحة. بيانات Google قد تكون غير كاملة أو غير دقيقة.',
+    check: (raw, signal) => SafeBrowsingClient.check(raw, { approved: true, signal })
+  }] : [];
+}
+
+function handleUrlAnalysis(share = false, approved = false) {
   const input = document.getElementById('urlInput');
   const box = document.getElementById('linkResult');
   const raw = input.value;
   const generation = ++linkGeneration;
+  reputationController?.abort();
+  reputationController = undefined;
+  box.removeAttribute('data-reputation-pending');
+  updateReputationButtons();
   cancelResultReading.get(box)?.();
   const result = LinkScanner.inspectUrl(raw);
   const assessment = LinkIntelligence.combineEvidence(result);
@@ -431,8 +486,11 @@ function handleUrlAnalysis(share = false) {
     if (reasons.length) details.append(renderReasons(reasons));
     details.append(sourceDetails(current), verificationNote());
     if (result.findings[0]) box.append(textElement('p', result.findings[0], 'result-note'));
+    if (current.reputationPending) {
+      box.append(textElement('p', 'يجري التحقق من السمعة. ستظهر النتيجة النهائية هنا.', 'result-note'));
+    }
     box.append(details);
-    resultActions(box, `${spokenResult} ${result.findings[0] || ''}`, 'clearLinkBtn', 'urlInput');
+    resultActions(box, `${spokenResult} ${result.findings[0] || ''}`, 'clearLinkBtn', 'urlInput', current.reputationPending);
 
     if (result.shareableUrl) {
       const controls = document.createElement('div');
@@ -452,18 +510,41 @@ function handleUrlAnalysis(share = false) {
     }
   }
 
-  render(deploymentSnapshot ? {...assessment, snapshotPending: true} : assessment);
+  const providers = approved ? reputationProviders : [];
+  const pending = providers.length > 0;
+  if (pending) {
+    reputationController = new AbortController();
+    box.setAttribute('data-reputation-pending', '');
+    updateReputationButtons(true);
+    box.dispatchEvent(new Event('link-evidence-started'));
+  }
+  render({...assessment, snapshotPending: Boolean(deploymentSnapshot), reputationPending: pending});
   if (share && result.shareableUrl) {
     window.open(buildWhatsAppUrl(result.shareableUrl), '_blank', 'noopener,noreferrer');
   }
-  if (deploymentSnapshot) {
-    deploymentSnapshot.then((list) => list.lookup(raw)).then((snapshot) => {
-      if (generation !== linkGeneration) return;
-      const current = LinkIntelligence.combineEvidence(result, { url: raw, snapshot });
-      render({...current, checkedAt: new Date().toISOString()});
-      box.dispatchEvent(new Event('link-evidence-updated'));
-    });
-  }
+  if (!deploymentSnapshot && !pending) return;
+
+  const signal = reputationController?.signal;
+  const snapshotLookup = deploymentSnapshot?.then((list) => list.lookup(raw));
+  const brokerLookups = providers.map(async ({source, check}) => {
+    try {
+      if (navigator.onLine === false) return [{source, status: 'unavailable'}];
+      const output = await check(raw, signal);
+      return Array.isArray(output) ? output : [output];
+    } catch (_) {
+      return [{source, status: 'unavailable'}];
+    }
+  });
+  Promise.all([snapshotLookup, ...brokerLookups]).then(([snapshot, ...results]) => {
+    if (generation !== linkGeneration) return;
+    reputationController = undefined;
+    updateReputationButtons();
+    box.removeAttribute('data-reputation-pending');
+    const observations = results.flat().map((item) => LinkIntelligence.attestBrokerEvidence(raw, item)).filter(Boolean);
+    const current = LinkIntelligence.combineEvidence(result, { url: raw, snapshot, observations });
+    render({...current, checkedAt: new Date().toISOString()});
+    box.dispatchEvent(new Event('link-evidence-updated'));
+  });
 }
 
 function renderHighlightedText(text, matches) {
@@ -903,6 +984,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function clearLinkDetails() {
     linkGeneration += 1;
+    reputationController?.abort();
+    reputationController = undefined;
+    updateReputationButtons();
+    linkResult.removeAttribute('data-reputation-pending');
     cancelResultReading.get(linkResult)?.();
     window.speechSynthesis?.cancel();
     linkResult.removeAttribute('data-checked');
@@ -957,6 +1042,18 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('checkLinkBtn').addEventListener('click', () => handleUrlAnalysis());
   document.getElementById('sendToWaBtn').addEventListener('click', () => handleUrlAnalysis(true));
   document.getElementById('copyHotlineBtn')?.addEventListener('click', copyHotlineNumber);
+  document.getElementById('reputationCheckBtn').addEventListener('click', () => handleUrlAnalysis(false, true));
+  linkResult.addEventListener('link-input-invalidated', () => {
+    if (linkResult.hasAttribute('data-reputation-pending')) clearLinkDetails();
+  });
+  reputationProviders = findReputationProviders();
+  if (reputationProviders.length) {
+    const consent = reputationProviders.map(({disclosure}) => disclosure).join(' ');
+    for (const [panel, label] of [['externalReputation', 'reputationConsentText'], ['simpleReputation', 'simpleReputationConsentText']]) {
+      document.getElementById(label).textContent = consent;
+      document.getElementById(panel).hidden = false;
+    }
+  }
 
   const analyzeMessageButton = document.getElementById('analyzeMsgBtn');
   analyzeMessageButton.addEventListener('click', analyzeMessageDynamically);

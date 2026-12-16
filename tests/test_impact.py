@@ -182,7 +182,8 @@ class ImpactStudyTests(unittest.TestCase):
             columns = [column[1] for column in db.execute("PRAGMA table_info(impact_stages)")]
         self.assertEqual([stored_participant, stored_respondent], expected)
         self.assertNotEqual(stored_participant, stored_respondent)
-        self.assertEqual(columns, ["participant", "phase", "day", "score", "two_factor"])
+        self.assertEqual(columns, ["participant", "phase", "day", "score", "two_factor",
+                                   "pilot_detection", "pilot_reporting", "pilot_ease", "pilot_satisfaction"])
         stored_bytes = self.database.read_bytes()
         for secret in (self.synthetic_code(1), self.code_hash(1), self.code_hash(1, "needs"), TEST_SECRET):
             self.assertNotIn(secret.encode(), stored_bytes)
@@ -220,6 +221,62 @@ class ImpactStudyTests(unittest.TestCase):
         self.assertEqual(results["postPair"], {"n": 12, "pre": 1.0, "post": 3.0})
         self.assertEqual(results["followupPair"], {"n": 5, "pre": 1.0, "post": 3.0, "followup": 2.0})
         self.assertEqual(results["twoFactor"], {"post": {"n": 10, "activated": 5}, "followup": None})
+
+    def test_pilot_validates_explicit_answers_and_migrates_existing_stages(self):
+        self.database.parent.mkdir()
+        with closing(sqlite3.connect(self.database)) as db, db:
+            db.execute("CREATE TABLE impact_stages (participant TEXT, phase TEXT, day INTEGER, score INTEGER, "
+                       "two_factor TEXT, PRIMARY KEY (participant, phase))")
+            db.execute("INSERT INTO impact_stages VALUES (?, 'pre', ?, 2, NULL)", ("legacy-test-row", BASE_DAY))
+        invalid = (
+            {"detection": "b", "reporting": None, "ease": None, "satisfaction": None},
+            {"detection": "b", "reporting": "a", "ease": 2, "satisfaction": None},
+            {"detection": "b", "reporting": "a", "ease": None, "satisfaction": None, "name": "fixture"},
+        )
+        for item in invalid:
+            self.assertEqual(self.stage(1, "pre", pilot=item).status_code, 400)
+        pre = {"detection": "a", "reporting": "a", "ease": None, "satisfaction": None}
+        self.assertEqual(self.stage(1, "pre", pilot=pre, consent=False).status_code, 400)
+        self.assertEqual(self.stage(1, "pre", pilot=pre).status_code, 201)
+        self.assertEqual(self.stage(1, "pre", pilot=pre).status_code, 200)
+        self.assertEqual(self.stage(1, "pre").status_code, 200)
+        self.assertEqual(self.stage(1, "pre", pilot={**pre, "detection": "b"}).status_code, 409)
+        self.assertEqual(self.stage(1, "post", pilot={**pre, "ease": True}).status_code, 400)
+        self.assertEqual(self.stage(1, "post", pilot={**pre, "ease": 3, "satisfaction": 2}).status_code, 201)
+        self.assertEqual(self.stage(1, "followup", day=BASE_DAY + 21, pilot=pre).status_code, 400)
+        with closing(sqlite3.connect(self.database)) as db:
+            old = db.execute("SELECT score, pilot_detection FROM impact_stages WHERE participant = 'legacy-test-row'").fetchone()
+            self.assertEqual(old, (2, None))
+            self.assertEqual(db.execute("SELECT pilot_detection, pilot_reporting, pilot_ease, pilot_satisfaction "
+                                        "FROM impact_stages WHERE phase = 'post'").fetchone(), (0, 1, 3, 2))
+
+    def test_publish_pilot_only_for_thresholded_cohorts_to_version_two(self):
+        for participant in range(1, 7):
+            pre = {"detection": "b" if participant == 1 else "a", "reporting": "b", "ease": None, "satisfaction": None}
+            self.assertEqual(self.stage(participant, "pre", pilot=pre).status_code, 201)
+            if participant < 6:
+                post = {"detection": "b", "reporting": "a", "ease": 3, "satisfaction": 2 if participant < 5 else None}
+                self.assertEqual(self.stage(participant, "post", pilot=post).status_code, 201)
+            else:
+                # A participant with only core post answers does not join the paired knowledge cohort.
+                self.assertEqual(self.stage(participant, "post").status_code, 201)
+        self.assertNotIn("pilot", self.public_metrics())
+        report = self.client.get("/api/impact/metrics?version=2").get_json()
+        self.assertEqual(report["pilot"], {
+            "knowledge": {"n": 5, "detectionPre": 20.0, "detectionPost": 100.0, "reportingPre": 0.0, "reportingPost": 100.0},
+            "ease": {"n": 5, "average": 3.0}, "satisfaction": None,
+        })
+        for participant in range(7, 12):
+            self.assertEqual(self.stage(participant, "pre", day=BASE_DAY + 1).status_code, 201)
+            if participant == 7:
+                ease_only = {"detection": None, "reporting": None, "ease": 2, "satisfaction": None}
+                self.assertEqual(self.stage(participant, "post", day=BASE_DAY + 1, pilot=ease_only).status_code, 201)
+            else:
+                self.assertEqual(self.stage(participant, "post", day=BASE_DAY + 1).status_code, 201)
+        blocked = self.release(BASE_DAY + 1)
+        self.assertNotEqual(blocked.exit_code, 0)
+        self.assertIn("fewer than the minimum", blocked.output)
+        self.assertEqual(self.client.get("/api/impact/metrics?version=2").get_json(), report)
 
     def test_public_snapshot_requires_closed_date_and_does_not_change_with_writes(self):
         for participant in range(1, 6):
