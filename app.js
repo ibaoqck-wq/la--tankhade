@@ -553,7 +553,7 @@ async function analyzeMessageDynamically() {
 
   const reasons = result.indicators.map(({ label, explanation }) => `${label}. ${explanation}`);
   if (!reasons.length) reasons.push('لم ترصد القواعد المحلية علامات واضحة في هذه الصياغة.');
-  const band = result.level === 'low' && result.indicators.length ? 'medium' : result.level;
+  const band = result.level;
   const state = RISK_STATES[band];
   const advice = band === 'high'
     ? 'توجد مؤشرات قوية. لا تستجب للطلب قبل التحقّق، ولا تشارك كلمة المرور أو رمز التحقق.'
@@ -569,7 +569,9 @@ async function analyzeMessageDynamically() {
   details.append(textElement('summary', 'عرض أسباب النتيجة وحدود الفحص'), renderReasons(reasons),
     textElement('p', source), verificationNote());
   if (result.indicators.length) {
-    box.append(textElement('p', result.indicators[0].label, 'result-note'));
+    const note = band === 'low' ? `قرينة محدودة لا تكفي لإصدار تنبيه. ${result.indicators[0].label}`
+      : result.indicators[0].label;
+    box.append(textElement('p', note, 'result-note'));
   }
   box.append(summary, renderHighlightedText(text.slice(0, MAX_MESSAGE_LENGTH), result.matches), details);
   resultActions(box, `${state.label}. ${advice} ${scope} ${result.indicators[0]?.label ?? ''}`, 'clearMsgBtn', 'messageInput');
