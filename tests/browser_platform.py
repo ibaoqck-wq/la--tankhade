@@ -333,7 +333,7 @@ def check_local_url_verdicts(page):
       renderLinkVerdict(fixture, result, verdict);
       return fixture.querySelector('h3')?.dataset.spokenLabel;
     }""")
-    assert trusted_heading == "تهديد معروف", trusted_heading
+    assert trusted_heading == "خطر مؤكد", trusted_heading
 
 
 def check_study(page):

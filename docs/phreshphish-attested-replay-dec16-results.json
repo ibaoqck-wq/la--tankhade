@@ -1,0 +1,946 @@
+{
+  "source": {
+    "id": "phreshphish",
+    "cutoff": "2025-10-15",
+    "license": "CC BY 4.0",
+    "homepage": "https://huggingface.co/datasets/phreshphish/phreshphish/tree/eca603e0ecd4f698f8d4d226c088659e72681239/data",
+    "history": "3b155861d52ab6ec9d8209aa4b60ffb4436bc9a1f07f5b6db037e294fe70f3c0",
+    "holdout": "403f77ef1d2413381e11ad77c39e251d9030b8d29b760681234374a538f30fba"
+  },
+  "inputPreparation": {
+    "historySourceRows": 34171,
+    "emitted_history": 5402,
+    "emitted_excludeAlreadyEvaluated": 28502,
+    "excludedUnparseable": 456,
+    "evaluationSourceRows": 33149,
+    "emitted_evaluation": 27643,
+    "excludedOutsidePeriod": 5317
+  },
+  "methods": {
+    "unknownIsAlert": false,
+    "freshness": "observed date, fixed 31-day expiry after cutoff",
+    "reference": "only pre-cutoff positive labels; same-key conflicts in each period removed",
+    "hostGrouping": "system libpsl registrable domain; IPv4 /24 and IPv6 /48 for public corpora"
+  },
+  "preparation": {
+    "repeatedHistory": 0,
+    "repeatedEvaluation": 0,
+    "excludedAlreadyEvaluated": 1,
+    "historyConflicts": 0,
+    "evaluationConflicts": 0,
+    "historyDomains": 3906,
+    "historyCanonicalUrls": 5402,
+    "evaluationCanonicalUrls": 27643,
+    "evaluationDates": {
+      "fraud": {
+        "first": "2025-10-15",
+        "last": "2025-11-06"
+      },
+      "legitimate": {
+        "first": "2025-10-15",
+        "last": "2025-12-16"
+      }
+    },
+    "evaluatedDuringSnapshotValidity": 27394
+  },
+  "snapshot": {
+    "entries": 502,
+    "expiry": "2025-11-15",
+    "statuses": {
+      "match": 0,
+      "miss": 27376,
+      "stale": 248,
+      "unavailable": 18
+    }
+  },
+  "cohorts": {
+    "all": {
+      "examples": 27642,
+      "structural": {
+        "tp": 29,
+        "fp": 2,
+        "tn": 10589,
+        "fn": 17022,
+        "examples": 27642,
+        "binaryExamples": 27642,
+        "valid": 27612,
+        "unknown": 27581,
+        "low": 0,
+        "medium": 15,
+        "high": 16,
+        "abstentions": 30,
+        "abstentionsWithAlert": 0,
+        "invalidFixtures": 0,
+        "invalidFixturesRejected": 0,
+        "invalidFixturesAccepted": 0,
+        "invalidFixturesWithAlert": 0,
+        "precision": 0.9354838709677419,
+        "recall": 0.001700780012902469,
+        "f1": 0.0033953869570307925,
+        "fpr": 0.00018883958077613066,
+        "fnr": 0.9982992199870976,
+        "accuracy": 0.38412560596194195,
+        "confidence95": {
+          "wilsonByUrl": {
+            "precision": [
+              0.7928136326370187,
+              0.9821252164780855
+            ],
+            "recall": [
+              0.0011845019322779626,
+              0.0024415334647681928
+            ],
+            "fpr": [
+              0.000051788151919902696,
+              0.0006883322973734417
+            ],
+            "fnr": [
+              0.9975584665352318,
+              0.9988154980677221
+            ],
+            "accuracy": [
+              0.37840823626367476,
+              0.389875177733981
+            ]
+          },
+          "stratifiedCampaignBootstrap": {
+            "groups": 20453,
+            "seed": 20261206,
+            "resamples": 1500,
+            "intervals": {
+              "precision": [
+                0.8222222222222222,
+                1
+              ],
+              "recall": [
+                0.0009334344553993349,
+                0.002628120893561104
+              ],
+              "f1": [
+                0.001864910542572411,
+                0.005242151664978853
+              ],
+              "fpr": [
+                0,
+                0.0004833252779120348
+              ],
+              "fnr": [
+                0.9973718791064389,
+                0.9990665655446007
+              ],
+              "accuracy": [
+                0.3597610443248027,
+                0.41664667786039816
+              ]
+            }
+          }
+        }
+      },
+      "snapshot": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 10591,
+        "fn": 17051,
+        "examples": 27642,
+        "binaryExamples": 27642,
+        "valid": 27612,
+        "unknown": 27612,
+        "low": 0,
+        "medium": 0,
+        "high": 0,
+        "abstentions": 30,
+        "abstentionsWithAlert": 0,
+        "invalidFixtures": 0,
+        "invalidFixturesRejected": 0,
+        "invalidFixturesAccepted": 0,
+        "invalidFixturesWithAlert": 0,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0,
+        "fnr": 1,
+        "accuracy": 0.38314883148831486,
+        "confidence95": {
+          "wilsonByUrl": {
+            "precision": null,
+            "recall": [
+              0,
+              0.00022524154387300614
+            ],
+            "fpr": [
+              0,
+              0.0003625782259814689
+            ],
+            "fnr": [
+              0.999774758456127,
+              1
+            ],
+            "accuracy": [
+              0.377434352385638,
+              0.3888957841152762
+            ]
+          },
+          "stratifiedCampaignBootstrap": {
+            "groups": 20453,
+            "seed": 20261206,
+            "resamples": 1500,
+            "intervals": {
+              "precision": null,
+              "recall": [
+                0,
+                0
+              ],
+              "f1": [
+                0,
+                0
+              ],
+              "fpr": [
+                0,
+                0
+              ],
+              "fnr": [
+                1,
+                1
+              ],
+              "accuracy": [
+                0.35868809253633005,
+                0.4155377094972067
+              ]
+            }
+          }
+        }
+      },
+      "combined": {
+        "tp": 29,
+        "fp": 2,
+        "tn": 10589,
+        "fn": 17022,
+        "examples": 27642,
+        "binaryExamples": 27642,
+        "valid": 27612,
+        "unknown": 27581,
+        "low": 0,
+        "medium": 15,
+        "high": 16,
+        "abstentions": 30,
+        "abstentionsWithAlert": 0,
+        "invalidFixtures": 0,
+        "invalidFixturesRejected": 0,
+        "invalidFixturesAccepted": 0,
+        "invalidFixturesWithAlert": 0,
+        "precision": 0.9354838709677419,
+        "recall": 0.001700780012902469,
+        "f1": 0.0033953869570307925,
+        "fpr": 0.00018883958077613066,
+        "fnr": 0.9982992199870976,
+        "accuracy": 0.38412560596194195,
+        "confidence95": {
+          "wilsonByUrl": {
+            "precision": [
+              0.7928136326370187,
+              0.9821252164780855
+            ],
+            "recall": [
+              0.0011845019322779626,
+              0.0024415334647681928
+            ],
+            "fpr": [
+              0.000051788151919902696,
+              0.0006883322973734417
+            ],
+            "fnr": [
+              0.9975584665352318,
+              0.9988154980677221
+            ],
+            "accuracy": [
+              0.37840823626367476,
+              0.389875177733981
+            ]
+          },
+          "stratifiedCampaignBootstrap": {
+            "groups": 20453,
+            "seed": 20261206,
+            "resamples": 1500,
+            "intervals": {
+              "precision": [
+                0.8222222222222222,
+                1
+              ],
+              "recall": [
+                0.0009334344553993349,
+                0.002628120893561104
+              ],
+              "f1": [
+                0.001864910542572411,
+                0.005242151664978853
+              ],
+              "fpr": [
+                0,
+                0.0004833252779120348
+              ],
+              "fnr": [
+                0.9973718791064389,
+                0.9990665655446007
+              ],
+              "accuracy": [
+                0.3597610443248027,
+                0.41664667786039816
+              ]
+            }
+          }
+        }
+      },
+      "combinedVsStructural": {
+        "changes": {
+          "precision": 0,
+          "recall": 0,
+          "f1": 0,
+          "fpr": 0,
+          "fnr": 0,
+          "accuracy": 0
+        },
+        "pairedConfidence95": {
+          "groups": 20453,
+          "seed": 20261206,
+          "resamples": 1500,
+          "intervals": {
+            "precision": [
+              0,
+              0
+            ],
+            "recall": [
+              0,
+              0
+            ],
+            "f1": [
+              0,
+              0
+            ],
+            "fpr": [
+              0,
+              0
+            ],
+            "fnr": [
+              0,
+              0
+            ],
+            "accuracy": [
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "recurringExactListed": {
+      "examples": 0
+    },
+    "newUrlSeenDomain": {
+      "examples": 3930,
+      "structural": {
+        "tp": 4,
+        "fp": 2,
+        "tn": 3670,
+        "fn": 254,
+        "examples": 3930,
+        "binaryExamples": 3930,
+        "valid": 3929,
+        "unknown": 3923,
+        "low": 0,
+        "medium": 3,
+        "high": 3,
+        "abstentions": 1,
+        "abstentionsWithAlert": 0,
+        "invalidFixtures": 0,
+        "invalidFixturesRejected": 0,
+        "invalidFixturesAccepted": 0,
+        "invalidFixturesWithAlert": 0,
+        "precision": 0.6666666666666666,
+        "recall": 0.015503875968992248,
+        "f1": 0.030303030303030304,
+        "fpr": 0.0005446623093681918,
+        "fnr": 0.9844961240310077,
+        "accuracy": 0.9348600508905852,
+        "confidence95": {
+          "wilsonByUrl": {
+            "precision": [
+              0.299993315138392,
+              0.9032285888942195
+            ],
+            "recall": [
+              0.006045242335644272,
+              0.039178531141736986
+            ],
+            "fpr": [
+              0.00014937876015722604,
+              0.0019838630862443517
+            ],
+            "fnr": [
+              0.960821468858263,
+              0.9939547576643557
+            ],
+            "accuracy": [
+              0.9267122588070491,
+              0.94215854744671
+            ]
+          },
+          "stratifiedCampaignBootstrap": {
+            "groups": 772,
+            "seed": 20261206,
+            "resamples": 1500,
+            "intervals": {
+              "precision": [
+                0,
+                1
+              ],
+              "recall": [
+                0,
+                0.043478260869565216
+              ],
+              "f1": [
+                0,
+                0.0830188679245283
+              ],
+              "fpr": [
+                0,
+                0.001539408866995074
+              ],
+              "fnr": [
+                0.9565217391304348,
+                1
+              ],
+              "accuracy": [
+                0.8961810466760962,
+                0.9645351961311123
+              ]
+            }
+          }
+        }
+      },
+      "snapshot": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 3672,
+        "fn": 258,
+        "examples": 3930,
+        "binaryExamples": 3930,
+        "valid": 3929,
+        "unknown": 3929,
+        "low": 0,
+        "medium": 0,
+        "high": 0,
+        "abstentions": 1,
+        "abstentionsWithAlert": 0,
+        "invalidFixtures": 0,
+        "invalidFixturesRejected": 0,
+        "invalidFixturesAccepted": 0,
+        "invalidFixturesWithAlert": 0,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0,
+        "fnr": 1,
+        "accuracy": 0.934351145038168,
+        "confidence95": {
+          "wilsonByUrl": {
+            "precision": null,
+            "recall": [
+              0,
+              0.014670934228657465
+            ],
+            "fpr": [
+              0,
+              0.0010450556324936185
+            ],
+            "fnr": [
+              0.9853290657713424,
+              0.9999999999999999
+            ],
+            "accuracy": [
+              0.926175962366745,
+              0.9416780260915153
+            ]
+          },
+          "stratifiedCampaignBootstrap": {
+            "groups": 772,
+            "seed": 20261206,
+            "resamples": 1500,
+            "intervals": {
+              "precision": null,
+              "recall": [
+                0,
+                0
+              ],
+              "f1": [
+                0,
+                0
+              ],
+              "fpr": [
+                0,
+                0
+              ],
+              "fnr": [
+                1,
+                1
+              ],
+              "accuracy": [
+                0.8956372968349017,
+                0.9644783336432955
+              ]
+            }
+          }
+        }
+      },
+      "combined": {
+        "tp": 4,
+        "fp": 2,
+        "tn": 3670,
+        "fn": 254,
+        "examples": 3930,
+        "binaryExamples": 3930,
+        "valid": 3929,
+        "unknown": 3923,
+        "low": 0,
+        "medium": 3,
+        "high": 3,
+        "abstentions": 1,
+        "abstentionsWithAlert": 0,
+        "invalidFixtures": 0,
+        "invalidFixturesRejected": 0,
+        "invalidFixturesAccepted": 0,
+        "invalidFixturesWithAlert": 0,
+        "precision": 0.6666666666666666,
+        "recall": 0.015503875968992248,
+        "f1": 0.030303030303030304,
+        "fpr": 0.0005446623093681918,
+        "fnr": 0.9844961240310077,
+        "accuracy": 0.9348600508905852,
+        "confidence95": {
+          "wilsonByUrl": {
+            "precision": [
+              0.299993315138392,
+              0.9032285888942195
+            ],
+            "recall": [
+              0.006045242335644272,
+              0.039178531141736986
+            ],
+            "fpr": [
+              0.00014937876015722604,
+              0.0019838630862443517
+            ],
+            "fnr": [
+              0.960821468858263,
+              0.9939547576643557
+            ],
+            "accuracy": [
+              0.9267122588070491,
+              0.94215854744671
+            ]
+          },
+          "stratifiedCampaignBootstrap": {
+            "groups": 772,
+            "seed": 20261206,
+            "resamples": 1500,
+            "intervals": {
+              "precision": [
+                0,
+                1
+              ],
+              "recall": [
+                0,
+                0.043478260869565216
+              ],
+              "f1": [
+                0,
+                0.0830188679245283
+              ],
+              "fpr": [
+                0,
+                0.001539408866995074
+              ],
+              "fnr": [
+                0.9565217391304348,
+                1
+              ],
+              "accuracy": [
+                0.8961810466760962,
+                0.9645351961311123
+              ]
+            }
+          }
+        }
+      },
+      "combinedVsStructural": {
+        "changes": {
+          "precision": 0,
+          "recall": 0,
+          "f1": 0,
+          "fpr": 0,
+          "fnr": 0,
+          "accuracy": 0
+        },
+        "pairedConfidence95": {
+          "groups": 772,
+          "seed": 20261206,
+          "resamples": 1500,
+          "intervals": {
+            "precision": [
+              0,
+              0
+            ],
+            "recall": [
+              0,
+              0
+            ],
+            "f1": [
+              0,
+              0
+            ],
+            "fpr": [
+              0,
+              0
+            ],
+            "fnr": [
+              0,
+              0
+            ],
+            "accuracy": [
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "newDomain": {
+      "examples": 23712,
+      "structural": {
+        "tp": 25,
+        "fp": 0,
+        "tn": 6919,
+        "fn": 16768,
+        "examples": 23712,
+        "binaryExamples": 23712,
+        "valid": 23683,
+        "unknown": 23658,
+        "low": 0,
+        "medium": 12,
+        "high": 13,
+        "abstentions": 29,
+        "abstentionsWithAlert": 0,
+        "invalidFixtures": 0,
+        "invalidFixturesRejected": 0,
+        "invalidFixturesAccepted": 0,
+        "invalidFixturesWithAlert": 0,
+        "precision": 1,
+        "recall": 0.0014887155362353361,
+        "f1": 0.0029730051135687953,
+        "fpr": 0,
+        "fnr": 0.9985112844637647,
+        "accuracy": 0.29284750337381915,
+        "confidence95": {
+          "wilsonByUrl": {
+            "precision": [
+              0.8668077490609515,
+              0.9999999999999999
+            ],
+            "recall": [
+              0.0010086191629987942,
+              0.0021968322281268756
+            ],
+            "fpr": [
+              0,
+              0.0005548962580674955
+            ],
+            "fnr": [
+              0.9978031677718731,
+              0.9989913808370012
+            ],
+            "accuracy": [
+              0.2870892595651694,
+              0.29867285572565727
+            ]
+          },
+          "stratifiedCampaignBootstrap": {
+            "groups": 19681,
+            "seed": 20261206,
+            "resamples": 1500,
+            "intervals": {
+              "precision": [
+                1,
+                1
+              ],
+              "recall": [
+                0.0007645709580662236,
+                0.002424314096499527
+              ],
+              "f1": [
+                0.0015279736718382699,
+                0.004836902023240724
+              ],
+              "fpr": [
+                0,
+                0
+              ],
+              "fnr": [
+                0.9975756859035004,
+                0.9992354290419337
+              ],
+              "accuracy": [
+                0.2860565998760587,
+                0.2990515078048573
+              ]
+            }
+          }
+        }
+      },
+      "snapshot": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 6919,
+        "fn": 16793,
+        "examples": 23712,
+        "binaryExamples": 23712,
+        "valid": 23683,
+        "unknown": 23683,
+        "low": 0,
+        "medium": 0,
+        "high": 0,
+        "abstentions": 29,
+        "abstentionsWithAlert": 0,
+        "invalidFixtures": 0,
+        "invalidFixturesRejected": 0,
+        "invalidFixturesAccepted": 0,
+        "invalidFixturesWithAlert": 0,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "fpr": 0,
+        "fnr": 1,
+        "accuracy": 0.29179318488529016,
+        "confidence95": {
+          "wilsonByUrl": {
+            "precision": null,
+            "recall": [
+              1.3552527156068805e-20,
+              0.00022870126089550137
+            ],
+            "fpr": [
+              0,
+              0.0005548962580674955
+            ],
+            "fnr": [
+              0.9997712987391044,
+              0.9999999999999999
+            ],
+            "accuracy": [
+              0.2860412377464472,
+              0.29761258212138897
+            ]
+          },
+          "stratifiedCampaignBootstrap": {
+            "groups": 19681,
+            "seed": 20261206,
+            "resamples": 1500,
+            "intervals": {
+              "precision": null,
+              "recall": [
+                0,
+                0
+              ],
+              "f1": [
+                0,
+                0
+              ],
+              "fpr": [
+                0,
+                0
+              ],
+              "fnr": [
+                1,
+                1
+              ],
+              "accuracy": [
+                0.2849506919698351,
+                0.2980149523072957
+              ]
+            }
+          }
+        }
+      },
+      "combined": {
+        "tp": 25,
+        "fp": 0,
+        "tn": 6919,
+        "fn": 16768,
+        "examples": 23712,
+        "binaryExamples": 23712,
+        "valid": 23683,
+        "unknown": 23658,
+        "low": 0,
+        "medium": 12,
+        "high": 13,
+        "abstentions": 29,
+        "abstentionsWithAlert": 0,
+        "invalidFixtures": 0,
+        "invalidFixturesRejected": 0,
+        "invalidFixturesAccepted": 0,
+        "invalidFixturesWithAlert": 0,
+        "precision": 1,
+        "recall": 0.0014887155362353361,
+        "f1": 0.0029730051135687953,
+        "fpr": 0,
+        "fnr": 0.9985112844637647,
+        "accuracy": 0.29284750337381915,
+        "confidence95": {
+          "wilsonByUrl": {
+            "precision": [
+              0.8668077490609515,
+              0.9999999999999999
+            ],
+            "recall": [
+              0.0010086191629987942,
+              0.0021968322281268756
+            ],
+            "fpr": [
+              0,
+              0.0005548962580674955
+            ],
+            "fnr": [
+              0.9978031677718731,
+              0.9989913808370012
+            ],
+            "accuracy": [
+              0.2870892595651694,
+              0.29867285572565727
+            ]
+          },
+          "stratifiedCampaignBootstrap": {
+            "groups": 19681,
+            "seed": 20261206,
+            "resamples": 1500,
+            "intervals": {
+              "precision": [
+                1,
+                1
+              ],
+              "recall": [
+                0.0007645709580662236,
+                0.002424314096499527
+              ],
+              "f1": [
+                0.0015279736718382699,
+                0.004836902023240724
+              ],
+              "fpr": [
+                0,
+                0
+              ],
+              "fnr": [
+                0.9975756859035004,
+                0.9992354290419337
+              ],
+              "accuracy": [
+                0.2860565998760587,
+                0.2990515078048573
+              ]
+            }
+          }
+        }
+      },
+      "combinedVsStructural": {
+        "changes": {
+          "precision": 0,
+          "recall": 0,
+          "f1": 0,
+          "fpr": 0,
+          "fnr": 0,
+          "accuracy": 0
+        },
+        "pairedConfidence95": {
+          "groups": 19681,
+          "seed": 20261206,
+          "resamples": 1500,
+          "intervals": {
+            "precision": [
+              0,
+              0
+            ],
+            "recall": [
+              0,
+              0
+            ],
+            "f1": [
+              0,
+              0
+            ],
+            "fpr": [
+              0,
+              0
+            ],
+            "fnr": [
+              0,
+              0
+            ],
+            "accuracy": [
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "previouslySeenExactUnlisted": {
+      "examples": 0
+    }
+  },
+  "performance": {
+    "node": "v24.22.3",
+    "architecture": "x64",
+    "platform": "linux",
+    "warmupCount": 250,
+    "rssBeforeBytes": 145473536,
+    "rssAfterBytes": 225681408,
+    "maxRssBeforeStatisticsBytes": 230936576,
+    "milliseconds": {
+      "structural": {
+        "count": 27642,
+        "p50": 0.12954200000058336,
+        "p95": 0.27505199999995966
+      },
+      "snapshot": {
+        "count": 27642,
+        "p50": 0.06114399999978559,
+        "p95": 0.1543179999998756
+      },
+      "combined": {
+        "count": 27642,
+        "p50": 0.23111099999914586,
+        "p95": 0.430913000000146
+      }
+    },
+    "assets": {
+      "snapshot": {
+        "bytes": 33826,
+        "gzipBytes": 18207
+      },
+      "link-scanner.js": {
+        "bytes": 30725,
+        "gzipBytes": 9805
+      },
+      "link-intelligence.js": {
+        "bytes": 20048,
+        "gzipBytes": 5589
+      },
+      "domain-boundaries.js": {
+        "bytes": 1487,
+        "gzipBytes": 723
+      },
+      "assets/vendor/tldts-7.6.5.umd.min.js": {
+        "bytes": 138929,
+        "gzipBytes": 50222
+      }
+    }
+  }
+}
