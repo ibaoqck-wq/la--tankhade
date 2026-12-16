@@ -142,6 +142,8 @@ def check_snapshot_delivery(browser, site):
     known = 'https://example.org/fixture?note=private-test-marker'
     other = 'https://example.net/other-fixture'
     asset = site + 'assets/threat-snapshot.json'
+    site_url = urlsplit(site)
+    local_blob = f'blob:{site_url.scheme}://{site_url.netloc}/'
     now = datetime.now(timezone.utc).replace(microsecond=0)
 
     def timestamp(instant):
@@ -171,7 +173,8 @@ def check_snapshot_delivery(browser, site):
                     assert request.method == 'GET' and request.post_data is None
                     assert 'referer' not in headers and 'cookie' not in headers
                     pending.append(route)
-                elif request.url.startswith(site) and 'private-test-marker' not in request.url:
+                # WebKit also routes local training-audio object URLs, with no network request.
+                elif request.url.startswith((site, local_blob)) and 'private-test-marker' not in request.url:
                     route.continue_()
                 else:
                     egress.append(request.url)
