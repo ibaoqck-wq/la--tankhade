@@ -271,3 +271,58 @@ test('browser-global layer remains passive offline, with graceful hashing fallba
   assert.equal(await vm.runInContext("LinkIntelligence.digestLinkKey('https://reserved.example/path')", browser), null);
   assert.deepEqual(calls, []);
 });
+
+test('combines independent sources and keeps misses and outages visible', () => {
+  const options = { now: new Date('2026-12-12T00:10:00Z') };
+  const observe = (kind, status, source, observedAt = '2026-12-12T00:00:00Z') =>
+    attestTestEvidence(exact, {kind, status, source, observedAt, expiresAt: '2026-12-12T01:00:00Z'}, options);
+  const match = observe('external', 'match', 'fixture-a');
+  const miss = observe('external', 'miss', 'fixture-b');
+  const unavailable = observe('external', 'unavailable', 'fixture-c');
+  const dns = observe('destination', 'reachable', 'fixture-d');
+  const observations = [match, miss, unavailable, dns, {...match, source: 'unverified'}];
+  const testOptions = { url: exact, observations, allowTest: true };
+  const combined = combineEvidence(clean, testOptions);
+  assert.equal(combined.severity, 'confirmed');
+  assert.equal(combined.layers.external.status, 'match');
+  assert.ok(combined.observations.includes(miss));
+  assert.ok(combined.observations.includes(unavailable));
+  assert.ok(combined.observations.includes(dns));
+  assert.equal(combineEvidence(clean, {...testOptions, allowTest: false}).severity, 'insufficient');
+  assert.equal(combineEvidence(clean, {...testOptions, url: altered}).severity, 'insufficient');
+  assert.equal(combineEvidence(invalid, testOptions).severity, 'unassessable');
+  assert.equal(combineEvidence(suspicious, {url: exact}).severity, 'high');
+  assert.equal(combineEvidence(clean, {...testOptions, observations: Array(17).fill(match)}).verdict, 'unknown');
+  const revised = observe('external', 'miss', 'fixture-a', '2026-12-12T00:01:00Z');
+  assert.equal(combineEvidence(clean, {...testOptions, observations: [revised, match]}).verdict, 'unknown');
+});
+
+test('fetches just the pinned deployment file and computes lookups without egress', async () => {
+  const bytes = Buffer.from(JSON.stringify({...list, scope: 'production'}));
+  const endpoint = 'https://reference.example/project/index.html';
+  const calls = [];
+  let reply = () => new Response(bytes, {headers: {'Content-Type': 'application/json'}});
+  const browser = vm.createContext({URL, TextEncoder, TextDecoder, Uint8Array, AbortController,
+    setTimeout, clearTimeout, crypto: globalThis.crypto, fetch(url, options) {
+      calls.push({url: url.href, method: options.method, redirect: options.redirect, credentials: options.credentials,
+        referrerPolicy: options.referrerPolicy, body: options.body});
+      return reply();
+    }});
+  vm.runInContext(fs.readFileSync(require.resolve('../link-intelligence.js'), 'utf8'), browser);
+  const load = (expectedSha256) => vm.runInContext('LinkIntelligence.loadDeploymentSnapshot', browser)({
+    baseUrl: endpoint, expectedSha256, now: current
+  });
+  assert.equal((await load('disabled')).status, 'unavailable');
+  assert.equal(calls.length, 0);
+  const snapshot = await load(pin(bytes));
+  assert.equal(snapshot.status, 'ready');
+  assert.equal((await snapshot.lookup(exact)).status, 'match');
+  assert.equal((await snapshot.lookup(altered)).status, 'miss');
+  assert.deepEqual(calls, [{url: 'https://reference.example/project/assets/threat-snapshot.json', method: undefined,
+    credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', body: undefined}]);
+  assert.equal((await load('a'.repeat(64))).status, 'unavailable');
+  reply = () => new Response('mock redirect', {status: 302});
+  assert.equal((await load(pin(bytes))).status, 'unavailable');
+  reply = () => new Response(bytes, {headers: {'Content-Type': 'application/json', 'Content-Length': '10000000'}});
+  assert.equal((await load(pin(bytes))).status, 'unavailable');
+});

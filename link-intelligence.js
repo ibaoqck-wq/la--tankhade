@@ -4,6 +4,8 @@ const LinkIntelligence = (() => {
   const MAX_BYTES = MAX_HASHES * 72 + 4096;
   const MAX_AGE_MS = 31 * 24 * 60 * 60 * 1000;
   const MAX_OBSERVATION_AGE_MS = 24 * 60 * 60 * 1000;
+  const MAX_OBSERVATIONS = 16;
+  const REPUTATION_STATUSES = ['match', 'alert', 'miss', 'reachable', 'no-alert', 'unreachable', 'unassessable', 'blocked', 'stale', 'unavailable'];
   const SHA256 = /^[a-f0-9]{64}$/;
   const IDENTIFIER = /^[a-z\d][a-z\d.\-+]{0,79}$/i;
   const UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
@@ -172,6 +174,50 @@ const LinkIntelligence = (() => {
     }
   }
 
+  // The release can pin one first-party file. This request never receives a link being checked.
+  async function loadDeploymentSnapshot({ baseUrl, expectedSha256, now } = {}) {
+    if (typeof expectedSha256 !== 'string' || !SHA256.test(expectedSha256) || !globalThis.crypto?.subtle) {
+      return closedSnapshot('unavailable');
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    try {
+      const endpoint = new URL('assets/threat-snapshot.json', baseUrl);
+      const response = await fetch(endpoint, { signal: controller.signal, mode: 'same-origin',
+        referrerPolicy: 'no-referrer', credentials: 'omit', redirect: 'error', cache: 'no-store' });
+      const declared = response.headers.get('content-length');
+      if (!response.ok || !response.body || (declared !== null && Number(declared) > MAX_BYTES) ||
+          !/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '')) {
+        controller.abort();
+        return closedSnapshot('unavailable');
+      }
+      const reader = response.body.getReader();
+      const chunks = [];
+      let length = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        length += value.byteLength;
+        if (length > MAX_BYTES) {
+          controller.abort();
+          return closedSnapshot('unavailable');
+        }
+        chunks.push(value);
+      }
+      const bytes = new Uint8Array(length);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      return await openPinnedSnapshot(bytes, { expectedSha256, now });
+    } catch {
+      return closedSnapshot('unavailable');
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   // The host application imports an authorized P-256 key and persists its minimum accepted sequence.
   async function openSignedSnapshot(bytes, { signature, publicKey, expectedSource, allowedLicense,
     minimumSequence, now } = {}) {
@@ -263,26 +309,65 @@ const LinkIntelligence = (() => {
     return evidence(kind, input.status === 'not-checked' ? 'not-checked' : 'unavailable');
   }
 
-  function combineEvidence(structural, { url, snapshot, model, external, destination, content, allowTest = false } = {}) {
+  function combineEvidence(structural, { url, snapshot, model, external, destination, content,
+    observations = [], allowTest = false } = {}) {
     const valid = structural?.valid === true;
-    const key = snapshot || external || destination || content ? canonicalLinkKey(url) : null;
+    const sources = { snapshot, external, destination, content };
+    const key = url ? canonicalLinkKey(url) : null;
+    const observationsBySource = new Map();
+    for (const [kind, input] of Object.entries(sources)) {
+      if (input) addObservation(kind, input);
+    }
+    if (Array.isArray(observations) && observations.length <= MAX_OBSERVATIONS) {
+      for (const input of observations) {
+        if (Object.hasOwn(sources, input?.kind)) addObservation(input.kind, input);
+      }
+    }
+    function addObservation(kind, input) {
+      const checked = acceptedEvidence(kind, input, key, allowTest);
+      if (checked.status === 'not-checked') return;
+      const identity = `${kind}:${checked.source ?? ''}`;
+      const previous = observationsBySource.get(identity);
+      const created = (item) => utcMillis(item.observedAt ?? item.generatedAt);
+      const recent = created(checked);
+      const earlier = previous && created(previous);
+      if (!previous || recent > earlier || (!Number.isFinite(earlier) && Number.isFinite(recent)) ||
+          (recent === earlier && (checked.sequence ?? 0) > (previous.sequence ?? 0))) {
+        observationsBySource.set(identity, checked);
+      }
+    }
+    const audit = Object.freeze([...observationsBySource.values()]);
+    const summarize = (kind) => {
+      const entries = audit.filter((item) => item.kind === kind);
+      for (const status of REPUTATION_STATUSES) {
+        const entry = entries.find((item) => item.status === status);
+        if (entry) return entry;
+      }
+      return evidence(kind, 'not-checked');
+    };
     const layers = Object.freeze({
       structural: evidence('structural', !valid ? 'unassessable' :
         ['medium', 'high'].includes(structural.riskLevel) ? 'alert' : 'no-alert'),
-      snapshot: acceptedEvidence('snapshot', snapshot, key, allowTest),
+      snapshot: summarize('snapshot'),
       model: acceptedEvidence('model', model, null, allowTest),
-      external: acceptedEvidence('external', external, key, allowTest),
-      destination: acceptedEvidence('destination', destination, key, allowTest),
-      content: acceptedEvidence('content', content, key, allowTest)
+      external: summarize('external'),
+      destination: summarize('destination'),
+      content: summarize('content')
     });
     let verdict = 'unknown';
-    if (!valid) verdict = 'unassessable';
-    else if (layers.snapshot.status === 'match' || layers.external.status === 'match') verdict = 'known-threat';
-    else if ([layers.structural, layers.model, layers.external, layers.content].some((layer) => layer.status === 'alert')) {
+    let severity = 'insufficient';
+    if (!valid) {
+      verdict = 'unassessable';
+      severity = 'unassessable';
+    } else if (layers.snapshot.status === 'match' || layers.external.status === 'match') {
+      verdict = 'known-threat';
+      severity = 'confirmed';
+    } else if ([layers.structural, layers.model, layers.external, layers.content].some((layer) => layer.status === 'alert')) {
       verdict = 'suspicious';
+      severity = structural.riskLevel === 'high' ? 'high' : 'review';
     }
     return Object.freeze({
-      verdict, layers,
+      verdict, severity, layers, observations: audit,
       alert: verdict === 'known-threat' || verdict === 'suspicious' || Boolean(structural?.suspiciousFormat)
     });
   }
@@ -345,8 +430,8 @@ const LinkIntelligence = (() => {
     });
   }
 
-  return Object.freeze({ canonicalLinkKey, digestLinkKey, openSnapshot, openPinnedSnapshot, openSignedSnapshot, combineEvidence,
-    attestTestEvidence, createMockReputationClient });
+  return Object.freeze({ canonicalLinkKey, digestLinkKey, openSnapshot, openPinnedSnapshot, openSignedSnapshot,
+    loadDeploymentSnapshot, combineEvidence, attestTestEvidence, createMockReputationClient });
 })();
 
 if (typeof module === 'object' && module.exports) {
