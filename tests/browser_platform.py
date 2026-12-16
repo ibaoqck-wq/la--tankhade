@@ -2,8 +2,11 @@
 
 import argparse
 from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 from functools import partial
+import hashlib
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
 from pathlib import Path
 import tempfile
 import threading
@@ -134,6 +137,89 @@ def no_scan_requests(page):
         page.remove_listener("popup", record_popup)
 
 
+def check_snapshot_delivery(browser, site):
+    """Supply an inert, digest-pinned fixture over loopback and test stale UI state."""
+    known = 'https://example.org/fixture?note=private-test-marker'
+    other = 'https://example.net/other-fixture'
+    asset = site + 'assets/threat-snapshot.json'
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+
+    def timestamp(instant):
+        return instant.isoformat().replace('+00:00', 'Z')
+
+    payload = json.dumps({
+        'schemaVersion': 1, 'source': 'synthetic-browser-test', 'revision': 'fixture-1',
+        'scope': 'production', 'license': 'CC0-1.0', 'generatedAt': timestamp(now - timedelta(minutes=1)),
+        'expiresAt': timestamp(now + timedelta(hours=1)), 'hashes': [hashlib.sha256(known.encode()).hexdigest()]
+    })
+    pin = hashlib.sha256(payload.encode()).hexdigest()
+    marker = f'<meta name="threat-snapshot-sha256" content="{pin}" />'
+    html = (ROOT / 'index.html').read_text(encoding='utf-8').replace('</head>', marker + '</head>', 1)
+
+    for mode in ('senior', 'changed', 'hidden'):
+        with browser.new_context(service_workers='block') as context:
+            context.add_cookies([{'name': 'test-private-cookie', 'value': 'local-only', 'url': site}])
+            pending = []
+            egress = []
+
+            def intercept(route):
+                request = route.request
+                if request.url == site:
+                    route.fulfill(body=html, content_type='text/html; charset=utf-8')
+                elif request.url == asset:
+                    headers = request.all_headers()
+                    assert request.method == 'GET' and request.post_data is None
+                    assert 'referer' not in headers and 'cookie' not in headers
+                    pending.append(route)
+                elif request.url.startswith(site) and 'private-test-marker' not in request.url:
+                    route.continue_()
+                else:
+                    egress.append(request.url)
+                    route.abort()
+
+            page = context.new_page()
+            context.route('**/*', intercept)
+            with page.expect_request(asset):
+                page.goto(site, wait_until='domcontentloaded')
+            if mode == 'senior':
+                page.locator('a[href="#accessibility-tools"]').first.click()
+                field = page.locator('#simpleScanInput')
+                button = page.locator('#simpleScanBtn')
+                result = page.locator('#simpleScanResult')
+            else:
+                field = page.locator('#urlInput')
+                button = page.locator('#checkLinkBtn')
+                result = page.locator('#linkResult')
+            field.fill(known)
+            button.click()
+            expect(result).to_contain_text('example.org')
+            if mode == 'changed':
+                field.fill(other)
+                button.click()
+            elif mode == 'hidden':
+                page.locator('#messageInput').fill('نص محلي لا يبقى بعد مغادرة الصفحة')
+                page.locator('#voiceCommandText').evaluate("field => { field.value = 'أمر اختبار محلي'; }")
+                page.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true}))")
+                expect(field).to_have_value('')
+                expect(page.locator('#messageInput')).to_have_value('')
+                expect(page.locator('#voiceCommandText')).to_have_value('')
+
+            assert len(pending) == 1
+            with page.expect_response(asset):
+                pending[0].fulfill(body=payload, content_type='application/json')
+            if mode == 'senior':
+                expect(result).to_contain_text('خطر مؤكد')
+            elif mode == 'changed':
+                expect(result).to_contain_text('example.net')
+                expect(result).to_contain_text('لم يظهر تطابق في قائمة المؤشرات المتاحة')
+                expect(result).not_to_contain_text('خطر مؤكد')
+            else:
+                page.evaluate('async (url) => (await deploymentSnapshot).lookup(url)', known)
+                expect(result).not_to_have_attribute('data-checked', '')
+                expect(result).not_to_contain_text('example.org')
+            assert not egress, egress
+
+
 def check_first_visit(page):
     assert page.evaluate("typeof Chart === 'undefined'")
     expect(page.locator("#link-check")).to_be_in_viewport(ratio=0.2)
@@ -183,7 +269,7 @@ def check_local_url_verdicts(page):
     expect(link_result).to_contain_text("لم يُفحص محتوى الصفحة")
     expect(link_result).to_contain_text("لم تُفعّل قائمة مؤشرات التهديد")
     expect(link_result.locator(".badge-risk")).to_have_class("badge-risk")
-    expect(link_result.get_by_role("heading", name="لا تظهر مؤشرات واضحة")).to_be_visible()
+    expect(link_result.get_by_role("heading", name="لم تُرصد مؤشرات خطر")).to_be_visible()
     expect(link_result).to_contain_text("لا تتوفر أدلة كافية للحكم")
     expect(link_result.locator("progress")).to_have_count(0)
     expect(link_result).not_to_contain_text("درجة الاشتباه")
@@ -200,7 +286,7 @@ def check_local_url_verdicts(page):
     expect(page.locator("#clearLinkBtn")).to_be_disabled()
 
     for url, badge_class, title in (
-        ("https://192.0.2.8/", "badge-risk", "لا تظهر مؤشرات واضحة"),
+        ("https://192.0.2.8/", "badge-risk", "لم تُرصد مؤشرات خطر"),
         ("http://example.org/payment/confirm", "badge-risk risk-med", "يحتاج إلى تحقق"),
         ("https://fixture@portal.example/", "badge-risk risk-high", "اشتباه مرتفع"),
         ("hxxps://example.org/", "badge-risk", "تعذّر التقييم"),
@@ -305,9 +391,10 @@ def check_page(browser, site, profile, use_flask):
     site_url = urlsplit(site)
     local_origin = f"{site_url.scheme}://{site_url.netloc}/"
 
-    def is_external(url):
+    def is_unexpected(url):
         # Local object URLs read in-memory objects and make no network requests.
-        return not url.startswith((local_origin, f"blob:{local_origin}"))
+        return (not url.startswith((local_origin, f"blob:{local_origin}")) or
+                urlsplit(url).path.endswith('/assets/threat-snapshot.json'))
 
     def block_external(route):
         outside.append(route.request.url)
@@ -315,7 +402,7 @@ def check_page(browser, site, profile, use_flask):
 
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("request", lambda request: api_requests.append((request.method, request.url)) if "/api/" in request.url else None)
-    context.route(is_external, block_external)
+    context.route(is_unexpected, block_external)
     try:
         page.goto(site, wait_until="load")
         page.evaluate("document.fonts.ready")
@@ -433,6 +520,9 @@ def main():
                         else:
                             check_page(browser, site, profile, use_flask)
                         print(f"{args.engine} {browser.version} | {'Flask' if use_flask else 'Pages subpath'} | {name}: passed")
+                    if not use_flask and not axe_source:
+                        check_snapshot_delivery(browser, site)
+                        print(f'{args.engine} | fixed private snapshot request and stale-result protection: passed')
 
 
 if __name__ == "__main__":

@@ -190,6 +190,11 @@
     simpleResult.textContent = resultPlaceholder;
     pasteStatus.textContent = '';
   });
+  mainResult.addEventListener('link-evidence-updated', () => {
+    if (!simpleNeedsScan && simpleInput.value === mainInput.value) {
+      simpleResult.textContent = resultText() || resultPlaceholder;
+    }
+  });
 
   function setContrast(enabled) {
     document.documentElement.classList.toggle('high-contrast', enabled);
@@ -602,6 +607,7 @@ ${session.trace.join('\n')}`;
   window.addEventListener('pagehide', () => {
     cancelListening('توقف الاستماع.');
     clearHeard();
+    dictatedCommand.value = '';
     backupConsent.hidden = true;
     if (currentUtterance) stopSpeaking();
   });
