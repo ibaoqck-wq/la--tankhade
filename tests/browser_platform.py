@@ -181,6 +181,9 @@ def check_snapshot_delivery(browser, site):
                     route.abort()
 
             page = context.new_page()
+            # Keep the response pending across UI actions without allowing CI speed to expire the load.
+            page.clock.install(time=now)
+            page.clock.pause_at(now + timedelta(seconds=1))
             context.route('**/*', intercept)
             with page.expect_request(asset):
                 page.goto(site, wait_until='domcontentloaded')
