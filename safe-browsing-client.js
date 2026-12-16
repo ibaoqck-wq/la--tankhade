@@ -54,8 +54,10 @@ const SafeBrowsingClient = (() => {
     const metadata = globalThis.tldts?.parse(host, { allowPrivateDomains: false });
     // Limit cloud lookups to recognizable public DNS and avoid URL credentials and internal names.
     if (!metadata?.isIcann || !metadata.domain || metadata.isIp) return [];
-    const path = escapeBytes(normalizePath(decodeBytes(url.pathname)));
-    const optionalQuery = url.search ? '?' + escapeBytes(decodeBytes(url.search.slice(1))) : '';
+    const decodedPathAndQuery = decodeBytes(url.pathname + url.search);
+    const queryStart = decodedPathAndQuery.indexOf('?');
+    const path = escapeBytes(normalizePath(queryStart < 0 ? decodedPathAndQuery : decodedPathAndQuery.slice(0, queryStart)));
+    const optionalQuery = queryStart < 0 ? '' : escapeBytes(decodedPathAndQuery.slice(queryStart));
     const prefixes = ['/'];
     for (let i = 1; i < path.length && prefixes.length < 4; i++) {
       if (path.charAt(i) === '/') prefixes.push(path.slice(0, i + 1));
@@ -64,7 +66,7 @@ const SafeBrowsingClient = (() => {
     const hosts = [host];
     const parts = host.split('.');
     const minimumComponents = metadata.domain.split('.').length;
-    for (let i = Math.max(1, parts.length - 5); i <= parts.length - minimumComponents && hosts.length < 5; i++) {
+    for (let i = Math.max(1, parts.length - minimumComponents - 3); i <= parts.length - minimumComponents; i++) {
       hosts.push(parts.slice(i).join('.'));
     }
     return hosts.flatMap((name) => paths.map((part) => name + part));

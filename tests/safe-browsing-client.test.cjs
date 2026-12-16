@@ -21,6 +21,12 @@ test('generates Google host and path expressions, removes fragments and rejects 
   assert.ok(expressions.has('example.org/a/b/'));
   assert.ok(expressions.has('example.org/'));
   assert.equal(expressions.size, 15);
+  assert.deepEqual(Array.from(client.expressions('https://a.b.c.d.e.example.com.sa/')), [
+    'a.b.c.d.e.example.com.sa/', 'c.d.e.example.com.sa/', 'd.e.example.com.sa/', 'e.example.com.sa/', 'example.com.sa/'
+  ]);
+  assert.deepEqual(Array.from(client.expressions('https://example.org/a%3Fb//c')), [
+    'example.org/a?b//c', 'example.org/a', 'example.org/'
+  ]);
   for (const input of ['http://127.0.0.1/', 'http://[::1]/', 'https://internal.test/', 'https://name@a.example.org/',
     'file:///etc/hosts', 'https://a.example.org/unknown\npath']) {
     assert.equal(client.expressions(input).length, 0);

@@ -6,7 +6,7 @@ const LinkIntelligence = (() => {
   const MAX_OBSERVATION_AGE_MS = 24 * 60 * 60 * 1000;
   const MAX_OBSERVATIONS = 16;
   const REPUTATION_STATUSES = ['match', 'alert', 'miss', 'reachable', 'no-alert', 'unreachable', 'unassessable', 'blocked', 'stale', 'unavailable'];
-  const BROKER_SOURCES = new Set(['google-safe-browsing-v5', 'phishtank', 'openphish', 'urlhaus-active']);
+  const BROKER_SOURCES = new Set(['google-safe-browsing-v5', 'phishtank', 'openphish', 'urlhaus-active', 'private-threat-lists']);
   const GOOGLE_THREAT_TYPES = new Set(['MALWARE', 'SOCIAL_ENGINEERING', 'UNWANTED_SOFTWARE', 'POTENTIALLY_HARMFUL_APPLICATION']);
   const SHA256 = /^[a-f0-9]{64}$/;
   const IDENTIFIER = /^[a-z\d][a-z\d.\-+]{0,79}$/i;
@@ -303,6 +303,7 @@ const LinkIntelligence = (() => {
       return record;
     };
     if (status === 'not-checked') return report(status);
+    if (source === 'private-threat-lists') return report('unavailable');
     if (!key || !['match', 'alert', 'miss', 'stale'].includes(status)) return report('unavailable');
     if (status === 'stale') return report('stale');
     const clock = evidenceClock(now);

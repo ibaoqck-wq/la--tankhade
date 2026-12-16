@@ -26,7 +26,8 @@ const reputationLabels = {
   'google-safe-browsing-v5': 'Google Safe Browsing',
   phishtank: 'PhishTank · التصيد',
   openphish: 'OpenPhish · التصيد',
-  'urlhaus-active': 'URLhaus · توزيع البرمجيات الخبيثة'
+  'urlhaus-active': 'URLhaus · توزيع البرمجيات الخبيثة',
+  'private-threat-lists': 'قوائم التهديدات الخاصة'
 };
 const cancelResultReading = new WeakMap();
 const snapshotPin = document.querySelector('meta[name="threat-snapshot-sha256"]')?.content;
@@ -433,14 +434,69 @@ function updateReputationButtons(busy = false) {
   }
 }
 
+async function checkPrivateReputation(raw, signal) {
+  const unavailable = [{source: 'private-threat-lists', status: 'unavailable'}];
+  const hash = await LinkIntelligence.digestLinkKey(raw);
+  if (!hash || signal?.aborted) return unavailable;
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  const timer = setTimeout(cancel, 4500);
+  signal?.addEventListener('abort', cancel, {once: true});
+  try {
+    const request = await fetch(new URL('api/reputation/private', location.href), {
+      method: 'POST', mode: 'same-origin', credentials: 'same-origin', redirect: 'error',
+      cache: 'no-store', referrerPolicy: 'no-referrer', signal: controller.signal,
+      headers: {'Content-Type': 'application/json', 'X-Reputation-Consent': '1'},
+      body: JSON.stringify({hash})
+    });
+    if (!request.ok || !request.body || !/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type') ?? '')) {
+      return unavailable;
+    }
+    const reader = request.body.getReader();
+    const decoder = new TextDecoder('utf-8', {fatal: true});
+    let size = 0;
+    let body = '';
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 4096) {
+        await reader.cancel();
+        return unavailable;
+      }
+      body += decoder.decode(value, {stream: true});
+    }
+    const payload = JSON.parse(body + decoder.decode());
+    const names = new Set(['phishtank', 'openphish', 'urlhaus-active']);
+    if (!Array.isArray(payload?.observations) || !payload.observations.length || payload.observations.length > names.size ||
+        payload.observations.some((item) => !names.delete(item?.source))) return unavailable;
+    return payload.observations;
+  } catch (_) {
+    return unavailable;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', cancel);
+  }
+}
+
 function findReputationProviders() {
+  const providers = [];
   const marker = document.querySelector('meta[name="reputation-api"]')?.content;
-  const google = marker === 'google-safe-browsing' && typeof SafeBrowsingClient !== 'undefined';
-  return google ? [{
-    source: 'google-safe-browsing-v5',
-    disclosure: 'عند الموافقة، يرسل جهازك بصمات قصيرة إلى خادم الموقع، ثم يرسل الخادم البادئات إلى Google Safe Browsing. قد تُستخدم البادئات لتخمين عناوين مرشحة. بيانات Google قد تكون غير كاملة أو غير دقيقة.',
-    check: (raw, signal) => SafeBrowsingClient.check(raw, { approved: true, signal })
-  }] : [];
+  if (marker === 'google-safe-browsing' && typeof SafeBrowsingClient !== 'undefined') {
+    providers.push({
+      source: 'google-safe-browsing-v5',
+      disclosure: 'عند الموافقة، يرسل جهازك بصمات قصيرة إلى خادم الموقع، ثم يرسل الخادم البادئات إلى Google Safe Browsing. قد تُستخدم البادئات لتخمين عناوين مرشحة. بيانات Google قد تكون غير كاملة أو غير دقيقة.',
+      check: (raw, signal) => SafeBrowsingClient.check(raw, { approved: true, signal })
+    });
+  }
+  if (document.querySelector('meta[name="reputation-private"]')?.content === 'enabled') {
+    providers.push({
+      source: 'private-threat-lists',
+      disclosure: 'ترسل المطابقة الخاصة بصمة الرابط الكاملة إلى خادم الموقع وحده. قد تكشف مقارنة البصمة بعناوين معروفة عن رابط مرشح.',
+      check: checkPrivateReputation
+    });
+  }
+  return providers;
 }
 
 function handleUrlAnalysis(share = false, approved = false) {

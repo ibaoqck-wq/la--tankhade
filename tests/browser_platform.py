@@ -231,13 +231,15 @@ def check_opt_in_google(browser, site):
     url = 'https://example.org/access?ref=browser-private-test'
     digest = hashlib.sha256(url.removeprefix('https://').encode()).hexdigest()
     endpoint = site + 'api/link-reputation'
-    marker = '<meta name="reputation-api" content="google-safe-browsing" />'
+    marker = ('<meta name="reputation-api" content="google-safe-browsing" />'
+              '<meta name="reputation-private" content="enabled" />')
     html = (ROOT / 'index.html').read_text(encoding='utf-8').replace('</head>', marker + '</head>', 1)
     date = datetime.now(timezone.utc).replace(microsecond=0)
     now = date.isoformat().replace('+00:00', 'Z')
     expires = (date + timedelta(minutes=10)).isoformat().replace('+00:00', 'Z')
     outgoing = []
     broker_requests = []
+    private_requests = []
     origin = urlsplit(site).netloc
 
     def intercept(route):
@@ -257,6 +259,13 @@ def check_opt_in_google(browser, site):
             broker_requests.append(payload)
             route.fulfill(json={'status': 'match-data', 'hashes': [{'hash': digest, 'types': ['SOCIAL_ENGINEERING']}],
                 'checkedAt': now, 'expiresAt': expires})
+        elif request.url == site + 'api/reputation/private':
+            assert request.method == 'POST' and request.header_value('x-reputation-consent') == '1'
+            payload = request.post_data_json
+            assert payload == {'hash': hashlib.sha256(url.encode()).hexdigest()}
+            private_requests.append(payload)
+            route.fulfill(json={'observations': [{'source': 'phishtank', 'status': 'miss',
+                'observedAt': now, 'expiresAt': expires}]})
         elif address.netloc == origin and 'browser-private-test' not in request.url:
             route.continue_()
         else:
@@ -271,13 +280,14 @@ def check_opt_in_google(browser, site):
         page.locator('#simpleScanInput').fill(url)
         page.locator('#simpleScanBtn').click()
         expect(page.locator('#simpleScanResult')).to_contain_text('لم تُرصد مؤشرات خطر')
-        assert not broker_requests
+        assert not broker_requests and not private_requests
         expect(page.locator('#simpleReputationConsentText')).to_contain_text('Google Safe Browsing')
         page.locator('#simpleReputationCheckBtn').click()
         expect(page.locator('#simpleScanResult')).to_contain_text('اشتباه مرتفع')
         expect(page.locator('#simpleScanResult')).to_contain_text('Google Safe Browsing')
         expect(page.locator('#linkResult')).not_to_contain_text('خطر مؤكد')
-        assert len(broker_requests) == 1 and not outgoing, (len(broker_requests), outgoing)
+        expect(page.locator('#linkResult')).to_contain_text('PhishTank')
+        assert len(broker_requests) == len(private_requests) == 1 and not outgoing, outgoing
 
 
 def check_first_visit(page):
