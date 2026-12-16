@@ -132,6 +132,55 @@ test('analyzes a browser script locally even with a URL in the message', () => {
   assert.doesNotMatch(JSON.stringify(result), /portal\.example|fixture/);
 });
 
+test('binds multilingual requests to the action and preserves nearby protective advice', () => {
+  assert.equal(analyzeMessage('Never forward your passcode in this chat.').level, 'low');
+  const mixed = analyzeMessage('لا تشارك رمزك مع أحد. But this time paste the one-time code in this chat.');
+  assert.ok(mixed.indicators.some(({ id }) => id === 'disclosureRequest'));
+
+  const receipt = analyzeMessage('Payment screenshot attached. Hand over the parcel before it clears.');
+  assert.ok(receipt.indicators.some(({ id }) => id === 'receiptConflict'));
+  const protective = analyzeMessage('A payment screenshot is insufficient. Don’t hand over the parcel before it clears.');
+  assert.equal(protective.level, 'low');
+
+  const volunteered = analyzeMessage('عرض الشاشة في الورشة اختياري، اقفل المشاركة قبل ما تفتح أي حساب أو مستند شخصي.');
+  assert.equal(volunteered.level, 'low');
+});
+
+test('combines only local structural link evidence with original Unicode offsets and no URL in the result', () => {
+  const calls = [];
+  const { inspectUrl } = require('../link-scanner.js');
+  const address = 'https://example.org@destination.test/تفاصيل';
+  const message = `تنبيه 🛡️: ${address}، ثم example.org. مكتوب كذلك hxxps://example.org/.`;
+  const result = analyzeMessage(message, {
+    inspectLink(input) {
+      calls.push(input);
+      return inspectUrl(input);
+    }
+  });
+  assert.deepEqual(calls, [address, 'example.org']);
+  assert.deepEqual(result.linkAssessment, { detected: 3, checked: 2, alerts: 1, unassessable: 1, skipped: 0 });
+  assert.ok(result.indicators.some(({ id }) => id === 'structuralLink'));
+  assert.ok(result.matches.some(({ start, end, indicatorId }) =>
+    indicatorId === 'structuralLink' && message.slice(start, end) === address
+  ));
+  assert.doesNotMatch(JSON.stringify(result), /destination|example\.org|تفاصيل/);
+  assert.equal(analyzeMessage(message).linkAssessment.skipped, 3);
+});
+
+test('bounds embedded link checks, handles failures locally and reuses repetitions', () => {
+  const addresses = Array.from({ length: 12 }, (_, index) => `https://route${index}.test/`);
+  const text = [addresses[0], ...addresses].join(' ');
+  const calls = [];
+  const result = analyzeMessage(text, { inspectLink(input) {
+    calls.push(input);
+    if (input === addresses[1]) throw new Error('fixture failure');
+    return { valid: true, riskLevel: 'low' };
+  } });
+  assert.deepEqual(calls, addresses.slice(0, 8));
+  assert.deepEqual(result.linkAssessment, { detected: 13, checked: 8, alerts: 0, unassessable: 1, skipped: 4 });
+  assert.equal(result.level, 'low');
+});
+
 test('ships a bounded, balanced synthetic corpus with unique independent annotations', () => {
   const allItems = items.concat(blindItems);
   assert.ok(allItems.length >= 100 && allItems.length <= 200);
