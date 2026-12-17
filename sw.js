@@ -149,10 +149,6 @@ async function serveShell(request, key) {
   } catch (_) {
     // Avoid combining a newer deployment with an older cached page.
   }
-  try {
-    const response = await fetch(new Request(key, {cache: 'reload', credentials: 'omit', redirect: 'error'}));
-    if (response.ok) return response;
-  } catch (_) {}
   return request.mode === 'navigate' ? offlineUnavailable() : Response.error();
 }
 
