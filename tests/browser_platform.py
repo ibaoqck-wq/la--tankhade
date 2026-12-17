@@ -136,7 +136,14 @@ def no_scan_requests(page):
 
 def check_first_visit(page):
     assert page.evaluate("typeof Chart === 'undefined'")
-    expect(page.locator("#link-check")).to_be_in_viewport(ratio=0.2)
+    # The restored introduction precedes the scanner on narrow screens.
+    expect(page.locator("#welcome-title")).to_be_visible()
+    scan_entry = page.locator('.hero-actions a[href="#link-check"]')
+    expect(scan_entry).to_be_visible()
+    scan_entry.click()
+    expect(page.locator("#scan-title")).to_be_in_viewport()
+    expect(page.locator("#urlInput")).to_be_in_viewport()
+    page.evaluate("window.scrollTo(0, 0)")
     expect(page.locator("#checkLinkBtn")).to_be_enabled()
     assert page.locator("#link-check").count() == 1
 
@@ -327,7 +334,7 @@ def check_page(browser, site, profile, use_flask):
         expect(page.locator("main")).to_be_focused()
         check_first_visit(page)
         expect(page.locator(".brand-title")).to_have_text("لاتنخدع")
-        expect(page.locator(".brand>.brand-badge, .brand svg, .brand img")).to_have_count(0)
+        expect(page.locator(".brand>.brand-badge")).to_have_text("لا")
         expect(page.locator("html")).to_have_attribute("data-theme", "light")
         expect(page.locator("[data-theme-toggle]")).to_have_count(0)
         page.locator("#seniorToggle").click()

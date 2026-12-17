@@ -600,3 +600,30 @@ header .nav-wrap {
 
 
 
+
+/* Final delivery: original identity, white canvas and distinct section accents. */
+:root:not(.high-contrast) body { background:#fff; }
+:root:not(.high-contrast) .welcome-copy { --primary:#075c49; --primary-dark:#064b3c; --button-bg:#075c49; --button-ink:#fff; --gold:#94651f; }
+.welcome-copy { padding-block:0; grid-column:1/-1; text-align:center; }
+.welcome-copy h1 { max-width:24ch; margin:1rem auto; font-size:clamp(1.85rem,4.1vw,3.5rem); line-height:1.45; }
+.welcome-copy .slogan { color:var(--gold); font-weight:700; margin-block:.7rem; }
+.welcome-copy .welcome-lead { max-width:65ch; margin:1rem auto; }
+.welcome-copy .hero-actions,.welcome-copy .welcome-links { justify-content:center; display:flex; flex-wrap:wrap; gap:.65rem; }
+.experience-landing { grid-template-columns:minmax(0,1fr); }
+.scan-workspace { width:100%; max-width:54rem; margin-inline:auto; }
+:root:not(.high-contrast) .scan-workspace { --primary:#69408e; --primary-dark:#50316f; --button-bg:#69408e; --button-ink:#fff; --focus-ring:#69408e; }
+.platform-wayfinding .kpi-strip { margin-block:1.25rem; }
+.hero-actions .btn,.welcome-links .btn { min-height:48px; white-space:normal; text-align:center; }
+@media(max-width:36rem){ .welcome-copy .hero-actions .btn { flex:1 1 100%; } header .nav-wrap .brand-sub { display:block; font-size:.72rem; } }
+
+/* Section identities on a white canvas; preserve accessibility overrides. */
+:root:not(.high-contrast) #analyzer { --primary:#126b78; --primary-dark:#09515c; --button-bg:#126b78; --button-ink:#fff; }
+:root:not(.high-contrast) #training, :root:not(.high-contrast) #challenge { --primary:#956019; --primary-dark:#75470e; --button-bg:#956019; --button-ink:#fff; }
+:root:not(.high-contrast) #studies { --primary:#285b91; --primary-dark:#20466e; --button-bg:#285b91; --button-ink:#fff; }
+:root:not(.high-contrast) #dashboard, :root:not(.high-contrast) #impact-study { --primary:#17654d; --primary-dark:#104b39; --button-bg:#17654d; --button-ink:#fff; }
+:root:not(.high-contrast) #community { --primary:#87503c; --primary-dark:#693c2d; --button-bg:#87503c; --button-ink:#fff; }
+:root:not(.high-contrast) #what-to-do { --primary:#a12e3b; --primary-dark:#7d2230; --button-bg:#a12e3b; --button-ink:#fff; }
+:root:not(.high-contrast) main > section { background-color:#fff; }
+main > section { scroll-margin-top:6rem; }
+.section-title { line-height:1.5; text-wrap:balance; }
+main button.btn, main a.btn { min-height:44px; }
