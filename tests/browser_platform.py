@@ -327,7 +327,7 @@ def check_page(browser, site, profile, use_flask):
         expect(page.locator("main")).to_be_focused()
         check_first_visit(page)
         expect(page.locator(".brand-title")).to_have_text("لاتنخدع")
-        expect(page.locator(".brand>.brand-badge, .brand svg, .brand img")).to_have_count(0)
+        expect(page.locator(".brand>.brand-badge")).to_have_text("لا")
         expect(page.locator("html")).to_have_attribute("data-theme", "light")
         expect(page.locator("[data-theme-toggle]")).to_have_count(0)
         page.locator("#seniorToggle").click()
