@@ -7,9 +7,9 @@ const html = readFileSync(join(root, 'index.html'), 'utf8');
 const css = readFileSync(join(root, 'experience.css'), 'utf8');
 const worker = readFileSync(join(root, 'sw.js'), 'utf8');
 
-test('brand presents the exact requested name with the restored original badge', () => {
-  assert.match(html, /class="brand-badge"[^>]*>لا<\/[^>]+>/);
-  assert.match(html, /class="brand-title">لاتنخدع<\/div>/);
+test('brand presents the exact requested name with an enlarged initial and no separate badge', () => {
+  assert.doesNotMatch(html, /class="brand-badge"/);
+  assert.match(html, /class="brand-title"><span class="brand-initial">ل<\/span>اتنخدع<\/div>/);
 });
 
 test('scan actions have distinct purpose while retaining existing event handler IDs', () => {
@@ -59,9 +59,9 @@ test('white background is consistent on every section and theme cannot turn dark
 
 test('refreshed white interface loads latest assets even under a legacy worker', () => {
   for (const asset of ['styles.css', 'experience.css', 'community.css', 'experience.js', 'pwa.js']) {
-    assert.ok(html.includes(`"${asset}?v=30"`), asset);
+    assert.ok(html.includes(`"${asset}?v=31"`), asset);
   }
-  assert.match(html, /id="refreshSiteLink"[^>]*href="\.\/\?site-refresh=30"/);
+  assert.match(html, /id="refreshSiteLink"[^>]*href="\.\/\?site-refresh=31"/);
 });
 
 test('voice command gives a dictated-text fallback and explains mic limitations', () => {
@@ -69,7 +69,7 @@ test('voice command gives a dictated-text fallback and explains mic limitations'
   assert.match(html, /id="voiceCommandText"[^>]*maxlength="80"/);
   assert.match(html, /id="voiceCommandRunBtn"[^>]*>نفّذ الأمر المكتوب/);
   assert.match(html, /id="voiceCommandStatus"[^>]*aria-live="polite"/);
-  assert.match(html, /src="accessibility\.js\?v=30" defer/);
+  assert.match(html, /src="accessibility\.js\?v=31" defer/);
   assert.match(html, /id="voiceBackupConsent"[^>]*hidden/);
   assert.match(behavior, /'audio-capture'/);
   assert.match(behavior, /'network'/);
@@ -95,7 +95,7 @@ test('Saudi commands include recognition correction for ابحث الرابط', 
 });
 
 test('voice intent parser is explicitly versioned to avoid stale cached recognition logic', () => {
-  assert.ok(html.includes('src="voice-commands.js?v=30" defer'));
+  assert.ok(html.includes('src="voice-commands.js?v=31" defer'));
   const voice = readFileSync(join(root, 'voice-commands.js'), 'utf8');
   assert.match(voice, /repeatedIntentFor/);
 });
