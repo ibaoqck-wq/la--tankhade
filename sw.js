@@ -5,7 +5,7 @@ const workerScript = new URL('sw.js', scope);
 const trainingAssets = new URL('assets/training/', scope);
 const cachePrefix = `la-tankhade-shell:${scope.href}:`;
 // Increment the version when releasing any of the cached shell files.
-const shellVersion = 27;
+const shellVersion = 28;
 const cacheName = `${cachePrefix}${shellVersion}`;
 const shellFiles = [
   'index.html',
@@ -263,6 +263,11 @@ self.addEventListener('fetch', (event) => {
   // Old workers ignore query URLs; the new worker keeps versioned assets available offline.
   const original = `${url.origin}${url.pathname}`;
   const revision = url.searchParams.get('v');
+  const recoveryAsset = url.searchParams.size === 1 && url.searchParams.get('release') === '106d3f2' && cacheableFiles.has(original);
+  if (request.method === 'GET' && recoveryAsset) {
+    event.respondWith(serveShell(request, original));
+    return;
+  }
   const validVersionedAsset = url.searchParams.size === 1
     && revision !== null
     && /^\d+$/.test(revision)
