@@ -42,8 +42,7 @@
   const Recognition = !isNative && (window.SpeechRecognition || window.webkitSpeechRecognition);
   const primaryEngine = nativeVoice ? 'native' : Recognition ? 'browser' : '';
   const backup = !isNative && window.LatenkhadeVoiceBackup;
-  let backupAvailable = false;
-  let backupProbe = 0;
+  const backupAvailable = Boolean(backup?.isAvailable?.());
   if (isNative) get('voiceCommandPrivacy').textContent = 'يُستخدم التعرّف المحلي إن توفرت العربية على جهازك؛ يبدأ المايك عند الضغط فقط.';
   const browserNotice = get('voiceBrowserNotice');
   const copySafariLink = get('copyVoiceSafariLink');
@@ -69,7 +68,6 @@
   let listening;
   let voiceSerial = 0;
   let currentUtterance;
-  let speechStartTimer;
   let simpleNeedsScan = false;
 
   function showSeniorExperience(focusHeading) {
@@ -88,7 +86,8 @@
     }
     if (active && focusHeading) seniorTitle.focus();
     if (wasActive && !active) {
-      if (currentUtterance) stopSpeaking();
+      currentUtterance = undefined;
+      speech?.cancel();
       const destination = get(window.location.hash.slice(1));
       if (destination) {
         if (!destination.hasAttribute('tabindex')) destination.tabIndex = -1;
@@ -133,7 +132,7 @@
     return text.join('. ').slice(0, 2000);
   }
 
-  function scan(text, verifyReputation = false) {
+  function scan(text) {
     if (text.length > simpleInput.maxLength) {
       simpleResult.textContent = 'الرابط يتجاوز الحد المسموح للفحص.';
       return false;
@@ -144,8 +143,7 @@
     }
     mainInput.value = text;
     mainInput.dispatchEvent(new Event('input', {bubbles: true}));
-    if (verifyReputation) get('reputationCheckBtn').click();
-    else scanButton.click();
+    scanButton.click();
     simpleNeedsScan = false;
     simpleResult.textContent = resultText() || resultPlaceholder;
     return mainResult.hasAttribute('data-checked');
@@ -183,7 +181,6 @@
   });
 
   get('simpleScanBtn').addEventListener('click', () => scan(simpleInput.value));
-  get('simpleReputationCheckBtn').addEventListener('click', () => scan(simpleInput.value, true));
   simpleInput.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.isComposing) scan(simpleInput.value);
   });
@@ -191,15 +188,6 @@
     simpleNeedsScan = true;
     simpleResult.textContent = resultPlaceholder;
     pasteStatus.textContent = '';
-    mainResult.dispatchEvent(new Event('link-input-invalidated'));
-  });
-  mainResult.addEventListener('link-evidence-started', () => {
-    if (currentUtterance) stopSpeaking();
-  });
-  mainResult.addEventListener('link-evidence-updated', () => {
-    if (!simpleNeedsScan && simpleInput.value === mainInput.value) {
-      simpleResult.textContent = resultText() || resultPlaceholder;
-    }
   });
 
   function setContrast(enabled) {
@@ -224,10 +212,6 @@
   });
 
   function speakResult() {
-    if (readTarget.value !== 'message' && mainResult.hasAttribute('data-reputation-pending')) {
-      resultVoiceStatus.textContent = 'انتظر حتى ينتهي التحقق من السمعة، ثم اسمع النتيجة.';
-      return resultVoiceStatus.textContent;
-    }
     const text = resultText(true);
     if (!text) {
       resultVoiceStatus.textContent = 'افحص الرابط أو حلّل الرسالة أولاً.';
@@ -238,48 +222,30 @@
       resultVoiceStatus.textContent = 'يتطلب نطق النتيجة صوتاً عربياً محلياً في جهازك.';
       return resultVoiceStatus.textContent;
     }
-    cancelListening('توقف الاستماع لبدء قراءة النتيجة.');
-    if (currentUtterance) stopSpeaking();
+    speech.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = voice;
     utterance.lang = voice.lang;
     utterance.rate = Number(speed.value);
-    let started = false;
-    const finish = (message) => {
-      if (currentUtterance !== utterance) return;
-      clearTimeout(speechStartTimer);
-      currentUtterance = undefined;
-      resultVoiceStatus.textContent = message;
+    utterance.onend = () => {
+      if (currentUtterance === utterance) {
+        currentUtterance = undefined;
+        resultVoiceStatus.textContent = 'انتهت القراءة.';
+      }
     };
-    utterance.onstart = () => {
-      if (currentUtterance !== utterance) return;
-      started = true;
-      clearTimeout(speechStartTimer);
-      resultVoiceStatus.textContent = 'بدأت قراءة ملخص النتيجة بصوت محلي.';
-    };
-    utterance.onend = () => finish(started ? 'انتهت القراءة.' : 'لم يؤكد الجهاز بدء القراءة. النتيجة مكتوبة على الشاشة.');
     utterance.onerror = ({error}) => {
-      if (error === 'not-allowed') finish('اضغط «اسمع النتيجة» مباشرة للسماح بالتشغيل.');
-      else if (error === 'canceled' || error === 'interrupted') finish('توقفت القراءة.');
-      else finish('تعذّرت قراءة النتيجة على هذا الجهاز.');
+      if (currentUtterance === utterance && error !== 'canceled' && error !== 'interrupted') {
+        currentUtterance = undefined;
+        resultVoiceStatus.textContent = 'تعذّرت قراءة النتيجة على هذا الجهاز.';
+      }
     };
     currentUtterance = utterance;
-    resultVoiceStatus.textContent = 'بانتظار بدء القراءة…';
-    speechStartTimer = setTimeout(() => {
-      if (currentUtterance !== utterance) return;
-      finish('لم يؤكد الجهاز بدء القراءة. النتيجة مكتوبة على الشاشة.');
-      speech.cancel();
-    }, 6000);
-    try {
-      speech.speak(utterance);
-    } catch (error) {
-      utterance.onerror({error: error?.name === 'NotAllowedError' ? 'not-allowed' : ''});
-    }
+    speech.speak(utterance);
+    resultVoiceStatus.textContent = 'بدأت قراءة ملخص النتيجة بصوت محلي.';
     return resultVoiceStatus.textContent;
   }
 
   function stopSpeaking() {
-    clearTimeout(speechStartTimer);
     currentUtterance = undefined;
     speech?.cancel();
     resultVoiceStatus.textContent = 'توقفت القراءة.';
@@ -345,9 +311,7 @@ ${session.trace.join('\n')}`;
         }
         return scan(input.value) ? 'ظهرت نتيجة الفحص.' : 'تعذّر إكمال الفحص. راجع الرابط.';
       }
-      case 'read':
-        speakResult();
-        return 'تعرّفت على طلب قراءة النتيجة.';
+      case 'read': return speakResult();
       case 'help':
         help.open = true;
         help.querySelector('summary')?.focus();
@@ -442,18 +406,11 @@ ${session.trace.join('\n')}`;
       case 'interim':
         logEvent(session, 'result-interim');
         break;
-      case 'result': {
-        const alternatives = event.alternatives || [event.text];
-        if (!alternatives.some((text) => typeof text === 'string' && text.trim())) {
-          logEvent(session, 'result-empty');
-          endSession(session, 'وصلت نتيجة صوتية فارغة. استخدم الأزرار أو الأمر المكتوب.');
-          break;
-        }
+      case 'result':
         logEvent(session, type);
         endSession(session, 'وصل النص.');
-        handleWords(alternatives, true);
+        handleWords(event.alternatives || [event.text], true);
         break;
-      }
       case 'error': {
         const code = errors.has(event.code) ? event.code : 'unavailable';
         logEvent(session, `error:${code}`);
@@ -463,13 +420,8 @@ ${session.trace.join('\n')}`;
       case 'end':
         logEvent(session, type);
         if (!session.graceTimer) {
-          // WebKit can signal the stream ended before the final transcript arrives.
-          clearTimeout(session.timer);
-          if (session.hadAudio) voiceStatus.textContent = 'انتهى الالتقاط. بانتظار النص النهائي…';
-          session.graceTimer = setTimeout(() => {
-            logEvent(session, 'end-without-final');
-            endSession(session, silentMessage(session));
-          }, session.engine === 'browser' ? 1500 : 350);
+          // WebKit can finish the microphone stream before delivering its final callback.
+          session.graceTimer = setTimeout(() => endSession(session, silentMessage(session)), 350);
         }
         break;
     }
@@ -535,48 +487,19 @@ ${session.trace.join('\n')}`;
     voiceStatus.textContent = 'بانتظار الميكروفون. وافق على الإذن إن ظهر.';
     armDeadline(session, engine === 'browser' ? 12_000 : 25_000);
     const onEvent = (event) => receive(session, event);
-    const onStartError = (error) => {
-      const browserError = {
-        NotAllowedError: 'not-allowed', SecurityError: 'not-allowed', NotFoundError: 'audio-capture',
-        NotReadableError: 'audio-capture', NetworkError: 'network', AbortError: 'aborted'
-      }[error?.name];
-      onEvent({type: 'error', code: browserError || error?.code});
-    };
     try {
       session.controller = engine === 'browser' ? browserController(onEvent)
         : engine === 'native' ? nativeController(session, onEvent) : backup.createSession({onEvent});
-      Promise.resolve(session.controller.start()).catch(onStartError);
+      Promise.resolve(session.controller.start()).catch((error) => onEvent({type: 'error', code: error?.code}));
     } catch (error) {
-      onStartError(error);
+      onEvent({type: 'error', code: ['NotAllowedError', 'SecurityError'].includes(error?.name) ? 'not-allowed' : undefined});
     }
   }
 
   voiceButton.disabled = !primaryEngine;
   if (!primaryEngine) voiceStatus.textContent = 'التعرّف الصوتي غير متاح هنا. استخدم الإملاء أو الأزرار.';
   voiceButton.addEventListener('click', () => startListening(primaryEngine));
-
-  function updateBackupAvailability(ready) {
-    backupAvailable = ready;
-    backupButton.hidden = !ready;
-    if (!ready) backupConsent.hidden = true;
-    stopButton.disabled = !speech && !primaryEngine && !ready;
-  }
-
-  async function refreshBackupAvailability() {
-    const probe = ++backupProbe;
-    const ready = await backup?.checkService?.();
-    if (backupProbe === probe) updateBackupAvailability(ready === true);
-  }
-
-  if (backup?.isAvailable?.()) {
-    void refreshBackupAvailability();
-    window.addEventListener('online', refreshBackupAvailability);
-    window.addEventListener('offline', () => {
-      ++backupProbe;
-      updateBackupAvailability(false);
-      if (listening?.engine === 'backup') cancelListening('انقطع الاتصال. استخدم الإملاء أو الأزرار.');
-    });
-  }
+  backupButton.hidden = !backupAvailable;
   backupButton.addEventListener('click', () => {
     if (!backupAvailable || listening) return;
     backupConsent.hidden = false;
@@ -609,7 +532,6 @@ ${session.trace.join('\n')}`;
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) return;
     if (!isNative || listening?.hadAudio) cancelListening('توقف الاستماع عند مغادرة الصفحة.');
-    if (currentUtterance) stopSpeaking();
     clearHeard();
     backupConsent.hidden = true;
   });
@@ -617,8 +539,7 @@ ${session.trace.join('\n')}`;
   window.addEventListener('pagehide', () => {
     cancelListening('توقف الاستماع.');
     clearHeard();
-    dictatedCommand.value = '';
     backupConsent.hidden = true;
-    if (currentUtterance) stopSpeaking();
+    speech?.cancel();
   });
 })();

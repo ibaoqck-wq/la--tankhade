@@ -5,7 +5,7 @@ const workerScript = new URL('sw.js', scope);
 const trainingAssets = new URL('assets/training/', scope);
 const cachePrefix = `la-tankhade-shell:${scope.href}:`;
 // Increment the version when releasing any of the cached shell files.
-const shellVersion = 28;
+const shellVersion = 23;
 const cacheName = `${cachePrefix}${shellVersion}`;
 const shellFiles = [
   'index.html',
@@ -20,7 +20,6 @@ const shellFiles = [
   'authority-identity.js',
   'link-scanner.js',
   'link-intelligence.js',
-  'safe-browsing-client.js',
   'fraud-analyzer.js',
   'analysis-worker.js',
   'training.css',
@@ -61,7 +60,6 @@ const shellFiles = [
 const cacheableFiles = new Set(shellFiles);
 const refreshedShellFiles = new Set([
   'styles.css', 'experience.css', 'community.css', 'experience.js', 'accessibility.css', 'accessibility.js',
-  'app.js', 'link-scanner.js', 'link-intelligence.js', 'safe-browsing-client.js', 'impact.js', 'fraud-analyzer.js', 'analysis-worker.js',
   'voice-commands.js', 'voice-backup.js', 'voice-pcm-processor.js', 'pwa.js'
 ].map((path) => new URL(path, scope).href));
 const pendingShares = new Map();
@@ -80,10 +78,7 @@ async function precacheShell() {
   await cache.addAll(requests);
 }
 
-self.addEventListener('install', (event) => event.waitUntil((async () => {
-  await precacheShell();
-  await self.skipWaiting();
-})()));
+self.addEventListener('install', (event) => event.waitUntil(precacheShell()));
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
@@ -154,11 +149,6 @@ async function serveShell(request, key) {
   } catch (_) {
     // Avoid combining a newer deployment with an older cached page.
   }
-  // Recover online when the cached shell is missing or an older worker cannot repair it.
-  try {
-    const response = await fetch(new Request(key, {cache: 'reload', credentials: 'omit', redirect: 'error'}));
-    if (response.ok) return response;
-  } catch (_) { /* Offline fallback. */ }
   return request.mode === 'navigate' ? offlineUnavailable() : Response.error();
 }
 
@@ -263,11 +253,6 @@ self.addEventListener('fetch', (event) => {
   // Old workers ignore query URLs; the new worker keeps versioned assets available offline.
   const original = `${url.origin}${url.pathname}`;
   const revision = url.searchParams.get('v');
-  const recoveryAsset = url.searchParams.size === 1 && url.searchParams.get('release') === '106d3f2' && cacheableFiles.has(original);
-  if (request.method === 'GET' && recoveryAsset) {
-    event.respondWith(serveShell(request, original));
-    return;
-  }
   const validVersionedAsset = url.searchParams.size === 1
     && revision !== null
     && /^\d+$/.test(revision)

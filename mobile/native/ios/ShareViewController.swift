@@ -144,7 +144,7 @@ final class ShareViewController: UIViewController, WKNavigationDelegate {
             case "high": headline = "اشتباه مرتفع"
             case "medium": headline = "يحتاج إلى تحقق"
             case "unassessable": headline = "تعذّر تقييم الرابط"
-            default: headline = "لم تُرصد مؤشرات خطر"
+            default: headline = "لا تظهر مؤشرات واضحة"
             }
             let explanation = parsed["reason"] ?? ""
             self?.status("\(headline). \(explanation) الفحص محلي وقد يفوّت الاحتيال. لا تشارك بياناتك أو رمز التحقق.")

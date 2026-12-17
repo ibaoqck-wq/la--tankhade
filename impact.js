@@ -10,8 +10,6 @@
   const CORRECT_CHOICES = ['b', 'c', 'a'];
   const REPORTABLE_2FA = ['activated', 'already-active', 'inactive'];
   const TWO_FACTOR = [...REPORTABLE_2FA, 'unsure', 'skip'];
-  const PILOT_FIELDS = ['detection', 'reporting', 'ease', 'satisfaction'];
-  const KNOWLEDGE_RESULTS = ['detectionPre', 'detectionPost', 'reportingPre', 'reportingPost'];
   const NEED_FIELDS = {
     topic: ['موضوع التدريب', { impersonation: 'انتحال الهوية', banking: 'الاحتيال المالي', shopping: 'التسوق', jobs: 'الوظائف الوهمية', privacy: 'الخصوصية والحسابات', unsure: 'غير متأكد' }],
     barrier: ['أصعب خطوة', { identify: 'تمييز الإشارات', verify: 'التحقق المستقل', report: 'الإبلاغ', account: 'تأمين الحساب', unsure: 'غير متأكد' }],
@@ -20,7 +18,6 @@
   };
   const ERRORS = {
     invalid: 'أكمل الحقول المطلوبة واختر الموافقة قبل إرسال المشاركة.',
-    pilot: 'أجب عن سؤالي التجربة معاً، أو اختر «تجاوز السؤال» في كليهما.',
     code: 'أنشئ رمز مشاركة أو أدخل رمزاً صحيحاً.',
     calendar: 'تحقّق من تاريخ الجهاز. تاريخ هذه المرحلة يسبق تاريخ التقييم القبلي.',
     already_recorded: 'سبق تسجيل إجابة لهذه المرحلة أو لهذا الاستبيان بالرمز نفسه.',
@@ -64,20 +61,10 @@
   }
 
   function validStage(record, phase) {
-    const fields = ['day', 'score', 'twoFactor'];
-    return hasFields(record, Object.hasOwn(record ?? {}, 'pilot') ? [...fields, 'pilot'] : fields)
+    return hasFields(record, ['day', 'score', 'twoFactor'])
       && Number.isSafeInteger(record.day) && record.day >= 0 && record.day < 100000
       && Number.isInteger(record.score) && record.score >= 0 && record.score <= 3
-      && (phase === 'pre' ? record.twoFactor === null : TWO_FACTOR.includes(record.twoFactor))
-      && (record.pilot === undefined || validPilot(record.pilot, phase, [0, 1]));
-  }
-
-  function validPilot(value, phase, knowledgeValues) {
-    return phase !== 'followup' && hasFields(value, PILOT_FIELDS)
-      && ((value.detection === null && value.reporting === null)
-        || (knowledgeValues.includes(value.detection) && knowledgeValues.includes(value.reporting)))
-      && [value.ease, value.satisfaction].every((rating) => rating === null
-        || (phase === 'post' && [1, 2, 3].includes(rating)));
+      && (phase === 'pre' ? record.twoFactor === null : TWO_FACTOR.includes(record.twoFactor));
   }
 
   function validTimeline(stages) {
@@ -124,23 +111,13 @@
     return navigator.locks ? navigator.locks.request(STORAGE_KEY, persist) : persist();
   }
 
-  function addStage(state, codeHash, phase, choices, twoFactor, day, pilot) {
+  function addStage(state, codeHash, phase, choices, twoFactor, day) {
     const score = choices.reduce((sum, choice, index) => sum + Number(choice === CORRECT_CHOICES[index]), 0);
-    let scoredPilot;
-    if (pilot !== undefined) {
-      if (!validPilot(pilot, phase, ['a', 'b', 'c'])) return { error: 'invalid' };
-      scoredPilot = {
-        ...pilot,
-        detection: pilot.detection === null ? null : Number(pilot.detection === 'b'),
-        reporting: pilot.reporting === null ? null : Number(pilot.reporting === 'a')
-      };
-    }
     const stages = state.stages[codeHash] || {};
     const followup = stages.post ? followupDates(stages.post.day) : null;
     const existing = stages[phase];
     if (existing) {
-      const samePilot = !scoredPilot || PILOT_FIELDS.every((field) => (existing.pilot?.[field] ?? null) === scoredPilot[field]);
-      return existing.score === score && existing.twoFactor === twoFactor && samePilot
+      return existing.score === score && existing.twoFactor === twoFactor
         ? { score, followup } : { error: 'already_recorded', followup };
     }
     if (phase !== 'pre' && !stages.pre) return { error: 'pre_required' };
@@ -152,7 +129,6 @@
     }
     if (!state.stages[codeHash] && Object.keys(state.stages).length >= MAX_PARTICIPANTS) return { error: 'capacity' };
     stages[phase] = { day, score, twoFactor };
-    if (scoredPilot) stages[phase].pilot = scoredPilot;
     state.stages[codeHash] = stages;
     return { score, followup: phase === 'post' ? followupDates(day) : followup };
   }
@@ -198,31 +174,7 @@
     let postPair = summarize('post');
     const followupPair = summarize('followup');
     if (postPair && followupPair && postPair.n > followupPair.n && postPair.n - followupPair.n < MIN_GROUP) postPair = null;
-    const metrics = { asOf: iso(day), minimumGroup: MIN_GROUP, phases, postPair, followupPair, twoFactor, needs };
-    const pilot = collectPilotMetrics(timelines, day);
-    if (Object.values(pilot).some((value) => value !== null)) metrics.pilot = pilot;
-    return metrics;
-  }
-
-  function collectPilotMetrics(timelines, day) {
-    const completed = timelines.filter((row) => row.post && row.post.day <= day);
-    const paired = completed.filter((row) => Number.isInteger(row.pre.pilot?.detection) && Number.isInteger(row.post.pilot?.detection));
-    const knowledge = publicCount(paired.length) ? { n: paired.length } : null;
-    if (knowledge) {
-      for (const field of ['detection', 'reporting']) {
-        for (const [phase, label] of [['pre', 'Pre'], ['post', 'Post']]) {
-          const total = paired.reduce((sum, row) => sum + row[phase].pilot[field], 0);
-          knowledge[field + label] = Math.round(total * 1000 / paired.length) / 10;
-        }
-      }
-    }
-    const rating = (field) => {
-      const values = completed.map((row) => row.post.pilot?.[field]).filter(Number.isInteger);
-      if (!publicCount(values.length)) return null;
-      const total = values.reduce((sum, value) => sum + value, 0);
-      return { n: values.length, average: Math.round(total * 100 / values.length) / 100 };
-    };
-    return { knowledge, ease: rating('ease'), satisfaction: rating('satisfaction') };
+    return { asOf: iso(day), minimumGroup: MIN_GROUP, phases, postPair, followupPair, twoFactor, needs };
   }
 
   function dateValue(text) {
@@ -259,15 +211,13 @@
     const score = (n) => Number.isFinite(n) && n >= 0 && n <= 3;
     const isPair = (row, fields) => hasFields(row, ['n', ...fields]) && count(row.n) && fields.every((phase) => score(row[phase]));
     const validReports = (row) => hasFields(row, ['n', 'activated']) && count(row.n) && count(row.activated) && count(row.n - row.activated);
-    const keys = ['asOf', 'minimumGroup', 'phases', 'postPair', 'followupPair', 'twoFactor', 'needs'];
-    if (!hasFields(data, Object.hasOwn(data ?? {}, 'pilot') ? [...keys, 'pilot'] : keys)
+    if (!hasFields(data, ['asOf', 'minimumGroup', 'phases', 'postPair', 'followupPair', 'twoFactor', 'needs'])
         || data.minimumGroup !== MIN_GROUP || (data.asOf !== null && !Number.isFinite(dateValue(data.asOf)))
         || !hasFields(data.phases, Object.keys(PHASES)) || Object.values(data.phases).some((n) => n !== null && !count(n))
         || !hasFields(data.twoFactor, ['post', 'followup']) || Object.values(data.twoFactor).some((row) => row !== null && !validReports(row))) return false;
     if (data.postPair !== null && (!isPair(data.postPair, ['pre', 'post']) || data.postPair.n !== data.phases.post)) return false;
     if (data.followupPair !== null && (!isPair(data.followupPair, ['pre', 'post', 'followup']) || data.followupPair.n !== data.phases.followup)) return false;
     if (data.postPair && data.followupPair && data.postPair.n !== data.followupPair.n && data.postPair.n - data.followupPair.n < MIN_GROUP) return false;
-    if (data.pilot !== undefined && !validPublicPilot(data.pilot, data.asOf, data.phases.post, count)) return false;
     if (data.asOf === null) {
       return [data.postPair, data.followupPair, data.needs, ...Object.values(data.phases), ...Object.values(data.twoFactor)].every((value) => value === null);
     }
@@ -282,16 +232,6 @@
     });
   }
 
-  function validPublicPilot(pilot, date, maxCount, count) {
-    if (date === null || !hasFields(pilot, ['knowledge', 'ease', 'satisfaction'])) return false;
-    const { knowledge, ease, satisfaction } = pilot;
-    const validCohort = (n) => count(n) && n <= maxCount;
-    if (knowledge !== null && (!hasFields(knowledge, ['n', ...KNOWLEDGE_RESULTS]) || !validCohort(knowledge.n)
-      || !KNOWLEDGE_RESULTS.every((key) => Number.isFinite(knowledge[key]) && knowledge[key] >= 0 && knowledge[key] <= 100))) return false;
-    return [ease, satisfaction].every((rating) => rating === null || (hasFields(rating, ['n', 'average'])
-      && validCohort(rating.n) && Number.isFinite(rating.average) && rating.average >= 1 && rating.average <= 3));
-  }
-
   if (typeof module === 'object' && module.exports) {
     module.exports = { normalizeCode, codeDigest, addStage, addNeeds, collectMetrics, parseStoredStudy, checkedReceipt, validPublicMetrics };
   }
@@ -304,8 +244,6 @@
     const shared = Boolean(document.querySelector('meta[name="impact-api"][content="enabled"]'));
     const codeField = get('code');
     const phaseField = get('phase');
-    const pilotField = get('pilot-field');
-    const experienceField = get('pilot-experience');
     const assessmentStatus = get('assessment-status');
     const surveyStatus = get('needs-status');
     const dashboardStatus = get('dashboard-status');
@@ -314,7 +252,7 @@
     let dashboardVersion = 0;
 
     get('context').textContent = shared
-      ? 'يحفظ خادم الدراسة درجات التقييم وإفادات التحقق بخطوتين ومؤشرات التجربة واختيارات الاستبيان. يربط مراحل التقييم ببصمة مشتقة من الرمز، ويعرض مؤشرات مجمّعة. يمكنك المتابعة من أي جهاز بالرمز نفسه.'
+      ? 'يحفظ خادم الدراسة درجات التقييم وإفادات التحقق بخطوتين واختيارات الاستبيان. يربط مراحل التقييم ببصمة مشتقة من الرمز، ويعرض مؤشرات مجمّعة. يمكنك المتابعة من أي جهاز بالرمز نفسه.'
       : 'تُحفظ الإجابات في هذا المتصفح فقط. استخدم المتصفح نفسه عند العودة. يؤدي مسح بيانات الموقع من المتصفح إلى فقد المشاركات المحلية.';
 
     get('new-code').addEventListener('click', () => {
@@ -386,11 +324,6 @@
 
     phaseField.addEventListener('change', () => {
       get('2fa-field').hidden = phaseField.value === 'pre';
-      if (pilotField && experienceField) {
-        pilotField.hidden = phaseField.value === 'followup';
-        experienceField.hidden = phaseField.value !== 'post';
-        for (const field of PILOT_FIELDS) get(`pilot-${field}`).selectedIndex = 0;
-      }
       const hints = {
         pre: 'أكمل هذه المرحلة قبل الاطلاع على مواد التدريب.',
         post: 'أكمل هذه المرحلة بعد الاطلاع على مواد التدريب وبالرمز نفسه.',
@@ -411,24 +344,6 @@
       }
     }
 
-    function pilotChoices(phase) {
-      if (!pilotField || phase === 'followup') return undefined;
-      const pilot = {
-        detection: get('pilot-detection').value || null,
-        reporting: get('pilot-reporting').value || null,
-        ease: null,
-        satisfaction: null
-      };
-      if (phase === 'post') {
-        for (const field of ['ease', 'satisfaction']) {
-          const rating = get(`pilot-${field}`).value;
-          pilot[field] = rating === 'skip' ? null : Number(rating);
-        }
-      }
-      if (!validPilot(pilot, phase, ['a', 'b', 'c'])) throw new Error('pilot');
-      return Object.values(pilot).some((value) => value !== null) ? pilot : undefined;
-    }
-
     get('assessment-form').addEventListener('submit', async (event) => {
       event.preventDefault();
       const submit = get('assessment-submit');
@@ -441,11 +356,10 @@
         const twoFactor = phase === 'pre' ? null : get('two-factor').value;
         if (!consent || !Object.hasOwn(PHASES, phase) || choices.some((choice) => !['a', 'b', 'c'].includes(choice))
             || (phase !== 'pre' && !TWO_FACTOR.includes(twoFactor))) throw new Error('invalid');
-        const pilot = pilotChoices(phase);
         const codeHash = await codeDigest(codeField.value, 'stages');
         const result = shared
-          ? await post('stage', { codeHash, phase, choices, twoFactor, consent, pilot })
-          : await storeLocally((state) => addStage(state, codeHash, phase, choices, twoFactor, today(), pilot));
+          ? await post('stage', { codeHash, phase, choices, twoFactor, consent })
+          : await storeLocally((state) => addStage(state, codeHash, phase, choices, twoFactor, today()));
         if (result.error) {
           assessmentStatus.textContent = `${ERRORS[result.error] || ERRORS.invalid}${laterNote(result.followup)}`;
           return;
@@ -518,25 +432,6 @@
         rows.push(['إفادة ذاتية', title, report.n, report.activated, 'عدد']);
       }
       if (Object.values(data.twoFactor).every((report) => !report)) metrics.append(node('p', 'سيظهر المؤشر بعد توفر عدد كافٍ من الإفادات.'));
-      if (pilotField) {
-        metrics.append(node('h4', 'التجربة الميدانية'));
-        const pilot = data.pilot;
-        if (pilot?.knowledge) {
-          for (const [field, label] of [['detection', 'تمييز علامة الاحتيال'], ['reporting', 'اختيار جهة الإبلاغ']]) {
-            for (const [phase, period] of [['Pre', 'قبل التدريب'], ['Post', 'بعد التدريب']]) {
-              const value = pilot.knowledge[field + phase];
-              show(metrics, 'التجربة الميدانية', `${label} ${period}`, pilot.knowledge.n, value,
-                `${value}٪ من ${pilot.knowledge.n} مشاركاً مطابقاً`, 'نسبة مئوية');
-            }
-          }
-        }
-        for (const [field, label] of [['ease', 'سهولة استخدام التدريب'], ['satisfaction', 'الرضا عن التدريب']]) {
-          const score = pilot?.[field];
-          if (score) show(metrics, 'التجربة الميدانية', label, score.n, score.average,
-            `${score.average} من 3 · ${score.n} إجابة`, 'درجة من 3');
-        }
-        if (!pilot) metrics.append(node('p', 'تظهر مؤشرات التجربة بعد توفر عدد كافٍ من المشاركات.'));
-      }
       if (!data.needs) {
         needs.append(node('p', 'عدد إجابات الاستبيان أقل من حد عرض النتائج.'));
       } else {
@@ -562,7 +457,7 @@
       try {
         let data;
         if (shared) {
-          const response = await fetch('api/impact/metrics?version=2', { cache: 'no-store', redirect: 'error' });
+          const response = await fetch('api/impact/metrics', { cache: 'no-store', redirect: 'error' });
           if (!response.ok) throw new Error('connection');
           data = await response.json();
         } else {

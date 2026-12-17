@@ -34,10 +34,7 @@ window.SpeechRecognition = class extends EventTarget {
     super();
     window.mockRecognition.push(this);
   }
-  start() {
-    if (window.mockSpeechStartError) throw new DOMException('', window.mockSpeechStartError);
-    this.started = true;
-  }
+  start() { this.started = true; }
   stop() { this.stopped = true; }
   abort() { this.aborted = true; }
   emit(type, payload = {}) {
@@ -175,12 +172,9 @@ def check_accessibility(page):
     page.locator('#resultVoiceSpeed').select_option('0.75')
     page.locator('#readResultVoiceBtn').click()
     page.locator('#repeatResultVoiceBtn').click()
-    expect(page.locator('#resultVoiceStatus')).to_contain_text('بانتظار بدء القراءة')
-    page.evaluate('mockSpoken.at(-1).onstart()')
-    expect(page.locator('#resultVoiceStatus')).to_contain_text('بدأت قراءة')
     assert page.evaluate('mockSpoken.map((item) => [item.rate, item.voice.localService])') == [[0.75, True], [0.75, True]]
     spoken_url = page.evaluate('mockSpoken.at(-1).text')
-    assert 'لم تُرصد مؤشرات خطر' in spoken_url
+    assert 'لا تظهر مؤشرات واضحة' in spoken_url
     assert 'درجة الاشتباه' not in spoken_url
 
     # The installed page resolves a final browser-speech result to a real local scan.
@@ -218,8 +212,7 @@ def check_accessibility(page):
     page.locator('#readResultTarget').select_option('message')
     page.locator('#readResultVoiceBtn').click()
     spoken = page.evaluate('mockSpoken.at(-1).text')
-    assert 'درجة الاشتباه' not in spoken
-    assert 'لم تُرصد روابط يمكن فحصها' in spoken
+    assert 'درجة الاشتباه' in spoken
     assert 'طلب عاجل لتحديث' not in spoken
     page.locator('#readResultTarget').select_option('link')
 

@@ -65,7 +65,6 @@ def check_event_order(page):
     button = page.locator('#voiceCommandBtn')
     heard = page.locator('#voiceHeardText')
     link.fill(TEST_LINK)
-    page.clock.install()
     with no_scan_requests(page):
         press_voice(page)
         expect(status).not_to_contain_text('جارٍ الاستماع')
@@ -78,12 +77,12 @@ def check_event_order(page):
         assert page.evaluate('voiceTriggeredScans') == 0
         voice_event(page, 'soundend')
         voice_event(page, 'audioend')
-        # The final callback may arrive after the stream's end and a short delay.
-        voice_event(page, 'end')
-        expect(status).to_contain_text('بانتظار النص النهائي')
-        page.clock.fast_forward(750)
-        expect(button).to_have_attribute('aria-pressed', 'true')
-        voice_result(page, 'ابحث الرابط')
+        # A final callback immediately after end is valid for WebKit.
+        page.evaluate('''() => {
+          const recognizer = mockRecognition.at(-1);
+          recognizer.emit('end');
+          recognizer.hear(['ابحث الرابط']);
+        }''')
         expect(button).to_have_attribute('aria-pressed', 'false')
         expect(heard).to_contain_text('ابحث الرابط')
         expect(page.locator('#metaHost')).to_have_text('example.org')
@@ -166,12 +165,6 @@ def check_error_end_timeout(page):
     status = page.locator('#voiceCommandStatus')
     button = page.locator('#voiceCommandBtn')
     n = page.evaluate('voiceTriggeredScans')
-    for error, code in (('NotAllowedError', 'not-allowed'), ('NotReadableError', 'audio-capture')):
-        page.evaluate('(error) => { window.mockSpeechStartError = error; }', error)
-        button.click()
-        expect(button).to_have_attribute('aria-pressed', 'false')
-        expect(page.locator('#voiceTrace')).to_contain_text('error:' + code)
-    page.evaluate('delete window.mockSpeechStartError')
     for error, explanation in (
         ('not-allowed', 'الإذن'), ('service-not-allowed', 'غير متاحة'),
         ('audio-capture', 'الميكروفون'),
@@ -189,50 +182,16 @@ def check_error_end_timeout(page):
     started(page)
     voice_event(page, 'audioend')
     voice_event(page, 'end')
-    page.clock.fast_forward(2000)
     expect(button).to_have_attribute('aria-pressed', 'false')
     expect(status).to_contain_text('وصل الميكروفون')
-    expect(page.locator('#voiceTrace')).to_contain_text('end-without-final')
     assert page.evaluate('voiceTriggeredScans') == n
-    started(page)
-    voice_result(page, ' ')
-    expect(status).to_contain_text('نتيجة صوتية فارغة')
-    expect(page.locator('#voiceTrace')).to_contain_text('result-empty')
-    assert page.evaluate('voiceTriggeredScans') == n
+    page.clock.install()
     press_voice(page)
     page.clock.fast_forward(16_000)
     expect(button).to_have_attribute('aria-pressed', 'false')
     assert page.evaluate('mockRecognition.at(-1).aborted')
     expect(status).to_contain_text('لم تبدأ خدمة')
     assert page.evaluate('voiceTriggeredScans') == n
-
-
-def check_speech_output(page):
-    page.locator('#simpleScanInput').fill(TEST_LINK)
-    page.locator('#simpleScanBtn').click()
-    output = page.locator('#resultVoiceStatus')
-    page.evaluate("window.mockVoices = [{lang: 'ar-SA', localService: true}]")
-    page.locator('#readResultVoiceBtn').click()
-    expect(output).to_contain_text('بانتظار بدء القراءة')
-    page.evaluate("mockSpoken.at(-1).onerror({error: 'not-allowed'})")
-    expect(output).to_contain_text('اضغط «اسمع النتيجة» مباشرة')
-
-    page.locator('#repeatResultVoiceBtn').click()
-    page.evaluate('mockSpoken.at(-2).onstart()')
-    expect(output).to_contain_text('بانتظار بدء القراءة')
-    page.evaluate('mockSpoken.at(-1).onstart()')
-    expect(output).to_contain_text('بدأت قراءة')
-    page.evaluate('mockSpoken.at(-1).onend()')
-    expect(output).to_contain_text('انتهت القراءة')
-
-    started(page)
-    voice_result(page, 'وش النتيجة؟')
-    expect(page.locator('#voiceCommandStatus')).to_contain_text('تعرّفت على طلب قراءة النتيجة')
-    expect(output).to_contain_text('بانتظار بدء القراءة')
-    page.clock.fast_forward(6500)
-    expect(output).to_contain_text('لم يؤكد الجهاز بدء القراءة')
-    page.evaluate('mockSpoken.at(-1).onstart()')
-    expect(output).to_contain_text('لم يؤكد الجهاز بدء القراءة')
 
 
 def check_cancellation_and_diagnostics(page):
@@ -322,17 +281,13 @@ def check_backup_capture(playwright, options):
             f'--use-file-for-fake-audio-capture={signal}',
         ]}
         sent = []
-        service = {'ready': False}
         outside = []
         expected_endpoint = site + 'api/voice/transcribe'
         origin = urlsplit(site).netloc
 
         def route_request(route):
             request = route.request
-            if request.url == site + 'api/voice/availability':
-                assert request.method == 'GET' and request.post_data is None
-                route.fulfill(status=204 if service['ready'] else 404)
-            elif request.url == expected_endpoint:
+            if request.url == expected_endpoint:
                 packet = request.post_data_buffer
                 assert request.method == 'POST'
                 assert request.headers['content-type'] == 'audio/wav'
@@ -372,10 +327,6 @@ def check_backup_capture(playwright, options):
             page.locator('#simpleScanInput').fill(TEST_LINK)
             entry = page.locator('#voiceBackupBtn')
             consent = page.locator('#voiceBackupConsent')
-            expect(entry).to_be_hidden()
-            assert page.evaluate('backupCaptures') == 0 and not sent
-            service['ready'] = True
-            page.evaluate("window.dispatchEvent(new Event('online'))")
             entry.click()
             expect(consent).to_be_visible()
             assert page.evaluate('backupCaptures') == 0 and not sent
@@ -390,25 +341,6 @@ def check_backup_capture(playwright, options):
             assert page.evaluate("backupTracks.length === 1 && backupTracks.every((track) => track.readyState === 'ended')")
             assert not outside, outside
     print('chromium: AudioWorklet captured a synthetic WAV after opt-in, posted once on loopback and released the track.')
-
-
-def check_main_result_playback(page):
-    page.locator('.senior-exit').click()
-    page.locator('#urlInput').fill(TEST_LINK)
-    page.locator('#checkLinkBtn').click()
-    result = page.locator('#linkResult')
-    page.evaluate("window.mockVoices = [{lang:'ar-SA', localService:true}]")
-    listen = result.get_by_role('button', name='اسمع النتيجة')
-    status = result.locator('.scan-status')
-    listen.click()
-    expect(status).to_contain_text('بانتظار بدء القراءة')
-    page.evaluate('mockSpoken.at(-1).onstart()')
-    expect(status).to_contain_text('تُقرأ النتيجة')
-    page.evaluate('mockSpoken.at(-1).onend()')
-    expect(status).to_contain_text('انتهت قراءة النتيجة')
-    listen.click()
-    page.evaluate("mockSpoken.at(-1).onerror({error:'audio-busy'})")
-    expect(status).to_contain_text('تعذّرت قراءة النتيجة')
 
 
 def check_native_bridge(browser, site, block_external):
@@ -495,8 +427,6 @@ def main():
                 check_unsafe_results_and_missing_values(page)
                 check_error_end_timeout(page)
                 check_cancellation_and_diagnostics(page)
-                check_main_result_playback(page)
-                check_speech_output(page)
             check_unsupported(browser, site, block_external)
             if args.engine == 'chromium':
                 check_native_bridge(browser, site, block_external)

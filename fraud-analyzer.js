@@ -1,21 +1,18 @@
 const FraudAnalyzer = (() => {
   const MAX_MESSAGE_LENGTH = 8000;
   const MAX_HIGHLIGHTS = 80;
-  const MAX_LINK_CHECKS = 8;
   const MEDIUM_SCORE = 25;
   const HIGH_SCORE = 60;
   const URL_PATTERN = /(?:https?:\/\/|www\.)[^\s<>«»؛،؟]+/giu;
-  const BARE_WEB_ADDRESS = /(?<![\p{L}\p{N}_.@/\-])(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.){1,7}(?:xn--[a-z\d-]{2,59}|\p{L}{2,24})(?=$|[\s/?#.,!؛،؟)\]])(?:[/\?#][^\s<>«»؛،؟]*)?/giu;
+  const BARE_WEB_ADDRESS = /(?<![\p{L}\p{N}_.@/\-])(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.){1,7}(?:[a-z]{2,24})(?=$|[\s/?#.,!؛،؟)\]])(?:[/\?#][^\s<>«»؛،؟]*)?/giu;
   const MASKED_LINK = /(?:hxxps?\s*[:：]\s*[/／]\s*[/／][^\s<>«»]+|https?\s*[:：]\s*[/／]\s+[/／][^\s<>«»]+|(?<![\p{L}\p{N}])(?:[\p{L}\p{N}-]{1,63}\s*(?:\[\s*(?:[.。]|dot|نقطه)\s*\]|\(\s*(?:[.。]|dot|نقطه)\s*\)|\{\s*[.。]\s*\})\s*){1,5}[\p{L}]{2,24}(?![\p{L}\p{N}])[^\s<>«»؛،؟]*)/giu;
   const SENTENCE_PATTERN = /[^.!?؟؛\n]+/gu;
-  const TURN_PATTERN = /(?:[،,]\s*|\s+)(?:لكن|ولكن|بس|بل|بينما|مع ذلك|في المقابل|غير ان|بالمقابل)(?=\s)/gu;
+  const TURN_PATTERN = /(?:[،,]\s*|\s+)(?:لكن|ولكن|بس|بينما|مع ذلك|في المقابل|غير ان|بالمقابل)(?=\s)/gu;
   const WORD_PATTERN = /\p{L}+/gu;
   const LOCAL_PREFIXES = /^(?:[وف]?(?:بال|كال|لل|ال)|[وف][بكل]|[وفبكل]|[أاتني])/u;
   const LOCAL_SUFFIXES = /(?:اتكم|اتهم|اتها|تكم|تهم|تها|نا|كم|كن|هم|هن|ها|ات|ون|ين|ان|وا|ه|ك|ي|ت)$/u;
-  const NEGATED_PREFIX = /(?:^|[\s،,:])[وف]?(?:(?:ما|لم|لن|لا)\s+(?:(?:سبق|راح|كان|يلزم|يحتاج|يجب|ينبغي)\s+(?:(?:احد|اي احد|الفريق|الموظف)\s+)?(?:ان\s+)?)?|(?:دون|بدون)\s+)$/u;
-  const DIRECT_REQUEST_MENTIONS = new Set(['disclose', 'enter', 'insist']);
-  const AWARENESS_QUOTE = /(?<!\p{L})(?:مثال توعوي|مثال تدريبي|مشهد توعوي|المشهد التوعوي|نموذج للتوعيه|عباره احتياليه للتنبيه|training example|security awareness example)\s*[:：]\s*(?:«[^»\n]{1,320}»|“[^”\n]{1,320}”|"[^"\n]{1,320}")/gu;
-  const TIME_CONNECTOR = /(?:^|[\s،,:])(?:قبل|بعد|لين|حتى|يوم)\s+$/u;
+  const NEGATED_PREFIX = /(?:^|[\s،,])[وف]?(?:ما|لم|لن|لا|دون|بدون)\s+$/u;
+  const AWARENESS_QUOTE = /(?<!\p{L})(?:مثال توعوي|مثال تدريبي|نموذج للتوعيه|عباره احتياليه للتنبيه)\s*:\s*(?:«[^»\n]{1,320}»|“[^”\n]{1,320}”|"[^"\n]{1,320}")/gu;
 
   function fold(value) {
     return value.normalize('NFKC').toLowerCase()
@@ -31,14 +28,6 @@ const FraudAnalyzer = (() => {
     }).join('|');
     const suffix = noun ? '(?:ه|ها|هم|نا|ك|كم|ي)?' : '';
     return new RegExp(`(?<![\\p{L}\\p{N}])[وف]?[بل]?(?:${alternatives})${suffix}(?![\\p{L}\\p{N}])`, 'gu');
-  }
-
-  function requestIsNegated(text, index) {
-    return NEGATED_PREFIX.test(text.slice(Math.max(0, index - 56), index));
-  }
-
-  function temporalNegation(text, index) {
-    return TIME_CONNECTOR.test(text.slice(Math.max(0, index - 24), index));
   }
 
   const CONCEPTS = {
@@ -68,7 +57,7 @@ const FraudAnalyzer = (() => {
     screenProof: /(?<!\p{L})(?:(?:وجه|ظهر|الوجه|الظهر|واجه[\p{L}]*|جانب[\p{L}]*)\s+(?:[وف]?(?:الوجه|الظهر|الاثنين|كامل[\p{L}]*)\s+){0,2}[بل]?(?:ال)?بطاق[\p{L}]*|(?:لقط[\p{L}]*|صور[\p{L}]*)\s+(?:لصفح[\p{L}]*\s+)?وسايل\s+(?:استعاد[\p{L}]*|استرداد))(?!\p{L})/gu,
     approvalTarget: /(?<!\p{L})(?:اشعار|تنبيه|مطالب[\p{L}]*|جلس[\p{L}]*|تصريح|طلب)\s+(?:[\p{L}]+\s+){0,2}(?:دخول|مصادق[\p{L}]*|متصفح|جهاز|نقل|اعتماد|مصرف[\p{L}]*)(?!\p{L})/gu,
     approvalAction: phrasePattern(['اختر موافق', 'اختار موافق', 'اضغط موافق', 'وافق', 'الموافقة', 'اعتمد', 'قبول', 'السماح', 'اختيار موافق', 'أوافق', 'قل لي', 'خلني أسمع', 'قرا لي']),
-    outside: /(?<!\p{L})(?:(?:بدل|خارج|برا|برة|بعيد عن|من غير|بدون|من دون|دون|مو من|مش من)\s+(?:[\p{L}]+\s+){0,3}(?:ال(?:متجر|سوق|تطبيق|نظام|بواب[\p{L}]*|منص[\p{L}]*|فرع|رقم|عقد|موقع|قنا[\p{L}]*|دعم|جهاز)|[\p{L}]*الرسم[\p{L}]*)|(?:حساب|رقم|جه[\p{L}]*|وسيط|مستفيد|صفحه|نموذج|ملصق)\s+(?:(?!(?:او|و|ثم)\s)[\p{L}]+\s+){0,2}(?:شخص[\p{L}]*|بديل[\p{L}]*|احتياط[\p{L}]*|جديد[\p{L}]*|خارجي[\p{L}]*|منفصل[\p{L}]*|غير معروف))(?!\p{L})/gu,
+    outside: /(?<!\p{L})(?:(?:بدل|خارج|برا|برة|بعيد عن|من غير|بدون|من دون|دون|مو من|مش من)\s+(?:[\p{L}]+\s+){0,3}(?:ال(?:متجر|سوق|تطبيق|نظام|بواب[\p{L}]*|منص[\p{L}]*|فرع|رقم|عقد|موقع|قنا[\p{L}]*|دعم|جهاز)|[\p{L}]*الرسم[\p{L}]*)|(?:حساب|رقم|جه[\p{L}]*|وسيط|مستفيد|صفحه|نموذج|ملصق)\s+(?:[\p{L}]+\s+){0,2}(?:شخص[\p{L}]*|بديل[\p{L}]*|احتياط[\p{L}]*|جديد[\p{L}]*|خارجي[\p{L}]*|منفصل[\p{L}]*|غير معروف))(?!\p{L})/gu,
     verificationBlock: /(?<!\p{L})(?:(?:لا|ما|لن|بدون|دون|من غير)\s+(?:[\p{L}]+\s+){0,2}(?:[تني]?(?:رجع|راجع|راجعون|تواصل|تصل|كلم|تحقق|تاكد|دقق|جدد|فتح|وثق|بلغ|خبر|سجل|سجلون|علم)[\p{L}]*)|(?:استثن[\p{L}]*|معط[\p{L}]*)\s+(?:[\p{L}]+\s+){0,2}(?:تحقق|مراجع[\p{L}]*))(?!\p{L})/gu,
     removeProtection: /(?<!\p{L})(?:[وي]?(?:عطل|طفي|وقف|الغ|تجاهل|تخط|تجاوز|ازل)[\p{L}]*)\s+(?:[\p{L}]+\s+){0,3}(?:الامن[\p{L}]*|الحماي[\p{L}]*|التحذير[\p{L}]*|الانذار[\p{L}]*|التنبيه[\p{L}]*|المصادق[\p{L}]*)(?!\p{L})/gu,
     qrObject: phrasePattern(['رمز المربع', 'صورة المربع', 'المربع المرفق', 'المربع المطبوع', 'رمز الاستجابة', 'رمز سريع', 'qr', 'باركود', 'رمز الاستجابة السريعة']),
@@ -80,13 +69,13 @@ const FraudAnalyzer = (() => {
     advanceBalance: /(?<!\p{L})(?:[تي]?(?:شحن|مول|تمويل|تعب[\p{L}]*))\s+(?:[\p{L}]+\s+){0,2}(?:[بل]?(?:ال)?رصيد[\p{L}]*|[بل]?(?:ال)?محفظ[\p{L}]*)(?!\p{L})/gu,
     guaranteed: /(?<!\p{L})(?:ربح[\p{L}]*|عائد[\p{L}]*|مبلغ[\p{L}]*|دخل[\p{L}]*)\s+(?:[\p{L}]+\s+){0,2}(?:مضمون[\p{L}]*|ثابت[\p{L}]*|دائم[\p{L}]*|يتضاعف[\p{L}]*|من دون خسار[\p{L}]*)(?!\p{L})/gu,
     independent: phrasePattern(['فتحت بنفسك', 'فتحته بنفسك', 'الذي فتحته بنفسك', 'بدأته أنت', 'رقم البيت', 'التطبيق المحفوظ', 'الرقم المحفوظ', 'الرقم المعروف', 'وسيلة الدفع الأصلية', 'داخل السوق', 'داخل المتجر', 'في مقر العمل', 'بوابة التقديم', 'من صفحة طلباتك', 'في حساب المتجر']),
-    noPayment: /(?<!\p{L})[وف]?(?:(?:بلا|بدون|دون|من غير|لا|ما\s*علي(?:ك|كم)|ما\s*فيه?)\s+(?:(?:توجد|يلزم|فيه|عليك|دفع)\s+)?|(?:لا|لم|لن|ما)\s+(?:نطلب|يطلب|تطلب|طلب)\s+(?:(?:(?:فريق|قسم|موظف)\s+\p{L}+|احد)\s+)?(?:دفع\s+)?(?:اي\s+)?)(?:رسوم|رسم|دفع|مبلغ|عمول[\p{L}]*|تامين)(?!\p{L})/gu
+    noPayment: /(?<!\p{L})(?:[وف]?(?:بلا|بدون|دون|من غير|لا|ما عليك|ما عليكم|ما فيه|ما في|لن نطلب))(?:\s+(?:توجد|يلزم|فيه|عليك|دفع))?\s+(?:رسوم|رسم|دفع|مبلغ|عمول[\p{L}]*|تامين)(?!\p{L})/gu
   };
 
   // Speech acts describe what the message asks the reader to do. Topic words alone are weak evidence.
   const ACTS = {
-    conversationalSubmit: phrasePattern(['دز لي', 'دزي لي', 'طرش لي', 'طرشي لي', 'اديني', 'وريني', 'ورنا', 'علمنا بالارقام', 'علمني بالارقام', 'تملي علي', 'املي علي', 'قوليه لي', 'قولها لي']),
-    conversationalCode: phrasePattern(['الارقام اللي طلعت لك', 'الارقام اللي وصلتك', 'الارقام اللي جتك', 'الرقم اللي طلع لك', 'الرمز اللي طلع لك', 'الارقام ورا البطاقه', 'الارقام اللي بانت لك', 'الارقام اللي ظهرت لك', 'الرقم بان']),
+    conversationalSubmit: phrasePattern(['دز لي', 'دزي لي', 'طرش لي', 'طرشي لي', 'اديني', 'وريني', 'ورنا', 'علمنا بالارقام', 'علمني بالارقام']),
+    conversationalCode: phrasePattern(['الارقام اللي طلعت لك', 'الارقام اللي وصلتك', 'الارقام اللي جتك', 'الرقم اللي طلع لك', 'الرمز اللي طلع لك', 'الارقام ورا البطاقه']),
     submit: /(?<!\p{L})[وف]?(?:ارسل(?:ها|ه|لي|لنا)?|ارسلي|ارفع(?:ها|ه)?|صور(?:ها|لي)?|صوري|شارك(?:ها|ه)?|شاركي|شاركنا|اكتب(?:ها|ه)?|اكتبي|دخل(?:ها|ه)?|ادخل(?:ها|ه)?|دخلي|حط(?:ها|ه)?|انسخ(?:ها|ه)?|اقرا(?:ها|ه)?|قراءه|اعط(?:ني|نا|هم|يه)|عط(?:ني|نا|هم)|قدم(?:ها|ه)?|عبي|عبيء|عب[هة]|زود(?:نا|ني)?|قل لي|قول(?:ي)?|افصح|ارفق(?:ها|ه)?|نسجل|تمر من|نحتاج|محتاج(?:ين)?|ناقص|لازم|تحتاج|يتطلب|مطلوب|طلب(?:وا|ت)?|يطلب(?:ون)?|تطلب|مطالب[\p{L}]*|يشترط|send|share|upload|enter|forward)(?!\p{L})/gu,
     material: /(?<!\p{L})(?:(?:ال)?(?:بيانات|معلومات|تفاصيل|ارقام|رقم|صور|صوره|نسخه|اثبات|وجه|ظهر|وثيقه|مستند|حقل|كلمه|عباره|مفتاح|رمز|كود|لقطه)\s+(?:(?:صاحب|ولي|اللي|التي|كانت|على|من|خلف|كامل[\p{L}]*|قلم[\p{L}]*|الخاص[\p{L}]*|الموجود[\p{L}]*|موجود[\p{L}]*)\s+){0,4}(?:[بل]?(?:ال)?(?:هوي[\p{L}]*|بطاق[\p{L}]*|تحقق[\p{L}]*|مصادق[\p{L}]*|سري[\p{L}]*|مرور[\p{L}]*|استعاد[\p{L}]*|استرداد[\p{L}]*|دفع[\p{L}]*|دخول[\p{L}]*|شبك[\p{L}]*))|(?:الوجه والظهر|رمز الدفع|رقم التحقق|كلمه مرور|كلمتين|الارقام اللي|عباره لمره|قاعده الاسترجاع|خانه الاسترجاع|otp|pin|cvv|login details|card number|one[ -]time code))(?!\p{L})/gu,
     auth: /(?<!\p{L})(?:[بل]?(?:ال)?(?:دخول|جلس[\p{L}]*|مصادق[\p{L}]*|اشعار|متصفح|تحقق|جهاز|معامل[\p{L}]*|ايداع|خصم|شريح[\p{L}]*|حساب))(?!\p{L})/gu,
@@ -320,64 +309,6 @@ const FraudAnalyzer = (() => {
 
   const ANALYSIS_PATTERNS = Object.entries({ ...TERMS, ...PATTERNS });
 
-  // Action and support slots preserve a link between the requested action and nearby evidence.
-  const SITUATION_SLOTS = {
-    accept: /(?<![\p{L}\p{N}])(?:[وف]?(?:خل|خلي|حط|اضغط|اختر)\s+(?:[\p{L}]+\s+){0,3}(?:قبول|مقبول[\p{L}]*|موافق[\p{L}]*)|(?:tap|press|choose|select)\s+(?:allow|accept|approve)|approve\s+(?:the\s+)?(?:login|sign[ -]in|device|prompt|request))(?![\p{L}\p{N}])/gu,
-    delegate: phrasePattern(['جهازي أنا', 'جهازي', 'أكمّل الدخول عندي', 'أقفلها عندي', 'ما عليك من اسم الجهاز', 'لا تسأل الشخص اللي بدأها', 'that is my device', 'it is my device', 'for me', 'on my end', 'do not verify', 'ignore the device name']),
-    login: phrasePattern(['موافقتك', 'اسم الجهاز', 'جهاز', 'الدخول', 'المصادقة', 'إشعار المصادقة', 'تنبيه الدخول', 'بيانات الدخول', 'علامة الدخول', 'إثبات الدخول', 'login', 'sign-in', 'sign in', 'authentication', 'security prompt', 'device']),
-    send: /(?<![\p{L}\p{N}])(?:[وف]?(?:خل[يه]?|خليها|حط[يه]?|ور[هيني]+|صور[هي]*|ارس[لل][يها]*|دز[ي]?|طرش[ي]?|ابي|ابغا|يبغى|يبغي|نبغى)\s+|(?:send|share|forward|paste|upload|read out|tell me|reply with)\b)/gu,
-    material: phrasePattern(['المربعات', 'الإثبات كامل', 'اللقطة كاملة', 'صورة الملف', 'بيانات الدخول', 'إثبات الدخول', 'علامة الدخول', 'قلم البطاقة', 'عقب البطاقة', 'عقب بطاقة هويتك', 'ظهر البطاقة', 'واجهة البطاقة', 'صورة البطاقة', 'verification code', 'one-time code', 'one time code', 'passcode', 'password', 'card details', 'bank details', 'seed phrase', 'recovery phrase', 'full screenshot', 'identity document', 'id photo']),
-    route: phrasePattern(['هنا', 'عندي', 'في الدردشة', 'على الدردشة', 'في الخاص', 'بهالمحادثة', 'في المحادثة الخاصة', 'في صندوقي الخاص', 'في رسالتي', 'في صندوقه الخاص', 'لهذا الشخص', 'لهالشخص', 'على هذا الواتساب', 'in this chat', 'by text', 'in this reply', 'to me', 'directly to us', 'via whatsapp', 'outside the app', 'private chat']),
-    divert: phrasePattern(['شخصي', 'المنسقة', 'المعاون', 'قريبي', 'حساب زميلي', 'المندوب', 'حساب المشرف', 'عند المشرف', 'private account', 'personal account', 'another beneficiary', 'different account', 'new bank account', 'account below']),
-    money: /(?<![\p{L}\p{N}])(?:[وف]?(?:حو[للي]+|سدد[ي]?|ادفع[ي]?|احل|ارسل[ي]?|خل|خلي|خليه|حط|يحطون|كملها|كمل)\s+(?:[\p{L}]+\s+){0,4}(?:فلوس[\p{L}]*|قيم[\p{L}]*|الفرق|الزايد|دفعات?|رسوم[\p{L}]*|حجز[\p{L}]*|رصيد[\p{L}]*|حساب[\p{L}]*|محفظ[\p{L}]*)|(?:pay|wire|transfer|deposit|send)\s+(?:[a-z]+\s+){0,4}(?:fee|money|transfer|deposit|payment|balance|funds|amount))(?![\p{L}\p{N}])/gu,
-    pressure: phrasePattern(['عشان', 'لين', 'حتى', 'قبل', 'فقط', 'مهلة', 'مو ظاهر', 'موقوف', 'معلّقة', 'يرجعونها', 'إلا', 'ما يظهر', 'ما تحرك', 'ما يطلع', 'ما يحتاج ترجع', 'لا تدخل التطبيق', 'لا تذكر', 'only after', 'before we', 'to release', 'to receive', 'to unlock', 'or else', 'or your', 'do not call', 'do not check', 'do not wait']),
-    release: phrasePattern(['أعط القطعة', 'اعط القطعة', 'سلم الطلب', 'أرسل البضاعة', 'سلّم البضاعة', 'سلمها للمندوب', 'ابعث الشحنة', 'اعط الشحنة', 'handover', 'hand over', 'ship the items', 'ship the order', 'release the order', 'give the goods']),
-    proof: phrasePattern(['إيصال', 'إثبات الدفع', 'إشعار الحركة', 'الورقة المطبوعة', 'صورة التحويل', 'receipt', 'payment screenshot', 'proof of payment', 'transfer slip']),
-    unsettled: phrasePattern(['لم تصل الحوالة', 'ما وصل المبلغ', 'ما قيد شي', 'ما انقيد', 'معلقة', 'قبل القيد', 'ما وصل شي', 'not credited', 'nothing in your account', 'not in your account', 'not yet received', 'not settled', 'not cleared', 'before it clears', 'still pending']),
-    deviceStep: phrasePattern(['سو مشاركة', 'خل النافذة', 'خل الشاشة', 'خلّه يعدّي', 'تجاوز التحذير', 'شوّفني الشاشة', 'أبي أشوف', 'عرض الشاشة', 'share your screen', 'let me see', 'grant access', 'remote control', 'leave the bank app open', 'install the remote tool']),
-    privateWindow: phrasePattern(['نافذة حسابك', 'النافذة البنكية', 'الحساب البنكي', 'شاشة حسابك', 'تنبيه الحماية', 'إذا بان لك تحذير', 'تجاهل التحذير', 'عندي من بعيد', 'من بعيد', 'مشاركة للجهاز', 'bank screen', 'private banking window', 'security warning', 'ignore the warning', 'bank app open']),
-    contradiction: phrasePattern(['لكن', 'بس', 'ولكن', 'لكن هنا', 'في هالحالة', 'هالمرة', 'فقط هالمرة', 'هالمراجعة', 'استثناء', 'however', 'but', 'this time', 'just this once'])
-  };
-  const SITUATION_RULES = [
-    { action: 'accept', required: ['login', 'delegate'], indicator: 'approvalRequest' },
-    { action: 'send', required: ['material', 'route'], indicator: 'disclosureRequest' },
-    { action: 'money', required: ['divert', 'pressure'], indicator: 'paymentSequence' },
-    { action: 'release', required: ['proof', 'unsettled'], indicator: 'receiptConflict' },
-    { action: 'deviceStep', required: ['privateWindow', 'pressure'], indicator: 'technicalControl' }
-  ];
-
-  const EN_NEGATED_REQUEST = /(?:^|[\s,])(?:do not|don['’]t|never|please do not|must not|no need to|should not|avoid|we will not)\s+$/u;
-
-  function scanSituations(prose, normalized, record) {
-    const mentions = Object.fromEntries(Object.entries(SITUATION_SLOTS).map(([name, pattern]) =>
-      [name, Array.from(prose.matchAll(pattern), (match) => ({ start: match.index, end: match.index + match[0].length }))]
-    ));
-    const forbidden = [...prose.matchAll(TERMS.protective)].map((match) =>
-      ({ start: match.index, end: match.index + match[0].length })
-    );
-    const refusals = [...prose.matchAll(PATTERNS.noPayment)].map((match) =>
-      ({ start: match.index, end: match.index + match[0].length })
-    );
-
-    for (const { action, required, indicator } of SITUATION_RULES) {
-      for (const focus of mentions[action]) {
-        const before = prose.slice(Math.max(0, focus.start - 48), focus.start);
-        if (requestIsNegated(prose, focus.start) || EN_NEGATED_REQUEST.test(before) ||
-            forbidden.some((span) => span.start <= focus.start && span.end >= focus.end)) continue;
-        if (action === 'money' && refusals.some((span) => span.start < focus.end && span.end > focus.start)) continue;
-
-        const closestTurn = mentions.contradiction.findLast(({ end }) => end <= focus.start && focus.start - end < 64);
-        const start = Math.max(closestTurn?.end ?? 0, focus.start - 92);
-        const end = focus.end + 130;
-        const supports = required.map((slot) => mentions[slot].filter((span) => span.end > start && span.start < end));
-        if (supports.some((spans) => !spans.length)) continue;
-
-        // The channel and the sensitive object must describe the request, not two independent later instructions.
-        record(indicator, [focus, ...supports.flat()].map(({ start, end }) => originalSpan(normalized, start, end)));
-      }
-    }
-  }
-
   const INDICATORS = {
     credentials: ['طلب بيانات حساسة', 'اجتمع ذكر رمز أو بيان حساس مع صيغة طلب أو مشاركة. تحقّق عبر القناة الرسمية.', 50],
     untrustedEntry: ['إدخال بيانات في وجهة غير مؤكدة', 'اجتمع ذكر بيانات حساسة مع إدخالها عبر رابط أو قناة تحتاج إلى تحقق.', 38],
@@ -410,7 +341,6 @@ const FraudAnalyzer = (() => {
     paymentSequence: ['دفعة أو تحويل مشروط', 'ارتبطت دفعة أو حوالة باستحقاق آخر أو بجهة استلام مختلفة. تحقّق من الشروط والمستفيد قبل الدفع.', 34],
     approvalRequest: ['اعتماد غير متوقّع لجهاز أو معاملة', 'ورد طلب موافقة مع جهاز أو إشعار أو معاملة غير مألوفة. افتح تطبيقك بنفسك للتحقق مما بدأته.', 36],
     technicalControl: ['طلب مشاركة تقنية أو تخفيف حماية', 'ارتبطت مشاركة الشاشة أو تخفيف الحماية بطلب من جهة أخرى. افحص صلاحيتها عبر مركز المساعدة المعتاد.', 37],
-    structuralLink: ['مؤشرات مشتبهة في رابط مضمّن', 'رصد فحص بنية الرابط علامات تستدعي التحقق. راجع الجهة من خلال التطبيق أو العنوان الذي تعرفه.', 29],
     link: ['رابط داخل النص', 'اقرأ اسم المضيف أو استخدم فاحص الروابط قبل فتحه.', 5]
   };
 
@@ -454,53 +384,6 @@ const FraudAnalyzer = (() => {
     return links.sort((a, b) => b.index - a.index);
   }
 
-  function assessEmbeddedLinks(raw, links, inspectLink, record) {
-    const result = { detected: links.length, checked: 0, alerts: 0, unassessable: 0, skipped: 0 };
-    if (typeof inspectLink !== 'function') {
-      result.skipped = links.length;
-      return result;
-    }
-
-    // Repeated addresses reserve one slot. Map entries and raw URLs stay inside this call.
-    const observations = new Map();
-    for (const link of [...links].reverse()) {
-      if (link.indicator === 'maskedLink') {
-        result.unassessable += 1;
-        continue;
-      }
-      const { start, end } = link.span;
-      const input = raw.slice(start, end).replace(/[.,!،؛؟]+$/u, '');
-      if (!observations.has(input)) {
-        if (observations.size >= MAX_LINK_CHECKS) {
-          result.skipped += 1;
-          continue;
-        }
-        let state = 'unassessable';
-        try {
-          const assessment = inspectLink(input);
-          if (assessment?.valid === true) {
-            state = ['medium', 'high'].includes(assessment.riskLevel) ? 'alert' : 'checked';
-          }
-        } catch {
-          // Keep message analysis usable if a link could not be assessed.
-        }
-        observations.set(input, state);
-      }
-
-      const state = observations.get(input);
-      if (state === 'unassessable') {
-        result.unassessable += 1;
-      } else {
-        result.checked += 1;
-        if (state === 'alert') {
-          result.alerts += 1;
-          record('structuralLink', [link.span]);
-        }
-      }
-    }
-    return result;
-  }
-
   function scanSpeechActs(prose, normalized, links, record) {
     const acts = {};
     for (const [name, pattern] of ACT_PATTERNS) {
@@ -511,7 +394,8 @@ const FraudAnalyzer = (() => {
     acts.webAddress = links.map(({ index, end }) => ({ start: index, end }));
 
     function requestIsDenied(request) {
-      return requestIsNegated(prose, request.start) || acts.protection.some((span) =>
+      const before = prose.slice(Math.max(0, request.start - 24), request.start);
+      return NEGATED_PREFIX.test(before) || acts.protection.some((span) =>
         span.start <= request.start && request.end <= span.end
       );
     }
@@ -596,7 +480,7 @@ const FraudAnalyzer = (() => {
     return matched;
   }
 
-  function analyzeMessage(raw, { inspectLink } = {}) {
+  function analyzeMessage(raw) {
     if (typeof raw !== 'string') return invalid('أدخل نص رسالة للفحص.');
     if (raw.length > MAX_MESSAGE_LENGTH) {
       return invalid(`الحد الأقصى للفحص ${MAX_MESSAGE_LENGTH} حرفاً. اختصر النص ثم أعد الفحص.`, true);
@@ -614,7 +498,6 @@ const FraudAnalyzer = (() => {
     }
 
     const embeddedLinks = findEmbeddedLinks(normalized);
-    const linkAssessment = assessEmbeddedLinks(raw, embeddedLinks, inspectLink, record);
     let prose = normalized.text;
     for (const link of embeddedLinks) {
       record(link.indicator, [link.span]);
@@ -637,16 +520,15 @@ const FraudAnalyzer = (() => {
     function scanMentions(clause) {
       const mentions = {};
       for (const [name, pattern] of ANALYSIS_PATTERNS) {
-        mentions[name] = Array.from(clause.text.matchAll(pattern))
-          .filter((match) => !DIRECT_REQUEST_MENTIONS.has(name) || !requestIsNegated(clause.text, match.index))
-          .filter((match) => name !== 'verificationBlock' || !temporalNegation(clause.text, match.index))
-          .map((match) => originalSpan(normalized, clause.index + match.index, clause.index + match.index + match[0].length));
+        mentions[name] = Array.from(clause.text.matchAll(pattern), (match) =>
+          originalSpan(normalized, clause.index + match.index, clause.index + match.index + match[0].length)
+        );
       }
       for (const name of Object.keys(CONCEPTS)) mentions[`sense_${name}`] = [];
       for (const match of clause.text.matchAll(WORD_PATTERN)) {
         const start = clause.index + match.index;
         const span = originalSpan(normalized, start, start + match[0].length);
-        const negated = requestIsNegated(clause.text, match.index);
+        const negated = NEGATED_PREFIX.test(clause.text.slice(Math.max(0, match.index - 24), match.index));
         for (const concept of localConcepts(match[0])) {
           if (!negated || !['request', 'payment', 'transfer'].includes(concept)) mentions[`sense_${concept}`].push(span);
         }
@@ -789,7 +671,6 @@ const FraudAnalyzer = (() => {
     }
 
     scanSpeechActs(prose, normalized, embeddedLinks, record);
-    scanSituations(prose, normalized, record);
 
     const indicators = [];
     let score = 0;
@@ -809,7 +690,7 @@ const FraudAnalyzer = (() => {
     return {
       valid: true, error: '', score,
       level: score >= HIGH_SCORE ? 'high' : score >= MEDIUM_SCORE ? 'medium' : 'low',
-      indicators, matches, truncated: false, linkAssessment
+      indicators, matches, truncated: false
     };
   }
 

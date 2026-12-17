@@ -59,25 +59,8 @@ function harness({ enabled = true, active = true, baseURI = 'https://work.exampl
   vm.runInNewContext(backupSource, { window, URL, ArrayBuffer, Int16Array, DataView, TextDecoder });
   const events = [];
   const session = window.LatenkhadeVoiceBackup.createSession({ onEvent: (event) => events.push({ ...event }) });
-  return { session, available: window.LatenkhadeVoiceBackup.isAvailable,
-    checkService: window.LatenkhadeVoiceBackup.checkService, calls, events, stream, timers };
+  return { session, available: window.LatenkhadeVoiceBackup.isAvailable, calls, events, stream, timers };
 }
-
-test('confirms the same-origin live service without preparing or uploading audio', async () => {
-  const ready = harness({ fetchResult: async () => new Response(null, {status: 204}) });
-  assert.equal(await ready.checkService(), true);
-  assert.equal(ready.calls.microphone, 0);
-  assert.equal(ready.calls.requests[0].url, 'https://work.example/site/api/voice/availability');
-  assert.equal(ready.calls.requests[0].options.method, 'GET');
-  assert.equal(ready.calls.requests[0].options.cache, 'no-store');
-  assert.equal(ready.calls.requests[0].options.body, undefined);
-
-  const stale = harness({ fetchResult: async () => new Response(null, {status: 404}) });
-  assert.equal(await stale.checkService(), false);
-  const staticSite = harness({ enabled: false });
-  assert.equal(await staticSite.checkService(), false);
-  assert.equal(staticSite.calls.requests.length, 0);
-});
 
 test('creates a bounded 16 kHz mono PCM16 WAV with the expected header and signed samples', () => {
   const wave = Buffer.from(encodeWave(Int16Array.from([-32768, -13, 0, 32767])));

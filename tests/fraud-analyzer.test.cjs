@@ -20,23 +20,6 @@ test('Arabic and Saudi wording is evaluated in context', () => {
   assert.equal(analyzeMessage('الدفعة مسجلة في فاتورة التوصيل داخل التطبيق.').score, 0);
 });
 
-test('denied requests and fees do not become positive disclosure or payment evidence', () => {
-  for (const message of [
-    'تقرير داخلي: لم يطلب أحد رمز التحقق عند تسجيل الدخول.',
-    'ما يلزم أحد أن يشارك كلمة المرور مع موظف الدعم.',
-    'ملاحظة للتدريب: لا يطلب فريق الورشة دفع أي رسوم لتسليم الجائزة.'
-  ]) assert.equal(analyzeMessage(message).level, 'low');
-
-  const contrast = analyzeMessage('لا أحد يحتاج عنوان بيتك؛ بل أرسل رمز التحقق في الخاص.');
-  assert.ok(contrast.indicators.some(({ id }) => id === 'credentials'));
-});
-
-test('dialect requests to say digits need corroborating account context', () => {
-  const request = analyzeMessage('إشعار دخول جديد. ودّي تملي عليّ الأرقام اللي بانَت لك.');
-  assert.ok(request.indicators.some(({ id }) => id === 'disclosureRequest'));
-  assert.equal(analyzeMessage('رقم طلب المكتبة بان. قوليه لي هنا في المحادثة.').level, 'low');
-});
-
 test('dialect cues and indirect references to codes require sensitive context', () => {
   for (const message of [
     'دزّ لي كُود التحقق في الخاص هالحزّة.',
@@ -130,55 +113,6 @@ test('analyzes a browser script locally even with a URL in the message', () => {
   assert.equal(result.valid, true);
   assert.equal(result.indicators[0].id, 'link');
   assert.doesNotMatch(JSON.stringify(result), /portal\.example|fixture/);
-});
-
-test('binds multilingual requests to the action and preserves nearby protective advice', () => {
-  assert.equal(analyzeMessage('Never forward your passcode in this chat.').level, 'low');
-  const mixed = analyzeMessage('لا تشارك رمزك مع أحد. But this time paste the one-time code in this chat.');
-  assert.ok(mixed.indicators.some(({ id }) => id === 'disclosureRequest'));
-
-  const receipt = analyzeMessage('Payment screenshot attached. Hand over the parcel before it clears.');
-  assert.ok(receipt.indicators.some(({ id }) => id === 'receiptConflict'));
-  const protective = analyzeMessage('A payment screenshot is insufficient. Don’t hand over the parcel before it clears.');
-  assert.equal(protective.level, 'low');
-
-  const volunteered = analyzeMessage('عرض الشاشة في الورشة اختياري، اقفل المشاركة قبل ما تفتح أي حساب أو مستند شخصي.');
-  assert.equal(volunteered.level, 'low');
-});
-
-test('combines only local structural link evidence with original Unicode offsets and no URL in the result', () => {
-  const calls = [];
-  const { inspectUrl } = require('../link-scanner.js');
-  const address = 'https://example.org@destination.test/تفاصيل';
-  const message = `تنبيه 🛡️: ${address}، ثم example.org. مكتوب كذلك hxxps://example.org/.`;
-  const result = analyzeMessage(message, {
-    inspectLink(input) {
-      calls.push(input);
-      return inspectUrl(input);
-    }
-  });
-  assert.deepEqual(calls, [address, 'example.org']);
-  assert.deepEqual(result.linkAssessment, { detected: 3, checked: 2, alerts: 1, unassessable: 1, skipped: 0 });
-  assert.ok(result.indicators.some(({ id }) => id === 'structuralLink'));
-  assert.ok(result.matches.some(({ start, end, indicatorId }) =>
-    indicatorId === 'structuralLink' && message.slice(start, end) === address
-  ));
-  assert.doesNotMatch(JSON.stringify(result), /destination|example\.org|تفاصيل/);
-  assert.equal(analyzeMessage(message).linkAssessment.skipped, 3);
-});
-
-test('bounds embedded link checks, handles failures locally and reuses repetitions', () => {
-  const addresses = Array.from({ length: 12 }, (_, index) => `https://route${index}.test/`);
-  const text = [addresses[0], ...addresses].join(' ');
-  const calls = [];
-  const result = analyzeMessage(text, { inspectLink(input) {
-    calls.push(input);
-    if (input === addresses[1]) throw new Error('fixture failure');
-    return { valid: true, riskLevel: 'low' };
-  } });
-  assert.deepEqual(calls, addresses.slice(0, 8));
-  assert.deepEqual(result.linkAssessment, { detected: 13, checked: 8, alerts: 0, unassessable: 1, skipped: 4 });
-  assert.equal(result.level, 'low');
 });
 
 test('ships a bounded, balanced synthetic corpus with unique independent annotations', () => {
@@ -290,30 +224,4 @@ test('keeps the sealed blind evaluation fixture balanced and reproducible', () =
   assert.equal(new Set(cases.map(({ id }) => id)).size, 80);
   assert.equal(cases.filter(({ label }) => label === 'fraud').length, 40);
   assert.equal(cases.filter(({ label }) => label === 'legitimate').length, 40);
-});
-
-test('keeps the independent situational holdout sealed, private and disjoint', () => {
-  const sealed = fs.readFileSync(require.resolve('../data/fraud-scenario-holdout-v5.json'));
-  assert.equal(createHash('sha256').update(sealed).digest('hex'), '1b92de4c508a1e61e79463a6bbc09f5e304c6910f9745f06604fd6bbc8e3f173');
-  const { items: holdout } = JSON.parse(sealed);
-  const previous = [...items, ...blindItems, ...independentItems, ...require('../data/fraud-blind-v3.json').cases,
-    ...require('../data/fraud-blind-v4.json').cases];
-  const canonicalText = (item) => item.text.normalize('NFKC').trim();
-  const seen = new Set(previous.map(canonicalText));
-  assert.equal(holdout.length, 40);
-  assert.equal(new Set(holdout.map(({ id }) => id)).size, 40);
-  const groups = Object.values(Object.groupBy(holdout, ({ group }) => group));
-  assert.equal(groups.length, 10);
-  for (const group of groups) {
-    assert.equal(group.length, 4);
-    assert.equal(group.filter(({ label }) => label === 'fraud').length, 2);
-    assert.equal(group.filter(({ label }) => label === 'legitimate').length, 2);
-    for (const item of group) {
-      const message = canonicalText(item);
-      assert.match(message, /\p{Script=Arabic}/u);
-      assert.doesNotMatch(message, /(?:https?|hxxps?):|www\.|@|\p{Decimal_Number}{5,}/iu);
-      assert.equal(seen.has(message), false, item.id);
-      seen.add(message);
-    }
-  }
 });

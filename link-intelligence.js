@@ -4,10 +4,6 @@ const LinkIntelligence = (() => {
   const MAX_BYTES = MAX_HASHES * 72 + 4096;
   const MAX_AGE_MS = 31 * 24 * 60 * 60 * 1000;
   const MAX_OBSERVATION_AGE_MS = 24 * 60 * 60 * 1000;
-  const MAX_OBSERVATIONS = 16;
-  const REPUTATION_STATUSES = ['match', 'alert', 'miss', 'reachable', 'no-alert', 'unreachable', 'unassessable', 'blocked', 'stale', 'unavailable'];
-  const BROKER_SOURCES = new Set(['google-safe-browsing-v5', 'phishtank', 'openphish', 'urlhaus-active', 'private-threat-lists']);
-  const GOOGLE_THREAT_TYPES = new Set(['MALWARE', 'SOCIAL_ENGINEERING', 'UNWANTED_SOFTWARE', 'POTENTIALLY_HARMFUL_APPLICATION']);
   const SHA256 = /^[a-f0-9]{64}$/;
   const IDENTIFIER = /^[a-z\d][a-z\d.\-+]{0,79}$/i;
   const UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
@@ -176,50 +172,6 @@ const LinkIntelligence = (() => {
     }
   }
 
-  // The release can pin one first-party file. This request never receives a link being checked.
-  async function loadDeploymentSnapshot({ baseUrl, expectedSha256, now } = {}) {
-    if (typeof expectedSha256 !== 'string' || !SHA256.test(expectedSha256) || !globalThis.crypto?.subtle) {
-      return closedSnapshot('unavailable');
-    }
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2500);
-    try {
-      const endpoint = new URL('assets/threat-snapshot.json', baseUrl);
-      const response = await fetch(endpoint, { signal: controller.signal, mode: 'same-origin',
-        referrerPolicy: 'no-referrer', credentials: 'omit', redirect: 'error', cache: 'no-store' });
-      const declared = response.headers.get('content-length');
-      if (!response.ok || !response.body || (declared !== null && Number(declared) > MAX_BYTES) ||
-          !/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '')) {
-        controller.abort();
-        return closedSnapshot('unavailable');
-      }
-      const reader = response.body.getReader();
-      const chunks = [];
-      let length = 0;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        length += value.byteLength;
-        if (length > MAX_BYTES) {
-          controller.abort();
-          return closedSnapshot('unavailable');
-        }
-        chunks.push(value);
-      }
-      const bytes = new Uint8Array(length);
-      let offset = 0;
-      for (const chunk of chunks) {
-        bytes.set(chunk, offset);
-        offset += chunk.byteLength;
-      }
-      return await openPinnedSnapshot(bytes, { expectedSha256, now });
-    } catch {
-      return closedSnapshot('unavailable');
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
   // The host application imports an authorized P-256 key and persists its minimum accepted sequence.
   async function openSignedSnapshot(bytes, { signature, publicKey, expectedSource, allowedLicense,
     minimumSequence, now } = {}) {
@@ -290,44 +242,6 @@ const LinkIntelligence = (() => {
     return result;
   }
 
-  // Only the first-party adapters call this after validating a response over the configured origin.
-  function attestBrokerEvidence(raw, input, { now } = {}) {
-    const source = input?.source;
-    if (!BROKER_SOURCES.has(source)) return null;
-    const key = canonicalLinkKey(raw);
-    const status = input.status;
-    const google = source === 'google-safe-browsing-v5';
-    const report = (value, details = {}, isFresh) => {
-      const record = Object.freeze({ ...evidence('external', value, source), ...details });
-      verifiedEvidence.set(record, { key, isFresh });
-      return record;
-    };
-    if (status === 'not-checked') return report(status);
-    if (source === 'private-threat-lists') return report('unavailable');
-    if (status === 'unassessable') return report(status);
-    if (!key || !['match', 'alert', 'miss', 'stale'].includes(status)) return report('unavailable');
-    if (status === 'stale') return report('stale');
-    const clock = evidenceClock(now);
-    const created = utcMillis(input.observedAt ?? input.checkedAt);
-    const expires = utcMillis(input.expiresAt);
-    const cap = google ? 30 * 60 * 1000 : MAX_AGE_MS;
-    if (!Number.isFinite(created) || !Number.isFinite(expires) || expires <= created ||
-        created > clock() || expires - created > cap) return report('unavailable');
-    const isFresh = trackFreshness(clock, created, expires);
-    const details = { observedAt: input.observedAt ?? input.checkedAt, expiresAt: input.expiresAt };
-    if (!isFresh()) return report('stale', details);
-    if (google && (status === 'match' || status === 'alert')) {
-      const scope = input.scope;
-      const types = input.threatTypes;
-      if (!['exact', 'broader'].includes(scope) || !Array.isArray(types) || !types.length ||
-          types.length > GOOGLE_THREAT_TYPES.size || !types.every((type) => GOOGLE_THREAT_TYPES.has(type))) {
-        return report('unavailable');
-      }
-      return report('alert', { ...details, scope, threatTypes: Object.freeze([...new Set(types)]) }, isFresh);
-    }
-    return report(status, details, isFresh);
-  }
-
   function acceptedEvidence(kind, input, key, allowTest) {
     if (!input || input.kind !== kind || (input.scope === 'test' && allowTest !== true)) return evidence(kind, 'not-checked');
     if (kind === 'model') {
@@ -349,67 +263,26 @@ const LinkIntelligence = (() => {
     return evidence(kind, input.status === 'not-checked' ? 'not-checked' : 'unavailable');
   }
 
-  function combineEvidence(structural, { url, snapshot, model, external, destination, content,
-    observations = [], allowTest = false } = {}) {
+  function combineEvidence(structural, { url, snapshot, model, external, destination, content, allowTest = false } = {}) {
     const valid = structural?.valid === true;
-    const sources = { snapshot, external, destination, content };
-    const key = url ? canonicalLinkKey(url) : null;
-    const observationsBySource = new Map();
-    for (const [kind, input] of Object.entries(sources)) {
-      if (input) addObservation(kind, input);
-    }
-    if (Array.isArray(observations) && observations.length <= MAX_OBSERVATIONS) {
-      for (const input of observations) {
-        if (Object.hasOwn(sources, input?.kind)) addObservation(input.kind, input);
-      }
-    }
-    function addObservation(kind, input) {
-      const checked = acceptedEvidence(kind, input, key, allowTest);
-      if (checked.status === 'not-checked') return;
-      const identity = `${kind}:${checked.source ?? ''}`;
-      const previous = observationsBySource.get(identity);
-      const created = (item) => utcMillis(item.observedAt ?? item.generatedAt);
-      const recent = created(checked);
-      const earlier = previous && created(previous);
-      if (!previous || recent > earlier || (!Number.isFinite(earlier) && Number.isFinite(recent)) ||
-          (recent === earlier && (checked.sequence ?? 0) > (previous.sequence ?? 0))) {
-        observationsBySource.set(identity, checked);
-      }
-    }
-    const audit = Object.freeze([...observationsBySource.values()]);
-    const summarize = (kind) => {
-      const entries = audit.filter((item) => item.kind === kind);
-      for (const status of REPUTATION_STATUSES) {
-        const entry = entries.find((item) => item.status === status);
-        if (entry) return entry;
-      }
-      return evidence(kind, 'not-checked');
-    };
+    const key = snapshot || external || destination || content ? canonicalLinkKey(url) : null;
     const layers = Object.freeze({
       structural: evidence('structural', !valid ? 'unassessable' :
         ['medium', 'high'].includes(structural.riskLevel) ? 'alert' : 'no-alert'),
-      snapshot: summarize('snapshot'),
+      snapshot: acceptedEvidence('snapshot', snapshot, key, allowTest),
       model: acceptedEvidence('model', model, null, allowTest),
-      external: summarize('external'),
-      destination: summarize('destination'),
-      content: summarize('content')
+      external: acceptedEvidence('external', external, key, allowTest),
+      destination: acceptedEvidence('destination', destination, key, allowTest),
+      content: acceptedEvidence('content', content, key, allowTest)
     });
     let verdict = 'unknown';
-    let severity = 'insufficient';
-    if (!valid) {
-      verdict = 'unassessable';
-      severity = 'unassessable';
-    } else if (layers.snapshot.status === 'match' || layers.external.status === 'match') {
-      verdict = 'known-threat';
-      severity = 'confirmed';
-    } else if ([layers.structural, layers.model, layers.external, layers.content].some((layer) => layer.status === 'alert')) {
+    if (!valid) verdict = 'unassessable';
+    else if (layers.snapshot.status === 'match' || layers.external.status === 'match') verdict = 'known-threat';
+    else if ([layers.structural, layers.model, layers.external, layers.content].some((layer) => layer.status === 'alert')) {
       verdict = 'suspicious';
-      const scopedGoogleHit = audit.some((entry) => entry.source === 'google-safe-browsing-v5' &&
-        entry.status === 'alert' && entry.scope === 'exact');
-      severity = structural.riskLevel === 'high' || scopedGoogleHit ? 'high' : 'review';
     }
     return Object.freeze({
-      verdict, severity, layers, observations: audit,
+      verdict, layers,
       alert: verdict === 'known-threat' || verdict === 'suspicious' || Boolean(structural?.suspiciousFormat)
     });
   }
@@ -472,8 +345,8 @@ const LinkIntelligence = (() => {
     });
   }
 
-  return Object.freeze({ canonicalLinkKey, digestLinkKey, openSnapshot, openPinnedSnapshot, openSignedSnapshot,
-    loadDeploymentSnapshot, combineEvidence, attestBrokerEvidence, attestTestEvidence, createMockReputationClient });
+  return Object.freeze({ canonicalLinkKey, digestLinkKey, openSnapshot, openPinnedSnapshot, openSignedSnapshot, combineEvidence,
+    attestTestEvidence, createMockReputationClient });
 })();
 
 if (typeof module === 'object' && module.exports) {
