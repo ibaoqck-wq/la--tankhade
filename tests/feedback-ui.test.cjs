@@ -9,12 +9,13 @@ const worker = readFileSync(join(root, 'sw.js'), 'utf8');
 
 test('brand presents the exact requested name with an enlarged initial and no separate badge', () => {
   assert.doesNotMatch(html, /class="brand-badge"/);
-  assert.match(html, /class="brand-title"><span class="brand-initial">ل<\/span>اتنخدع<\/div>/);
+  assert.match(html, /class="brand-title">لاتنخدع<\/div>/);
+  assert.match(css, /\.brand-title::after\s*\{[^}]*position:\s*absolute/);
 });
 
 test('scan actions have distinct purpose while retaining existing event handler IDs', () => {
   assert.match(html, /id="checkLinkBtn"[^>]+>🔎 افحص الرابط المكتوب/);
-  assert.match(html, /id="primaryPasteBtn"[^>]+>📋 لصق من الحافظة وفحص/);
+  assert.match(html, /id="primaryPasteBtn"[^>]+>📋 الصق من الحافظة وافحص/);
 });
 test('challenge uses a clear question and avoids assurances of safety', () => {
   assert.match(html, /هل في الرسالة علامة احتيال؟/);
@@ -39,7 +40,8 @@ test('places prize, fee, and verification guidance next to the scan result', () 
   assert.doesNotMatch(warning, /href=|\bhttp/);
 });
 test('PWA cache version is advanced for the UI release', () => {
-  assert.match(worker, /const shellVersion = 31;/);
+  assert.match(worker, /const shellVersion = 32;/);
+  assert.match(html, /<meta name="latenkhade-shell-version" content="32"\s*\/?>/);
 });
 
 test('white background is consistent on every section and theme cannot turn dark', () => {
@@ -58,10 +60,11 @@ test('white background is consistent on every section and theme cannot turn dark
 });
 
 test('refreshed white interface loads latest assets even under a legacy worker', () => {
-  for (const asset of ['styles.css', 'experience.css', 'community.css', 'experience.js', 'pwa.js']) {
-    assert.ok(html.includes(`"${asset}?v=31"`), asset);
-  }
-  assert.match(html, /id="refreshSiteLink"[^>]*href="\.\/\?site-refresh=31"/);
+  const paths = [...html.matchAll(/<script src="([^"]+)"|<link rel="stylesheet" href="([^"]+)"/g)]
+    .map(([, script, style]) => script ?? style);
+  assert(paths.length >= 20);
+  assert(paths.every((url) => /^assets\/vendor\/tldts-[\d.]+\.umd\.min\.js$/.test(url) || url.endsWith('?v=32')));
+  assert.match(html, /id="refreshSiteLink"[^>]*href="\.\/\?site-refresh=32"/);
 });
 
 test('voice command gives a dictated-text fallback and explains mic limitations', () => {
@@ -69,7 +72,7 @@ test('voice command gives a dictated-text fallback and explains mic limitations'
   assert.match(html, /id="voiceCommandText"[^>]*maxlength="80"/);
   assert.match(html, /id="voiceCommandRunBtn"[^>]*>نفّذ الأمر المكتوب/);
   assert.match(html, /id="voiceCommandStatus"[^>]*aria-live="polite"/);
-  assert.match(html, /src="accessibility\.js\?v=31" defer/);
+  assert.match(html, /src="accessibility\.js\?v=32" defer/);
   assert.match(html, /id="voiceBackupConsent"[^>]*hidden/);
   assert.match(behavior, /'audio-capture'/);
   assert.match(behavior, /'network'/);
@@ -95,7 +98,7 @@ test('Saudi commands include recognition correction for ابحث الرابط', 
 });
 
 test('voice intent parser is explicitly versioned to avoid stale cached recognition logic', () => {
-  assert.ok(html.includes('src="voice-commands.js?v=31" defer'));
+  assert.ok(html.includes('src="voice-commands.js?v=32" defer'));
   const voice = readFileSync(join(root, 'voice-commands.js'), 'utf8');
   assert.match(voice, /repeatedIntentFor/);
 });

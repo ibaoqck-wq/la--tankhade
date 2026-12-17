@@ -87,9 +87,12 @@ class FlaskSecurityTests(unittest.TestCase):
         self.assertEqual(response.headers["Cache-Control"], "private, no-store")
         with closing(sqlite3.connect(self.database)) as db:
             self.assertIsNone(db.execute("SELECT name FROM sqlite_master WHERE name = 'assessments'").fetchone())
-            totals = db.execute("SELECT * FROM assessment_totals").fetchone()
-        self.assertEqual(totals, (1, 6, 300, 385, 374, 400, 3))
-        self.assertEqual(self.client.get("/api/metrics").get_json()["total_participants"], 6)
+            totals = db.execute("SELECT * FROM assessment_recorded_totals").fetchone()
+        self.assertEqual(totals, (1, 1, 0, 0, 0, 0, 1))
+        metrics = self.client.get("/api/metrics").get_json()
+        self.assertEqual(metrics["total_participants"], 1)
+        self.assertEqual(metrics["avg_pre"], 0)
+        self.assertNotIn("legacy_metrics", metrics)
 
     @unittest.skipIf(os.name == "nt", "POSIX permission modes are unavailable on Windows")
     def test_new_database_directory_and_file_are_private(self):
@@ -104,7 +107,7 @@ class FlaskSecurityTests(unittest.TestCase):
         self.database.chmod(0o644)
         response = self.client.get("/api/metrics")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.get_json()["total_participants"], 5)
+        self.assertEqual(response.get_json()["total_participants"], 0)
         self.assertEqual(self.database.stat().st_mode & 0o777, 0o600)
 
     @unittest.skipIf(os.name == "nt", "Symlinks can require extra privileges on Windows")
@@ -219,25 +222,53 @@ class FlaskSecurityTests(unittest.TestCase):
                 "VALUES (40, 60, 50, 0, '2000-01-01 00:00:00')"
             )
         metrics = self.client.get("/api/metrics").get_json()
-        self.assertEqual(metrics["total_participants"], 1)
-        self.assertEqual(metrics["avg_retention"], 75)
+        self.assertEqual(metrics["total_participants"], 0)
+        self.assertEqual(metrics["legacy_metrics"], {"total_participants": 1, "avg_pre": 40,
+                         "avg_post": 60, "avg_challenge": 50})
         response = self.client.post("/api/assessments", json={"pre_score": 70, "post_score": 90})
         self.assertEqual(response.status_code, 201)
         with closing(sqlite3.connect(self.database)) as db:
-            rows = db.execute("SELECT retention_score, created_at FROM assessments ORDER BY id").fetchall()
-        self.assertEqual(rows, [(75, "2000-01-01 00:00:00")])
+            rows = db.execute("SELECT pre_score, post_score, created_at FROM assessments ORDER BY id").fetchall()
+            columns = [row[1] for row in db.execute("PRAGMA table_info(assessments)")]
+        self.assertEqual(rows, [(40, 60, "2000-01-01 00:00:00")])
+        self.assertNotIn("retention_score", columns)
         restarted_metrics = self.make_app().test_client().get("/api/metrics").get_json()
-        self.assertEqual(restarted_metrics["total_participants"], 2)
-        self.assertEqual(restarted_metrics["avg_retention"], 82.5)
+        self.assertEqual(restarted_metrics["total_participants"], 1)
+        self.assertEqual(restarted_metrics["avg_retention"], 90)
+        self.assertEqual(restarted_metrics["legacy_metrics"], metrics["legacy_metrics"])
 
-    def test_two_app_workers_initialize_samples_once(self):
+    def test_old_aggregates_remain_unclassified_and_new_scores_are_separate(self):
+        self.database.parent.mkdir()
+        old = (1, 6, 370, 475, 454, 460, 3)
+        with closing(sqlite3.connect(self.database)) as db, db:
+            db.execute(
+                """CREATE TABLE assessment_totals (
+                    id INTEGER PRIMARY KEY, submissions INTEGER, pre_total INTEGER, post_total INTEGER,
+                    retention_total INTEGER, challenge_total INTEGER, senior_total INTEGER
+                )"""
+            )
+            db.execute("INSERT INTO assessment_totals VALUES (?, ?, ?, ?, ?, ?, ?)", old)
+        first = self.client.get("/api/metrics").get_json()
+        self.assertEqual(first["total_participants"], 0)
+        self.assertEqual(first["avg_pre"], 0)
+        self.assertEqual(first["legacy_metrics"]["total_participants"], 6)
+        self.assertEqual(first["legacy_metrics"]["avg_pre"], 61.7)
+        self.assertEqual(self.client.post("/api/assessments", json={"pre_score": 40, "post_score": 60}).status_code, 201)
+        restarted = self.make_app().test_client().get("/api/metrics").get_json()
+        self.assertEqual(restarted["total_participants"], 1)
+        self.assertEqual(restarted["avg_pre"], 40)
+        self.assertEqual(first["legacy_metrics"], restarted["legacy_metrics"])
+        with closing(sqlite3.connect(self.database)) as db:
+            self.assertEqual(db.execute("SELECT * FROM assessment_totals").fetchone(), old)
+
+    def test_two_app_workers_initialize_empty_metrics_consistently(self):
         clients = [self.make_app().test_client(), self.make_app().test_client()]
 
         def get_metric_count(client):
             return client.get("/api/metrics").get_json()["total_participants"]
 
         with ThreadPoolExecutor(max_workers=2) as executor:
-            self.assertEqual(list(executor.map(get_metric_count, clients)), [5, 5])
+            self.assertEqual(list(executor.map(get_metric_count, clients)), [0, 0])
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ import threading
 import unicodedata
 from urllib.parse import urlsplit
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
 
 
@@ -102,6 +102,11 @@ def secure_origin(value):
         return False
 
 
+def voice_available_for_request():
+    origin = current_app.extensions.get("local_voice")
+    return bool(origin and request.is_secure and request.host_url.rstrip("/") == origin)
+
+
 def register_voice(app, rate_limiter_factory):
     if not app.config.get("VOICE_ENABLED", os.environ.get("VOICE_ENABLED") == "1"):
         return
@@ -119,9 +124,16 @@ def register_voice(app, rate_limiter_factory):
     active_request = threading.Lock()
     rate_limiter = rate_limiter_factory(3, 20)
 
+    @voice.get("/api/voice/availability")
+    def availability():
+        if (not voice_available_for_request() or request.headers.get("Origin") not in (None, origin)
+                or request.headers.get("Sec-Fetch-Site") not in (None, "same-origin")):
+            return "", 404
+        return "", 204
+
     @voice.post("/api/voice/transcribe")
     def transcribe():
-        if (not request.is_secure or request.headers.get("Origin") != origin
+        if (not voice_available_for_request() or request.headers.get("Origin") != origin
                 or request.headers.get("Sec-Fetch-Site") not in (None, "same-origin")):
             return jsonify(error="voice-origin-rejected"), 403
         if request.headers.get("X-Voice-Consent") != "1":
@@ -160,4 +172,4 @@ def register_voice(app, rate_limiter_factory):
             active_request.release()
 
     app.register_blueprint(voice)
-    app.extensions["local_voice"] = True
+    app.extensions["local_voice"] = origin

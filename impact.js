@@ -17,17 +17,17 @@
     exposure: ['محاولات الاحتيال خلال 30 يوماً', { none: 'لا توجد', one: 'مرة واحدة', multiple: 'أكثر من مرة', unsure: 'غير متأكد' }]
   };
   const ERRORS = {
-    invalid: 'أكمل الحقول المطلوبة واختر الموافقة قبل إرسال المشاركة.',
+    invalid: 'أكمل الحقول المطلوبة وحدّد خانة الموافقة قبل حفظ الإجابة.',
     code: 'أنشئ رمز مشاركة أو أدخل رمزاً صحيحاً.',
     calendar: 'تحقّق من تاريخ الجهاز. تاريخ هذه المرحلة يسبق تاريخ التقييم القبلي.',
     already_recorded: 'سبق تسجيل إجابة لهذه المرحلة أو لهذا الاستبيان بالرمز نفسه.',
     pre_required: 'سجّل التقييم القبلي بهذا الرمز أولاً.',
     post_required: 'سجّل التقييم البعدي بهذا الرمز أولاً.',
-    followup_window: 'متابعة هذا الرمز متاحة في فترة 21–28 يوماً بعد التقييم البعدي.',
+    followup_window: 'يمكنك متابعة التقييم بهذا الرمز بعد مرور 21 إلى 28 يوماً على التقييم البعدي.',
     rate: 'تكررت المحاولات. انتظر قليلاً ثم أعد المحاولة.',
     storage: 'تعذّر استخدام تخزين هذا المتصفح للدراسة.',
     capacity: 'بلغ تخزين الدراسة في هذا المتصفح حده.',
-    connection: 'تعذّر الاتصال بخادم الدراسة. أعد المحاولة بعد التحقق من الاتصال.',
+    connection: 'تعذّر الاتصال بخادم الدراسة. تحقّق من اتصالك بالإنترنت ثم أعد المحاولة.',
     crypto: 'يتطلب إنشاء الرمز والتحقق منه متصفحاً حديثاً واتصالاً آمناً.'
   };
 
@@ -252,7 +252,7 @@
     let dashboardVersion = 0;
 
     get('context').textContent = shared
-      ? 'يحفظ خادم الدراسة درجات التقييم وإفادات التحقق بخطوتين واختيارات الاستبيان. يربط مراحل التقييم ببصمة مشتقة من الرمز، ويعرض مؤشرات مجمّعة. يمكنك المتابعة من أي جهاز بالرمز نفسه.'
+      ? 'يحفظ خادم الدراسة درجات التقييم وإفادات التحقق بخطوتين واختيارات الاستبيان. يربط مراحل التقييم ببصمة مشتقة من الرمز، ويعرض النتائج مجمّعة. يمكنك المتابعة من أي جهاز بالرمز نفسه.'
       : 'تُحفظ الإجابات في هذا المتصفح فقط. استخدم المتصفح نفسه عند العودة. يؤدي مسح بيانات الموقع من المتصفح إلى فقد المشاركات المحلية.';
 
     get('new-code').addEventListener('click', () => {
@@ -405,25 +405,25 @@
       metrics.replaceChildren(node('h4', 'السلوك في المواقف المحاكية'));
       needs.replaceChildren(node('h4', 'احتياجات التوعية'));
       const show = (parent, group, title, count, value, display, unit = 'عدد') => {
-        parent.append(node('p', `${title} — ${display}`));
+        parent.append(node('p', `${title}، ${display}`));
         rows.push([group, title, count, value, unit]);
       };
       for (const [phase, count] of Object.entries(data.phases)) {
         if (count !== null) show(metrics, 'سلوك', `التقييم ${PHASES[phase]}`, count, count, `${count} مشاركة`);
       }
-      for (const [pair, label] of [[data.postPair, 'التغير القبلي إلى البعدي'], [data.followupPair, 'التغير القبلي إلى المتابعة']]) {
+      for (const [pair, label] of [[data.postPair, 'التغيّر من التقييم القبلي إلى البعدي'], [data.followupPair, 'التغيّر من التقييم القبلي إلى المتابعة']]) {
         if (!pair) continue;
         const finalScore = pair.followup ?? pair.post;
         const change = Math.round((finalScore - pair.pre) * 100) / 100;
-        const postAverage = pair.followup === undefined ? '' : ` · المتوسط البعدي ${pair.post} من 3`;
-        const display = `من ${pair.pre} إلى ${finalScore} من 3${postAverage} · التغير ${change} · ${pair.n} مشاركاً مطابقاً`;
+        const postAverage = pair.followup === undefined ? '' : `، والمتوسط البعدي ${pair.post} من 3`;
+        const display = `من ${pair.pre} إلى ${finalScore} من 3${postAverage}، بفارق ${change} لدى ${pair.n} من المشاركين الذين ربطوا مراحل تقييمهم برمز المشاركة`;
         show(metrics, 'سلوك', label, pair.n, change, display, 'درجة من 3');
         rows.push(['سلوك', `${label} — المتوسط القبلي`, pair.n, pair.pre, 'درجة من 3']);
         if (pair.followup !== undefined) rows.push(['سلوك', `${label} — المتوسط البعدي`, pair.n, pair.post, 'درجة من 3']);
         rows.push(['سلوك', `${label} — المتوسط في المرحلة الأخيرة`, pair.n, finalScore, 'درجة من 3']);
       }
-      if (!rows.length) metrics.append(node('p', 'البيانات المتاحة أقل من حد عرض النتائج.'));
-      metrics.append(node('h4', 'التفعيل الفعلي للتحقق بخطوتين حسب إفادات المشاركين'));
+      if (!rows.length) metrics.append(node('p', 'ستظهر النتائج عند اكتمال الحد الأدنى من المشاركات.'));
+      metrics.append(node('h4', 'إفادات المشاركين عن تفعيل التحقق بخطوتين'));
       for (const [phase, report] of Object.entries(data.twoFactor)) {
         if (!report) continue;
         const rate = Math.round(100 * report.activated / report.n);
@@ -433,7 +433,7 @@
       }
       if (Object.values(data.twoFactor).every((report) => !report)) metrics.append(node('p', 'سيظهر المؤشر بعد توفر عدد كافٍ من الإفادات.'));
       if (!data.needs) {
-        needs.append(node('p', 'عدد إجابات الاستبيان أقل من حد عرض النتائج.'));
+        needs.append(node('p', 'ستظهر نتائج الاستبيان عند اكتمال الحد الأدنى من الإجابات.'));
       } else {
         show(needs, 'استبيان', 'إجابات الاستبيان', data.needs.n, data.needs.n, `${data.needs.n} إجابة`);
         for (const [key, [title, labels]] of Object.entries(NEED_FIELDS)) {
@@ -446,8 +446,8 @@
         }
       }
       const basis = shared ? 'مشاركات خادم الدراسة' : 'المشاركات المحفوظة في هذا المتصفح';
-      const period = data.asOf === null ? 'بانتظار اعتماد أول تقرير مجمّع.' : `حتى ${data.asOf} بتوقيت الرياض.`;
-      dashboardStatus.textContent = `${basis}. ${period} يبدأ العرض من ${data.minimumGroup} مشاركات وفق قواعد الخصوصية. بيانات الدراسة مستقلة عن الأرقام التوضيحية في لوحة الأثر.`;
+      const period = data.asOf === null ? 'لم يصدر تقرير مجمّع بعد.' : `تشمل النتائج المشاركات المسجّلة حتى ${data.asOf} بتوقيت الرياض.`;
+      dashboardStatus.textContent = `${basis}. ${period} يبدأ العرض من ${data.minimumGroup} مشاركات لحماية الخصوصية. نتائج الدراسة منفصلة عن درجات التدريب والبيانات النموذجية.`;
       exportRows = rows.map((row) => [basis, data.asOf, ...row]);
       download.disabled = exportRows.length === 0;
     }

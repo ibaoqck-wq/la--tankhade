@@ -628,5 +628,20 @@ main > section { scroll-margin-top:6rem; }
 .section-title { line-height:1.5; text-wrap:balance; }
 main button.btn, main a.btn { min-height:44px; }
 
-/* Enlarged initial, kept inline to preserve the Arabic word. */
-.brand-title .brand-initial { font-size: 1.45em; line-height: 1; font-weight: 800; }
+/* Cairo shapes the word as one run. This accent extends its rightmost lam stem. */
+.brand-title {
+  display: inline-block;
+  position: relative;
+}
+
+.brand-title::after {
+  position: absolute;
+  inset-inline-start: .069em;
+  inset-block-start: .045em;
+  inline-size: .149em;
+  block-size: .31em;
+  border-radius: .04em .04em 0 0;
+  background: currentColor;
+  pointer-events: none;
+  content: '';
+}

@@ -78,6 +78,8 @@ class SiteHandler(SimpleHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path in (PREFIX, PREFIX + 'index.html'):
             source = (ROOT / 'index.html').read_text(encoding='utf-8')
+            source = re.sub(r'(<meta name="latenkhade-shell-version" content="|\?v=|\?site-refresh=)(\d+)',
+                            lambda match: match[1] + str(int(match[2]) + self.server.release - 1), source)
             marker = f'<meta name="test-shell-release" content="{self.server.release}" />'
             if self.server.voice_enabled:
                 marker += '<meta name="voice-api" content="enabled" />'
@@ -88,6 +90,8 @@ class SiteHandler(SimpleHTTPRequestHandler):
                             lambda match: f'const shellVersion = {int(match[1]) + self.server.release - 1};',
                             source, flags=re.MULTILINE)
             self.send_preview(source, 'application/javascript')
+        elif path == self.server.failed_shell_asset:
+            self.send_error(503)
         else:
             super().do_GET()
 
@@ -114,6 +118,7 @@ def serve_site(*, voice_enabled=False):
         server.unexpected_posts = []
         server.release = 1
         server.voice_enabled = voice_enabled
+        server.failed_shell_asset = ''
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
@@ -171,6 +176,9 @@ def check_accessibility(page):
     page.evaluate("mockVoices.push({lang: 'ar-SA', localService: true})")
     page.locator('#resultVoiceSpeed').select_option('0.75')
     page.locator('#readResultVoiceBtn').click()
+    expect(page.locator('#resultVoiceStatus')).to_contain_text('بانتظار بدء القراءة')
+    page.evaluate('mockSpoken.at(-1).onstart()')
+    expect(page.locator('#resultVoiceStatus')).to_contain_text('بدأت قراءة ملخّص النتيجة')
     page.locator('#repeatResultVoiceBtn').click()
     assert page.evaluate('mockSpoken.map((item) => [item.rate, item.voice.localService])') == [[0.75, True], [0.75, True]]
     spoken_url = page.evaluate('mockSpoken.at(-1).text')
@@ -196,11 +204,11 @@ def check_accessibility(page):
         page.locator('#simpleScanInput').fill('https://pti.saso.gov.sa/')
         page.locator('#simpleScanBtn').click()
         expect(page.locator('#simpleScanResult')).to_contain_text('الفحص الفني الدوري للمركبات')
-        expect(page.locator('#simpleScanResult')).to_contain_text('المضيف الرسمي المدرج pti.saso.gov.sa')
+        expect(page.locator('#simpleScanResult')).to_contain_text('اسم النطاق الرسمي المدرج pti.saso.gov.sa')
         page.locator('#readResultVoiceBtn').click()
         spoken_identity = page.evaluate('mockSpoken.at(-1).text')
         assert 'الفحص الفني الدوري للمركبات' in spoken_identity
-        assert 'المضيف الرسمي المدرج pti.saso.gov.sa' in spoken_identity
+        assert 'اسم النطاق الرسمي المدرج pti.saso.gov.sa' in spoken_identity
         assert 'لم تُفحص السمعة الخارجية' in spoken_identity
 
     page.locator('.senior-exit').click()
@@ -279,7 +287,26 @@ def check_update(page, context, url, server):
     context.set_offline(False)
     marker = page.locator('meta[name="test-shell-release"]')
     expect(marker).to_have_attribute('content', '1')
+    page.evaluate('''async () => {
+      window.installStatesForTest = [];
+      const registration = await navigator.serviceWorker.getRegistration();
+      registration.addEventListener('updatefound', () => {
+        const worker = registration.installing;
+        worker?.addEventListener('statechange', () => window.installStatesForTest.push(worker.state));
+      });
+    }''')
     server.release = 2
+    server.failed_shell_asset = PREFIX + 'styles.css'
+    page.evaluate('async () => (await navigator.serviceWorker.getRegistration()).update()')
+    page.wait_for_function("() => window.installStatesForTest.includes('redundant')", timeout=15_000)
+    expect(page.locator('#pwaUpdateBtn')).to_be_hidden()
+    expect(marker).to_have_attribute('content', '1')
+    context.set_offline(True)
+    expect(page.locator('#urlInput')).to_be_visible()
+    assert page.reload(wait_until='load').ok
+    expect(marker).to_have_attribute('content', '1')
+    context.set_offline(False)
+    server.failed_shell_asset = ''
     page.evaluate('async () => (await navigator.serviceWorker.getRegistration()).update()')
     update = page.locator('#pwaUpdateBtn')
     expect(update).to_be_visible(timeout=15_000)
@@ -299,7 +326,11 @@ def check_update(page, context, url, server):
     expect(update).to_be_hidden()
     await_worker(page)
 
-    page.evaluate('async () => Promise.all((await caches.keys()).map((name) => caches.delete(name)))')
+    page.evaluate('''async () => {
+      const shell = (await caches.keys()).find((name) => name.startsWith('la-tankhade-shell:'));
+      const cache = await caches.open(shell);
+      await cache.delete(new URL('styles.css', location.href));
+    }''')
     context.set_offline(True)
     assert page.reload(wait_until='load').status == 503
     expect(page.locator('h1')).to_have_text('لا يوجد اتصال')

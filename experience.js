@@ -4,6 +4,33 @@
   document.documentElement.dataset.theme = 'light';
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#ffffff');
 
+  // Keep the packaged app's allowlist intact while updating official web references.
+  if (!document.querySelector('script[src="native-bridge.js"]')) {
+    for (const link of document.querySelectorAll('a[data-web-route]')) {
+      link.href = link.dataset.webRoute;
+      if (link.dataset.webLabel) link.textContent = link.dataset.webLabel;
+      const websiteReference = link.closest('[data-web-only]');
+      if (websiteReference) websiteReference.hidden = false;
+    }
+  }
+
+  const loadNote = $('site-load-note');
+  const scannerMissing = typeof LinkScanner === 'undefined' || typeof LinkIntelligence === 'undefined' ||
+    typeof handleUrlAnalysis !== 'function';
+  const styleMissing = [...document.querySelectorAll('link[rel="stylesheet"]')].some((link) => {
+    try {
+      return !link.sheet?.cssRules.length;
+    } catch (_) {
+      return true;
+    }
+  });
+  if (loadNote && (scannerMissing || styleMissing)) {
+    loadNote.textContent = scannerMissing
+      ? 'تعذّر تحميل أداة فحص الروابط. أعد تحميل الصفحة، أو تحقّق من الجهة عبر قناة تعرفها.'
+      : 'تعذّر تحميل بعض ملفات التنسيق. يمكنك استخدام الفاحص وقراءة الإرشادات.';
+    loadNote.hidden = false;
+  }
+
   const menu = $('site-menu-toggle');
   const navigation = $('site-navigation');
   const compact = matchMedia('(max-width: 56rem)');
@@ -46,9 +73,9 @@
   if (!tour?.showModal) return;
 
   const steps = [
-    ['ابدأ بالرابط', 'انسخ الرابط من الرسالة والصقه في الفاحص. تظهر المؤشرات على جهازك.'],
-    ['اقرأ المؤشرات', 'اطّلع على السبب من تفاصيل النتيجة. تحقّق من الجهة عبر قناة تعرفها حتى عند انخفاض المؤشرات.'],
-    ['اختر طريقة المساعدة', 'تتيح الواجهة المبسّطة أزراراً أكبر وقراءة النتيجة عندما يتوفر صوت عربي محلي.']
+    ['ابدأ بالرابط', 'انسخ الرابط من الرسالة والصقه في الفاحص. يعرض لك الموقع ما رصده في الرابط.'],
+    ['اقرأ المؤشرات', 'افتح تفاصيل النتيجة لتعرف سبب التنبيه. تحقّق من الجهة عبر قناة تعرفها حتى إذا لم تجد مؤشرات واضحة.'],
+    ['جرّب الواجهة المبسّطة', 'في الواجهة المبسّطة أزرار أكبر. يمكنك سماع النتيجة إذا كان جهازك يحتوي على صوت عربي.']
   ];
   const heading = $('tour-title');
   const next = $('tour-next');

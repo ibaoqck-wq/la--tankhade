@@ -5,7 +5,7 @@ const workerScript = new URL('sw.js', scope);
 const trainingAssets = new URL('assets/training/', scope);
 const cachePrefix = `la-tankhade-shell:${scope.href}:`;
 // Increment the version when releasing any of the cached shell files.
-const shellVersion = 31;
+const shellVersion = 32;
 const cacheName = `${cachePrefix}${shellVersion}`;
 const shellFiles = [
   'index.html',
@@ -58,10 +58,9 @@ const shellFiles = [
   'assets/training/call-expert-followup.mp3'
 ].map((path) => new URL(path, scope).href);
 const cacheableFiles = new Set(shellFiles);
-const refreshedShellFiles = new Set([
-  'styles.css', 'experience.css', 'community.css', 'experience.js', 'accessibility.css', 'accessibility.js',
-  'voice-commands.js', 'voice-backup.js', 'voice-pcm-processor.js', 'pwa.js'
-].map((path) => new URL(path, scope).href));
+const versionedShellFiles = new Set(shellFiles.filter((url) => /\.(?:css|js)$/.test(url)));
+const requiredPageAssets = shellFiles.filter((url) => /\.(?:css|js|woff2)$/.test(url));
+const shellVersionMarker = /<meta\s+name="latenkhade-shell-version"\s+content="(\d+)"\s*\/?>/i;
 const pendingShares = new Map();
 const maxPendingShares = 8;
 const maxShareBytes = 128 * 1024;
@@ -69,13 +68,25 @@ const maxLinkCharacters = 8192;
 let pendingRepair;
 
 async function precacheShell() {
-  const cache = await caches.open(cacheName);
-  const requests = shellFiles.map((url) => new Request(url, {
-    cache: 'reload',
-    credentials: 'omit',
-    redirect: 'error'
+  const responses = await Promise.all(shellFiles.map(async (url) => {
+    const key = new URL(url);
+    const html = key.href === shellPage.href;
+    if (html || versionedShellFiles.has(url)) key.searchParams.set('v', shellVersion);
+    const request = new Request(key, {cache: 'reload', credentials: 'omit', redirect: 'error'});
+    const response = await fetch(request);
+    const type = response.headers.get('content-type')?.split(';', 1)[0].toLowerCase();
+    if (!response.ok || (html && type !== 'text/html') ||
+        (key.pathname.endsWith('.css') && type !== 'text/css') ||
+        (key.pathname.endsWith('.js') && !/^(?:text|application)\/(?:x-)?(?:java|ecma)script$/.test(type))) {
+      throw new Error('Shell asset unavailable');
+    }
+    if (html && Number(shellVersionMarker.exec(await response.clone().text())?.[1]) !== shellVersion) {
+      throw new Error('Shell page version does not match this worker');
+    }
+    return [url, response];
   }));
-  await cache.addAll(requests);
+  const cache = await caches.open(cacheName);
+  await Promise.all(responses.map(([url, response]) => cache.put(url, response)));
 }
 
 self.addEventListener('install', (event) => event.waitUntil(precacheShell()));
@@ -112,9 +123,18 @@ function repairShell() {
 
 async function cachedFile(url) {
   const cache = await caches.open(cacheName);
-  const current = await cache.match(url);
+  function match() {
+    return url === shellPage.href ? completeCachedPage(cache) : cache.match(url);
+  }
+  const current = await match();
   if (current || !await repairShell()) return current;
-  return cache.match(url);
+  return match();
+}
+
+async function completeCachedPage(cache) {
+  const [page, ...assets] = await Promise.all([shellPage.href, ...requiredPageAssets].map((url) => cache.match(url)));
+  if (assets.every(Boolean)) return page;
+  return undefined;
 }
 
 async function audioRange(response, range) {
@@ -258,7 +278,7 @@ self.addEventListener('fetch', (event) => {
     && /^\d+$/.test(revision)
     && Number(revision) >= 17
     && Number(revision) <= shellVersion
-    && refreshedShellFiles.has(original);
+    && versionedShellFiles.has(original);
   if (request.method === 'GET' && validVersionedAsset) {
     event.respondWith(serveShell(request, original));
     return;
