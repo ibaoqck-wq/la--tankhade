@@ -39,7 +39,7 @@ test('places prize, fee, and verification guidance next to the scan result', () 
   assert.doesNotMatch(warning, /href=|\bhttp/);
 });
 test('PWA cache version is advanced for the UI release', () => {
-  assert.match(worker, /const shellVersion = 30;/);
+  assert.match(worker, /const shellVersion = 31;/);
 });
 
 test('white background is consistent on every section and theme cannot turn dark', () => {
