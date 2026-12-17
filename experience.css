@@ -628,6 +628,17 @@ main > section { scroll-margin-top:6rem; }
 .section-title { line-height:1.5; text-wrap:balance; }
 main button.btn, main a.btn { min-height:44px; }
 
+:root:not(.high-contrast) :is(.top-utility-bar, header, .welcome-copy) {
+  --primary: #17654d;
+  --primary-dark: #104b39;
+  --button-bg: #17654d;
+  --focus-ring: #104b39;
+  --utility-link: #104b39;
+}
+
+:root:not(.high-contrast) .brand-title { color: #104b39; }
+:root:not(.high-contrast) :is(.brand-sub, .welcome-copy .slogan) { color: #76501e; }
+
 /* Cairo shapes the word as one run. This accent extends its rightmost lam stem. */
 .brand-title {
   display: inline-block;

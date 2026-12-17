@@ -337,6 +337,8 @@ def check_page(browser, site, profile, use_flask):
         expect(page.locator(".brand-title")).to_have_text("لاتنخدع")
         expect(page.locator(".brand>.brand-badge")).to_have_count(0)
         assert page.locator(".brand-title").evaluate("node => node.childElementCount === 0")
+        expect(page.locator(".brand-title")).to_have_css("color", "rgb(16, 75, 57)")
+        expect(page.locator(".brand-sub")).to_have_css("color", "rgb(118, 80, 30)")
         assert page.locator(".brand-title").evaluate("""node => {
           const accent = getComputedStyle(node, '::after');
           return accent.position === 'absolute' && parseFloat(accent.blockSize) > 0;
