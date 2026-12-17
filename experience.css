@@ -627,3 +627,6 @@ header .nav-wrap {
 main > section { scroll-margin-top:6rem; }
 .section-title { line-height:1.5; text-wrap:balance; }
 main button.btn, main a.btn { min-height:44px; }
+
+/* Enlarged initial, kept inline to preserve the Arabic word. */
+.brand-title .brand-initial { font-size: 1.45em; line-height: 1; font-weight: 800; }
