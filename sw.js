@@ -5,7 +5,7 @@ const workerScript = new URL('sw.js', scope);
 const trainingAssets = new URL('assets/training/', scope);
 const cachePrefix = `la-tankhade-shell:${scope.href}:`;
 // Increment the version when releasing any of the cached shell files.
-const shellVersion = 23;
+const shellVersion = 29;
 const cacheName = `${cachePrefix}${shellVersion}`;
 const shellFiles = [
   'index.html',
@@ -78,7 +78,7 @@ async function precacheShell() {
   await cache.addAll(requests);
 }
 
-self.addEventListener('install', (event) => event.waitUntil(precacheShell()));
+self.addEventListener('install', (event) => event.waitUntil(precacheShell().then(() => self.skipWaiting())));
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
@@ -149,6 +149,10 @@ async function serveShell(request, key) {
   } catch (_) {
     // Avoid combining a newer deployment with an older cached page.
   }
+  try {
+    const response = await fetch(new Request(key, {cache: 'reload', credentials: 'omit', redirect: 'error'}));
+    if (response.ok) return response;
+  } catch (_) {}
   return request.mode === 'navigate' ? offlineUnavailable() : Response.error();
 }
 
