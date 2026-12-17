@@ -7,8 +7,8 @@ const html = readFileSync(join(root, 'index.html'), 'utf8');
 const css = readFileSync(join(root, 'experience.css'), 'utf8');
 const worker = readFileSync(join(root, 'sw.js'), 'utf8');
 
-test('brand presents the exact requested name without an icon', () => {
-  assert.doesNotMatch(html, /class="brand-badge"/);
+test('brand presents the exact requested name with the restored original badge', () => {
+  assert.match(html, /class="brand-badge"[^>]*>لا<\/[^>]+>/);
   assert.match(html, /class="brand-title">لاتنخدع<\/div>/);
 });
 
@@ -39,7 +39,7 @@ test('places prize, fee, and verification guidance next to the scan result', () 
   assert.doesNotMatch(warning, /href=|\bhttp/);
 });
 test('PWA cache version is advanced for the UI release', () => {
-  assert.match(worker, /const shellVersion = 23;/);
+  assert.match(worker, /const shellVersion = 30;/);
 });
 
 test('white background is consistent on every section and theme cannot turn dark', () => {
@@ -59,9 +59,9 @@ test('white background is consistent on every section and theme cannot turn dark
 
 test('refreshed white interface loads latest assets even under a legacy worker', () => {
   for (const asset of ['styles.css', 'experience.css', 'community.css', 'experience.js', 'pwa.js']) {
-    assert.ok(html.includes(`"${asset}?v=17"`), asset);
+    assert.ok(html.includes(`"${asset}?v=30"`), asset);
   }
-  assert.match(html, /id="refreshSiteLink"[^>]*href="\.\/\?site-refresh=23"/);
+  assert.match(html, /id="refreshSiteLink"[^>]*href="\.\/\?site-refresh=30"/);
 });
 
 test('voice command gives a dictated-text fallback and explains mic limitations', () => {
@@ -69,7 +69,7 @@ test('voice command gives a dictated-text fallback and explains mic limitations'
   assert.match(html, /id="voiceCommandText"[^>]*maxlength="80"/);
   assert.match(html, /id="voiceCommandRunBtn"[^>]*>نفّذ الأمر المكتوب/);
   assert.match(html, /id="voiceCommandStatus"[^>]*aria-live="polite"/);
-  assert.match(html, /src="accessibility\.js\?v=23" defer/);
+  assert.match(html, /src="accessibility\.js\?v=30" defer/);
   assert.match(html, /id="voiceBackupConsent"[^>]*hidden/);
   assert.match(behavior, /'audio-capture'/);
   assert.match(behavior, /'network'/);
@@ -95,7 +95,7 @@ test('Saudi commands include recognition correction for ابحث الرابط', 
 });
 
 test('voice intent parser is explicitly versioned to avoid stale cached recognition logic', () => {
-  assert.ok(html.includes('src="voice-commands.js?v=23" defer'));
+  assert.ok(html.includes('src="voice-commands.js?v=30" defer'));
   const voice = readFileSync(join(root, 'voice-commands.js'), 'utf8');
   assert.match(voice, /repeatedIntentFor/);
 });
