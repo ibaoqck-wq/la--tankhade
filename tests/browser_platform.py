@@ -136,7 +136,14 @@ def no_scan_requests(page):
 
 def check_first_visit(page):
     assert page.evaluate("typeof Chart === 'undefined'")
-    expect(page.locator("#link-check")).to_be_in_viewport(ratio=0.2)
+    # The restored introduction precedes the scanner on narrow screens.
+    expect(page.locator("#welcome-title")).to_be_visible()
+    scan_entry = page.locator('.hero-actions a[href="#link-check"]')
+    expect(scan_entry).to_be_visible()
+    scan_entry.click()
+    expect(page.locator("#scan-title")).to_be_in_viewport()
+    expect(page.locator("#urlInput")).to_be_in_viewport()
+    page.evaluate("window.scrollTo(0, 0)")
     expect(page.locator("#checkLinkBtn")).to_be_enabled()
     assert page.locator("#link-check").count() == 1
 
