@@ -600,3 +600,18 @@ header .nav-wrap {
 
 
 
+
+/* Final delivery: original identity, white canvas and distinct section accents. */
+:root:not(.high-contrast) body { background:#fff; }
+:root:not(.high-contrast) .welcome-copy { --primary:#075c49; --primary-dark:#064b3c; --button-bg:#075c49; --button-ink:#fff; --gold:#94651f; }
+.welcome-copy { padding-block:0; grid-column:1/-1; text-align:center; }
+.welcome-copy h1 { max-width:24ch; margin:1rem auto; font-size:clamp(1.85rem,4.1vw,3.5rem); line-height:1.45; }
+.welcome-copy .slogan { color:var(--gold); font-weight:700; margin-block:.7rem; }
+.welcome-copy .welcome-lead { max-width:65ch; margin:1rem auto; }
+.welcome-copy .hero-actions,.welcome-copy .welcome-links { justify-content:center; display:flex; flex-wrap:wrap; gap:.65rem; }
+.experience-landing { grid-template-columns:minmax(0,1fr); }
+.scan-workspace { width:100%; max-width:54rem; margin-inline:auto; }
+:root:not(.high-contrast) .scan-workspace { --primary:#69408e; --primary-dark:#50316f; --button-bg:#69408e; --button-ink:#fff; --focus-ring:#69408e; }
+.platform-wayfinding .kpi-strip { margin-block:1.25rem; }
+.hero-actions .btn,.welcome-links .btn { min-height:48px; white-space:normal; text-align:center; }
+@media(max-width:36rem){ .welcome-copy .hero-actions .btn { flex:1 1 100%; } header .nav-wrap .brand-sub { display:block; font-size:.72rem; } }
