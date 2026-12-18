@@ -18,7 +18,7 @@
 
   function showProgress() {
     const count = steps.filter((step) => step.checked).length;
-    status.textContent = `أكملت ${count} من ${steps.length} خطوات. ${storageAvailable ? 'يُحفظ التقدم على هذا الجهاز.' : 'التقدم متاح في هذه الصفحة فقط.'}`;
+    status.textContent = `الخطوات المكتملة: ${count} من ${steps.length}. ${storageAvailable ? 'يُحفظ التقدم على هذا الجهاز.' : 'يبقى التقدّم حتى تغلق هذه الصفحة.'}`;
   }
 
   checklist.addEventListener('change', () => {

@@ -1,18 +1,11 @@
 const OFFICIAL_HOTLINE = '+966118136644';
 const OFFICIAL_WA_BASE = 'https://wa.me/966118136644';
-const LOCAL_STORAGE_KEY = 'la_tankhade_anon_records_v1';
+const LEGACY_STORAGE_KEY = 'la_tankhade_anon_records_v1';
+const LOCAL_STORAGE_KEY = 'la_tankhade_anon_records_v2';
 const MAX_LOCAL_RECORDS = 250;
 const MAX_STORED_RECORDS_LENGTH = 250_000;
 const MAX_MESSAGE_LENGTH = document.getElementById('messageInput').maxLength;
 const SCORE_FIELDS = ['pre_score', 'post_score', 'retention_score', 'challenge_score'];
-
-const defaultLocalRecords = [
-  { pre_score: 60, post_score: 75, retention_score: 74, challenge_score: 80, senior_mode: 0 },
-  { pre_score: 55, post_score: 75, retention_score: 72, challenge_score: 80, senior_mode: 0 },
-  { pre_score: 65, post_score: 80, retention_score: 78, challenge_score: 100, senior_mode: 1 },
-  { pre_score: 60, post_score: 80, retention_score: 77, challenge_score: 80, senior_mode: 0 },
-  { pre_score: 60, post_score: 75, retention_score: 73, challenge_score: 60, senior_mode: 1 }
-];
 
 let impactChart = null;
 let latestMetrics = null;
@@ -31,66 +24,66 @@ let challengeSaving = false;
 const scenarioPool = {
   mixed: [
     {
-      sender: 'المرسل: إشعار-شحن',
-      text: 'تعذر تسليم شحنتك لعدم اكتمال العنوان؛ سدد رسوماً خلال 30 دقيقة عبر رابط خارجي لتفادي الإرجاع.',
+      sender: 'المرسل: إشعار شحن',
+      text: 'تعذّر تسليم شحنتك لأن العنوان غير مكتمل. سدّد رسومًا عبر الرابط الخارجي خلال 30 دقيقة لتجنّب إرجاعها.',
       isScam: true,
-      explanation: 'يستغل رسائل الشحن والتوصيل مع ضغط زمني ورابط خارجي لطلب الدفع.'
+      explanation: 'يستغل المرسل انتظار الشحنة ويطلب دفع رسوم عبر رابط خارجي خلال مهلة قصيرة.'
     },
     {
-      sender: 'المرسل: إشعار-توعوي',
+      sender: 'المرسل: إشعار توعوي',
       text: 'تذكير بحضور جلسة توعوية حول حماية الحسابات الرقمية والانتباه للروابط المجهولة.',
       isScam: false,
       explanation: 'إشعار توعوي مباشر لا يطلب بيانات سرية أو روابط مشبوهة.'
     },
     {
-      sender: 'المرسل: تحديث-بيانات',
-      text: 'تنبيه عاجل: سيتم إيقاف حسابك البنكي خلال ساعة ما لم تحدّث بياناتك وتدخل رمز التحقق.',
+      sender: 'المرسل: تحديث بيانات',
+      text: 'تنبيه عاجل: سيتوقف حسابك البنكي خلال ساعة ما لم تحدّث بياناتك وتُدخل رمز التحقق.',
       isScam: true,
-      explanation: 'يجمع بين انتحال الصفة، الاستعجال، وتحديث البيانات وطلب رمز التحقق.'
+      explanation: 'ينتحل المرسل صفة البنك ويستعجلك لتحديث بياناتك وإرسال رمز التحقق.'
     },
     {
-      sender: 'المرسل: عروض-واستثمار',
-      text: 'عرض استثماري ووظيفة فورية بعائد مرتفع؛ سارع بإرسال بياناتك ورمز التحقق لتأكيد القبول.',
+      sender: 'المرسل: عروض واستثمار',
+      text: 'عرض استثماري ووظيفة فورية بعائد مرتفع. أرسل بياناتك ورمز التحقق سريعًا لتأكيد القبول.',
       isScam: true,
-      explanation: 'الوعود المبالغ فيها بالعروض والوظائف والاستثمار وطلب البيانات علامة احتيال.'
+      explanation: 'الوعود المبالغ فيها بعائد مرتفع، مع طلب بياناتك ورمز التحقق، مؤشرات احتيال.'
     },
     {
-      sender: 'المرسل: متابعة-إدارية',
-      text: 'تم اعتماد طلبك ويمكنك متابعة تفاصيله من خلال حسابك الرسمي دون الحاجة لأي رموز إضافية.',
+      sender: 'المرسل: متابعة إدارية',
+      text: 'اعتُمد طلبك. يمكنك متابعة تفاصيله من حسابك دون استخدام أي رمز إضافي.',
       isScam: false,
       explanation: 'إشعار متابعة واضح دون ضغط زمني أو طلب بيانات حساسة.'
     }
   ],
   'scam-focus': [
     {
-      sender: 'المرسل: طرد-توصيل',
-      text: 'شحنتك بانتظار سداد رسوم التوصيل فوراً عبر الرابط قبل إعادتها للمصدر.',
+      sender: 'المرسل: توصيل طرد',
+      text: 'سدّد رسوم التوصيل فورًا عبر الرابط كي لا نعيد الشحنة إلى المرسل.',
       isScam: true,
-      explanation: 'نمط شائع في الرسائل المحلية يستغل شحن الطرود والرسوم السريعة.'
+      explanation: 'انتبه عندما تطلب منك رسالة شحن دفع رسوم على عجل عبر رابط.'
     },
     {
-      sender: 'المرسل: تنبيه-حساب',
-      text: 'تم رصد دخول غير معتاد؛ حدّث بياناتك وأرسل رمز التحقق الآن.',
+      sender: 'المرسل: تنبيه حساب',
+      text: 'رصدنا تسجيل دخول غير معتاد. حدّث بياناتك وأرسل رمز التحقق الآن.',
       isScam: true,
-      explanation: 'لا تشارك رمز التحقق أو بيانات الحساب، وتحقق عبر القناة الرسمية أو البنك.'
+      explanation: 'لا تشارك رمز التحقق أو بيانات الحساب. تفقّد حسابك عبر التطبيق الرسمي أو اتصل بالبنك.'
     },
     {
-      sender: 'المرسل: جوائز-وعروض',
-      text: 'مبروك! تم اختيارك لعرض خاص وجائزة مالية، ادخل بياناتك خلال 15 دقيقة لاستلامها.',
+      sender: 'المرسل: جوائز وعروض',
+      text: 'مبروك! اخترناك لعرض خاص وجائزة مالية. أدخل بياناتك خلال 15 دقيقة لاستلامها.',
       isScam: true,
-      explanation: 'استغلال الجوائز والعروض والمهلة القصيرة لانتزاع المعلومات.'
+      explanation: 'يستغل المرسل وعد الجائزة والمهلة القصيرة لدفعك إلى مشاركة معلوماتك.'
     }
   ],
   'official-focus': [
     {
-      sender: 'المرسل: مبادرة-التوعية',
+      sender: 'المرسل: مبادرة توعوية',
       text: 'دعوة لحضور لقاء توعوي حول الوقاية من الاحتيال الإلكتروني والروابط الزائفة.',
       isScam: false,
-      explanation: 'دعوة تعريفية مباشرة خالية من الروابط المضللة أو طلب البيانات.'
+      explanation: 'تدعو الرسالة إلى لقاء توعوي دون طلب بيانات أو إرفاق رابط.'
     },
     {
-      sender: 'المرسل: مركز-التدريب',
-      text: 'تم تسجيل مشاركتك في البرنامج التوعوي، ويمكنك متابعة الأنشطة من خلال المنسق.',
+      sender: 'المرسل: مركز التدريب',
+      text: 'سُجّلت مشاركتك في البرنامج التوعوي. يمكنك متابعة الأنشطة مع المنسّق.',
       isScam: false,
       explanation: 'إشعار متابعة عادي لا يستدعي أي إجراء مالي أو أمني عاجل.'
     }
@@ -112,12 +105,12 @@ const RISK_STATES = {
   high: {
     label: 'اشتباه مرتفع',
     symbol: '!',
-    advice: 'انتبه. توجد مؤشرات خطورة. لا تفتح الرابط ولا تشارك بياناتك.'
+    advice: 'رصد الفحص مؤشرات تستدعي الحذر. لا تفتح الرابط ولا تشارك بياناتك.'
   },
   medium: {
     label: 'يحتاج إلى تحقق',
     symbol: '؟',
-    advice: 'توجد مؤشرات تستدعي الحذر. تحقّق من الجهة من خلال قناتها الرسمية.'
+    advice: 'تحقّق من الرسالة أو الرابط عبر القناة الرسمية للجهة.'
   },
   low: {
     label: 'مؤشرات اشتباه منخفضة',
@@ -168,7 +161,7 @@ function resultActions(box, summary, resetId, inputId) {
   listen.addEventListener('click', () => {
     const playing = speakArabicText(summary, true);
     stop.hidden = !playing;
-    status.textContent = playing ? 'تُقرأ النتيجة بصوت محلي.' : 'يمكنك قراءة النص عند عدم توفر صوت عربي محلي.';
+    status.textContent = playing ? 'تُقرأ النتيجة بصوت محلي.' : 'لا يتوفر صوت عربي على جهازك. يمكنك قراءة النتيجة.';
   });
   stop.addEventListener('click', () => {
     voice?.cancel();
@@ -221,7 +214,7 @@ function copyHotlineNumber() {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(OFFICIAL_HOTLINE)
       .then(() => {
-        statusEl.textContent = `تم نسخ رقم خدمة «تحقق»: ${OFFICIAL_HOTLINE}`;
+        statusEl.textContent = `نُسخ رقم خدمة «تحقق»: ${OFFICIAL_HOTLINE}`;
       })
       .catch(() => {
         statusEl.textContent = `رقم خدمة «تحقق»: ${OFFICIAL_HOTLINE}`;
@@ -232,7 +225,7 @@ function copyHotlineNumber() {
 }
 
 function buildWhatsAppUrl(origin) {
-  const message = `تحقق من الموقع التالي: ${origin}`;
+  const message = `تحقّق من الموقع الآتي: ${origin}`;
   return `${OFFICIAL_WA_BASE}?text=${encodeURIComponent(message)}`;
 }
 
@@ -253,7 +246,7 @@ function linkScope(assessment) {
     alert: 'سجّل مصدر السمعة قرينة تحتاج إلى تحقق.'
   }[assessment.layers.external.status];
   const destination = {
-    reachable: 'توفرت ملاحظة عن وصول الموقع.',
+    reachable: 'تتوفر معلومات عن إمكانية الوصول إلى الموقع.',
     unreachable: 'تعذّر الوصول إلى الموقع.',
     blocked: 'تعذّر التحقق من الوجهة ضمن حدود الفحص.',
     unavailable: 'لا تتوفر نتيجة عن الوصول إلى الموقع.',
@@ -261,22 +254,22 @@ function linkScope(assessment) {
   }[assessment.layers.destination?.status] || 'لم يُتحقق من الوصول إلى الموقع.';
   const content = {
     alert: 'رُصد مؤشر في محتوى الصفحة.',
-    'no-alert': 'لم يظهر مؤشر في نموذج الصفحة المقروء.',
+    'no-alert': 'لم يظهر مؤشر في الجزء الذي فُحص من الصفحة.',
     unassessable: 'تعذّر فحص محتوى الصفحة.',
     unavailable: 'لا تتوفر نتيجة عن محتوى الصفحة.',
     stale: 'انتهت صلاحية نتيجة فحص المحتوى.'
   }[assessment.layers.content?.status] || 'لم يُفحص محتوى الصفحة.';
-  return ['التحليل المحلي لبنية الرابط.', snapshot, external, destination, content].filter(Boolean).join(' ');
+  return ['تحليل بنية الرابط على جهازك.', snapshot, external, destination, content].filter(Boolean).join(' ');
 }
 const linkPrecaution = 'لا تُدخل كلمة المرور أو رمز التحقق عبر رابط جاءك في رسالة. افتح الموقع أو التطبيق من قناتك المعتادة.';
 
 const linkIdentityStatus = {
-  exact: 'المضيف يطابق مضيفاً رسمياً مدرجاً في السجل.',
-  'scoped-subdomain': 'المضيف الفرعي يقع ضمن نطاق رسمي موثّق في السجل.',
-  'unlisted-subdomain': 'المضيف فرعي ولم يُوثّق في السجل.',
-  embedded: 'يظهر اسم الجهة داخل العنوان بينما يختلف النطاق الفعلي.',
-  homograph: 'يشبه المضيف اسم الجهة بأحرف متقاربة شكلاً ويختلف عن المضيف الرسمي.',
-  'near-match': 'يقترب اسم المضيف من اسم الجهة ويختلف عن المضيف الرسمي.'
+  exact: 'يطابق اسم نطاق الموقع اسم نطاق رسميًا مدرجًا في السجل.',
+  'scoped-subdomain': 'يقع هذا النطاق الفرعي ضمن نطاق رسمي موثّق في السجل.',
+  'unlisted-subdomain': 'هذا نطاق فرعي غير موثّق في السجل.',
+  embedded: 'يظهر اسم الجهة في الرابط، لكن النطاق الفعلي مختلف.',
+  homograph: 'يستخدم اسم النطاق حروفًا تشبه اسم الجهة، لكنه يختلف عن نطاقها الرسمي.',
+  'near-match': 'يشبه اسم النطاق اسم الجهة، لكنه يختلف عن نطاقها الرسمي.'
 };
 
 function linkDomainLine(label, value) {
@@ -295,8 +288,8 @@ function renderLinkIdentity(result) {
     ? linkIdentityStatus[identity.status] : '';
   if (!status || !identity.authorityName || !identity.referenceHost) return details;
 
-  details.append(textElement('div', `الجهة التي يوحي بها الرابط ${identity.authorityName}`, 'link-host'),
-    linkDomainLine('المضيف الرسمي المدرج ', identity.referenceHost), textElement('p', status, 'link-host'));
+  details.append(textElement('div', `الجهة التي يوحي بها الرابط: ${identity.authorityName}`, 'link-host'),
+    linkDomainLine('اسم النطاق الرسمي المدرج ', identity.referenceHost), textElement('p', status, 'link-host'));
   if (identity.verifiedOn) {
     const reviewLine = textElement('div', 'آخر مراجعة للمرجع ', 'link-host');
     const date = textElement('time', identity.verifiedOn);
@@ -353,10 +346,10 @@ function handleUrlAnalysis(share = false) {
 
   const spokenResult = renderLinkVerdict(box, result, assessment);
 
-  const hostLine = linkDomainLine('اسم المضيف ', result.hostname);
+  const hostLine = linkDomainLine('اسم نطاق الموقع ', result.hostname);
   const details = document.createElement('details');
   details.className = 'risk-disclosure';
-  details.append(textElement('summary', 'عرض أسباب النتيجة واسم المضيف'), hostLine);
+  details.append(textElement('summary', 'عرض أسباب النتيجة واسم نطاق الموقع'), hostLine);
   if (result.identity?.source) details.append(linkDomainLine('مصدر التوثيق ', result.identity.source));
   details.append(renderReasons([...result.findings, ...result.notes]), verificationNote());
   if (result.findings[0]) {
@@ -397,7 +390,7 @@ function renderHighlightedText(text, matches) {
 
 function analyzeInWorker(text) {
   return new Promise((resolve, reject) => {
-    const worker = new Worker('analysis-worker.js');
+    const worker = new Worker('analysis-worker.js?v=32');
     const finish = (callback, value) => {
       clearTimeout(timer);
       if (cancelMessageWorker === cancel) cancelMessageWorker = undefined;
@@ -421,7 +414,7 @@ function loadLocalAnalyzer() {
   if (!localAnalyzerScript) {
     localAnalyzerScript = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = 'fraud-analyzer.js';
+      script.src = 'fraud-analyzer.js?v=32';
       script.addEventListener('load', resolve, {once: true});
       script.addEventListener('error', () => {
         script.remove();
@@ -454,7 +447,7 @@ async function analyzeMessageDynamically() {
       result = FraudAnalyzer.analyzeMessage(text);
     }
   } catch (_) {
-    result = {valid: false, error: 'تعذّر تحميل الفاحص. تحقق من الاتصال ثم أعد المحاولة.'};
+    result = {valid: false, error: 'تعذّر تحميل فاحص الرسائل. تحقّق من اتصالك ثم أعد المحاولة.'};
   } finally {
     if (generation === messageGeneration) button.disabled = false;
   }
@@ -468,7 +461,7 @@ async function analyzeMessageDynamically() {
   }
 
   const reasons = result.indicators.map(({ label, explanation }) => `${label}. ${explanation}`);
-  if (!reasons.length) reasons.push('لم ترصد القواعد المحلية علامات واضحة في هذه الصياغة.');
+  if (!reasons.length) reasons.push('لم يرصد الفحص مؤشرات واضحة في الرسالة. تحقّق من مصدرها قبل التصرّف.');
   const spokenResult = renderRisk(box, result.score, result.level);
 
   const details = textElement('details', '', 'risk-disclosure');
@@ -506,7 +499,7 @@ function loadScenarioSet(mode) {
   roundIdx = 0;
   score = 0;
   renderScenario();
-  document.getElementById('gameFeedback').textContent = 'في هذا التدريب، اختر ما إذا ظهرت علامة اشتباه.';
+  document.getElementById('gameFeedback').textContent = 'هل تظهر علامة اشتباه في هذا الموقف؟ اختر إجابتك.';
 }
 
 function renderScenario() {
@@ -530,20 +523,13 @@ function normalizeAssessment(record) {
   return normalized;
 }
 
-function getLocalRecords() {
-  try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (raw && raw.length <= MAX_STORED_RECORDS_LENGTH) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        const records = parsed.slice(-MAX_LOCAL_RECORDS).map(normalizeAssessment).filter(Boolean);
-        if (records.length) return records;
-      }
-    }
-  } catch (_) {
-    // The dashboard can still show sample data when browser storage is unavailable.
-  }
-  return [...defaultLocalRecords];
+function getLocalRecords(key) {
+  const raw = localStorage.getItem(key);
+  if (raw === null) return [];
+  if (raw.length > MAX_STORED_RECORDS_LENGTH) throw new Error('تعذّرت قراءة المحاولات المحفوظة.');
+  const parsed = JSON.parse(raw);
+  if (!Array.isArray(parsed)) throw new Error('تعذّرت قراءة المحاولات المحفوظة.');
+  return parsed.slice(-MAX_LOCAL_RECORDS).map(normalizeAssessment).filter(Boolean);
 }
 
 function computeMetricsFromRecords(records) {
@@ -582,26 +568,78 @@ function hasAssessmentApi() {
   return Boolean(document.querySelector('meta[name="assessment-api"][content="enabled"]'));
 }
 
+function showTrainingMetricsArchive(metrics) {
+  const archive = document.getElementById('trainingMetricsArchive');
+  const values = document.getElementById('trainingMetricsArchiveValues');
+  if (!archive || !values) return;
+  archive.hidden = !metrics?.total_participants;
+  const labels = {
+    avg_pre: 'المتوسط القبلي',
+    avg_post: 'المتوسط البعدي',
+    avg_retention: 'متوسط المراجعة',
+    avg_challenge: 'متوسط التحدي'
+  };
+  const measured = Object.entries(labels)
+    .filter(([key]) => Number.isFinite(metrics?.[key]))
+    .map(([key, label]) => `${label} ${metrics[key]}%`);
+  values.textContent = archive.hidden ? '' :
+    [`عدد السجلات القديمة ${metrics.total_participants}.`, measured.length ? measured.join('، ') + '.' : '',
+      'قد تشمل هذه السجلات أمثلة توضيحية. تُعرض منفصلة عن المحاولات المسجّلة في اللوحة.'].filter(Boolean).join(' ');
+}
+
+function showTrainingMetrics(metrics, source) {
+  applyMetricsToUI(metrics);
+  showTrainingMetricsArchive(metrics.legacy_metrics);
+  const status = document.getElementById('trainingMetricsStatus');
+  if (!status) return;
+  status.textContent = metrics.total_participants
+    ? `تعرض اللوحة محاولات التدريب المسجّلة في ${source}.`
+    : `تظهر الأصفار لعدم وجود محاولات مسجّلة في ${source}.`;
+}
+
 async function refreshMetrics() {
+  const generation = ++metricsGeneration;
+  const status = document.getElementById('trainingMetricsStatus');
   if (!hasAssessmentApi()) {
-    applyMetricsToUI(computeMetricsFromRecords(getLocalRecords()));
+    try {
+      const metrics = computeMetricsFromRecords(getLocalRecords(LOCAL_STORAGE_KEY));
+      try {
+        metrics.legacy_metrics = computeMetricsFromRecords(getLocalRecords(LEGACY_STORAGE_KEY));
+      } catch (_) {
+        // An unreadable archive does not prevent display or saving in the current store.
+      }
+      showTrainingMetrics(metrics, 'هذا المتصفح');
+    } catch (_) {
+      if (status) status.textContent = 'تعذّرت قراءة سجل التدريب في هذا المتصفح.';
+    }
     return;
   }
 
-  const generation = ++metricsGeneration;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5_000);
   try {
-    const response = await fetch('api/metrics', { cache: 'no-store', redirect: 'error' });
-    if (!response.ok) return;
+    const response = await fetch('api/metrics', { cache: 'no-store', redirect: 'error', signal: controller.signal });
+    if (!response.ok) throw new Error('Assessment metrics unavailable');
     const metrics = await response.json();
-    if (generation === metricsGeneration) applyMetricsToUI(metrics);
+    if (!Number.isSafeInteger(metrics.total_participants) || metrics.total_participants < 0 ||
+        !['avg_pre', 'avg_post', 'avg_retention', 'avg_challenge'].every((field) => Number.isFinite(metrics[field]))) {
+      throw new Error('Assessment metrics unavailable');
+    }
+    if (generation === metricsGeneration) showTrainingMetrics(metrics, 'خادم التقييم');
   } catch (_) {
-    // Leave the last known dashboard values visible if the API is temporarily offline.
+    if (generation === metricsGeneration && status) {
+      status.textContent = latestMetrics
+        ? 'تعذّر تحديث لوحة التدريب. تظهر آخر نتائج وصلت خلال هذه الزيارة.'
+        : 'تعذّر الوصول إلى خادم التقييم. تظهر الأصفار إلى أن تُحمّل المحاولات.';
+    }
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
 async function saveAnonymousAssessment(payload) {
   const record = normalizeAssessment(payload);
-  if (!record) throw new Error('أدخل درجات صحيحة من 0 إلى 100.');
+  if (!record) throw new Error('أدخل أعدادًا صحيحة من 0 إلى 100.');
 
   if (hasAssessmentApi()) {
     let response;
@@ -628,7 +666,7 @@ async function saveAnonymousAssessment(payload) {
   }
 
   try {
-    const records = [...getLocalRecords(), record].slice(-MAX_LOCAL_RECORDS);
+    const records = [...getLocalRecords(LOCAL_STORAGE_KEY), record].slice(-MAX_LOCAL_RECORDS);
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(records));
   } catch (_) {
     throw new Error('تعذّر حفظ النتيجة في هذا المتصفح.');
@@ -651,7 +689,7 @@ async function answerScenario(userSaidScam) {
   const correct = userSaidScam === scenario.isScam;
   if (correct) score = Math.min(100, score + Math.round(100 / activeScenarios.length));
 
-  const answer = correct ? 'إجابة صحيحة' : 'إجابة تحتاج مراجعة';
+  const answer = correct ? 'إجابة صحيحة' : 'إجابة تحتاج إلى مراجعة';
   const colorClass = correct ? 'feedback-success' : 'feedback-error';
   feedback.replaceChildren(textElement('strong', answer, colorClass), ` ${scenario.explanation}`);
 
@@ -664,7 +702,7 @@ async function answerScenario(userSaidScam) {
   setChallengeSaving(true);
   const generation = challengeGeneration;
   document.getElementById('scoreLabel').textContent = `النقاط: ${score}`;
-  feedback.append(document.createElement('br'), textElement('strong', `أنهيت المجموعة (${score}/100). جارٍ حفظ النتيجة المجهولة…`));
+  feedback.append(document.createElement('br'), textElement('strong', `أنهيت المجموعة (${score}/100). جارٍ حفظ النتيجة دون اسم…`));
 
   let note;
   let noteClass = 'feedback-success';
@@ -677,8 +715,8 @@ async function answerScenario(userSaidScam) {
       senior_mode: isSeniorActive()
     });
     note = modeUsed === 'server'
-      ? 'تم تسجيل النتيجة المجهولة في قاعدة البيانات.'
-      : 'تم حفظ النتيجة المجهولة محلياً في المتصفح.';
+      ? 'حُفظت النتيجة في خادم التقييم دون اسم.'
+      : 'حُفظت النتيجة في هذا المتصفح دون اسم.';
   } catch (error) {
     note = error.message;
     noteClass = 'feedback-error';
@@ -750,7 +788,7 @@ function initChart() {
   impactChart = new Chart(ctx, {
     type: 'bar',
     data: {
-      labels: ['الاختبار القبلي', 'الاختبار البعدي', 'التثبيت (3–4 أسابيع)', 'التحدي التفاعلي'],
+      labels: ['الاختبار القبلي', 'الاختبار البعدي', 'المتابعة بعد 3 إلى 4 أسابيع', 'التحدي التفاعلي'],
       datasets: [
         {
           label: 'متوسط الدرجات (%)',
@@ -828,7 +866,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   paste.addEventListener('click', async () => {
     paste.disabled = true;
-    pasteStatus.textContent = 'جارٍ قراءة الحافظة…';
+    pasteStatus.textContent = 'جارٍ جلب الرابط من الحافظة…';
     try {
       const value = await navigator.clipboard.readText();
       if (!value.trim()) {
@@ -836,7 +874,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       if (value.length > LinkScanner.MAX_URL_LENGTH) {
-        pasteStatus.textContent = 'الرابط في الحافظة أطول من الحد المسموح.';
+        pasteStatus.textContent = 'الرابط المنسوخ أطول من الحد المسموح للفحص.';
         return;
       }
       urlInput.value = value;
@@ -862,7 +900,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('speakMsgBtn').addEventListener('click', () => {
     const spoken = speakArabicText(messageInput.value, true);
     speechStatus.textContent = messageInput.value.trim()
-      ? 'تتطلب قراءة الرسالة صوتاً عربياً محلياً في جهازك.'
+      ? 'تحتاج قراءة الرسالة إلى صوت عربي مثبّت على جهازك.'
       : 'اكتب رسالة أولاً.';
     speechStatus.hidden = spoken;
   });
@@ -874,7 +912,7 @@ document.addEventListener('DOMContentLoaded', () => {
     analyzeMessageButton.disabled = false;
     if (!messageResult.hasAttribute('data-checked') && !wasBusy) return;
     messageResult.removeAttribute('data-checked');
-    resultMessage(messageResult, 'بانتظار التحليل', 'حلّل النص المحدّث لعرض مؤشرات الاشتباه.');
+    resultMessage(messageResult, 'بانتظار التحليل', 'اضغط «حلّل الرسالة» لفحص النص الجديد.');
   });
   document.getElementById('clearMsgBtn').addEventListener('click', () => {
     messageInput.value = '';
@@ -926,8 +964,8 @@ document.addEventListener('DOMContentLoaded', () => {
         senior_mode: isSeniorActive()
       });
       statusEl.textContent = modeUsed === 'server'
-        ? 'تم حفظ النتيجة المجهولة (قبلي / بعدي / تثبيت 3–4 أسابيع) في قاعدة البيانات بنجاح.'
-        : 'تم حفظ النتيجة المجهولة (قبلي / بعدي / تثبيت 3–4 أسابيع) محلياً في المتصفح بنجاح.';
+        ? 'حُفظت درجات التقييم القبلي والبعدي والمتابعة في خادم التقييم دون اسم.'
+        : 'حُفظت درجات التقييم القبلي والبعدي والمتابعة في هذا المتصفح دون اسم.';
     } catch (error) {
       statusEl.textContent = error.message;
     } finally {

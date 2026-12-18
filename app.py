@@ -11,7 +11,7 @@ from flask import Blueprint, Flask, abort, current_app, g, jsonify, redirect, re
 from flask.json.provider import DefaultJSONProvider
 
 from impact import register_impact
-from voice_transcription import register_voice
+from voice_transcription import register_voice, voice_available_for_request
 from whatsapp_bot import create_whatsapp_blueprint, reject_nonfinite, unique_object
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -74,20 +74,13 @@ PUBLIC_ASSETS = frozenset({
     "assets/fonts/tajawal-latin-700-normal.woff2",
 })
 CONTENT_SECURITY_POLICY = (
-    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
+    "default-src 'none'; script-src 'self'; style-src 'self' 'sha256-GE51+3z4sUPGxVXhBuKaV+L7NA249DnZGYxIalH9eEQ='; font-src 'self'; "
     "img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; "
     "object-src 'none'; manifest-src 'self'; worker-src 'self'; media-src 'self'; frame-ancestors 'none'"
 )
 ASSESSMENT_FIELDS = frozenset({
     "pre_score", "post_score", "retention_score", "challenge_score", "senior_mode",
 })
-SAMPLE_ASSESSMENTS = (
-    (60, 75, 74, 80, 0),
-    (55, 75, 72, 80, 0),
-    (65, 80, 78, 100, 1),
-    (60, 80, 77, 80, 0),
-    (60, 75, 73, 60, 1),
-)
 site = Blueprint("site", __name__)
 
 
@@ -215,7 +208,7 @@ def init_db(db):
         db.execute("BEGIN IMMEDIATE")
         db.execute(
             """
-            CREATE TABLE IF NOT EXISTS assessment_totals (
+            CREATE TABLE IF NOT EXISTS assessment_recorded_totals (
                 id INTEGER PRIMARY KEY CHECK(id = 1),
                 submissions INTEGER NOT NULL,
                 pre_total INTEGER NOT NULL,
@@ -226,32 +219,11 @@ def init_db(db):
             )
             """
         )
-        if db.execute("SELECT 1 FROM assessment_totals LIMIT 1").fetchone() is not None:
+        if db.execute("SELECT 1 FROM assessment_recorded_totals LIMIT 1").fetchone() is not None:
             return
 
-        totals = None
-        legacy_table = db.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'assessments'"
-        ).fetchone()
-        if legacy_table is not None:
-            columns = {row["name"] for row in db.execute("PRAGMA table_info(assessments)")}
-            if "retention_score" not in columns:
-                db.execute(
-                    "ALTER TABLE assessments ADD COLUMN retention_score INTEGER NOT NULL DEFAULT 75 "
-                    "CHECK(retention_score BETWEEN 0 AND 100)"
-                )
-            old = db.execute(
-                """
-                SELECT COUNT(*), SUM(pre_score), SUM(post_score), SUM(retention_score),
-                    SUM(challenge_score), SUM(senior_mode)
-                FROM assessments
-                """
-            ).fetchone()
-            if old[0]:
-                totals = tuple(old)
-        if totals is None:
-            totals = (len(SAMPLE_ASSESSMENTS), *(sum(column) for column in zip(*SAMPLE_ASSESSMENTS)))
-        db.execute("INSERT INTO assessment_totals VALUES (1, ?, ?, ?, ?, ?, ?)", totals)
+        # Keep earlier records and aggregates in their original tables.
+        db.execute("INSERT INTO assessment_recorded_totals VALUES (1, 0, 0, 0, 0, 0, 0)")
 
 
 @site.after_app_request
@@ -286,7 +258,7 @@ def index():
     api_markers = ['  <meta name="assessment-api" content="enabled" />']
     if "impact_study" in current_app.extensions:
         api_markers.append('  <meta name="impact-api" content="enabled" />')
-    if "local_voice" in current_app.extensions:
+    if voice_available_for_request():
         api_markers.append('  <meta name="voice-api" content="enabled" />')
     page = page.replace("</head>", "\n".join(api_markers) + "\n</head>", 1)
     response = current_app.response_class(page, mimetype="text/html")
@@ -313,33 +285,56 @@ def public_asset(asset):
     return send_from_directory(BASE_DIR, asset)
 
 
-@site.get("/api/metrics")
-def get_metrics():
-    row = get_db().execute(
-        """
+def assessment_metrics(db, table):
+    row = db.execute(
+        f"""
         SELECT
             submissions AS total_participants,
-            ROUND(1.0 * pre_total / submissions, 1) AS avg_pre,
-            ROUND(1.0 * post_total / submissions, 1) AS avg_post,
-            ROUND(1.0 * retention_total / submissions, 1) AS avg_retention,
-            ROUND(1.0 * challenge_total / submissions, 1) AS avg_challenge,
+            COALESCE(ROUND(1.0 * pre_total / submissions, 1), 0) AS avg_pre,
+            COALESCE(ROUND(1.0 * post_total / submissions, 1), 0) AS avg_post,
+            COALESCE(ROUND(1.0 * retention_total / submissions, 1), 0) AS avg_retention,
+            COALESCE(ROUND(1.0 * challenge_total / submissions, 1), 0) AS avg_challenge,
             senior_total AS senior_sessions
-        FROM assessment_totals WHERE id = 1
+        FROM {table} WHERE id = 1
         """
     ).fetchone()
+    if row is None:
+        return None
 
     avg_pre = float(row["avg_pre"])
     avg_post = float(row["avg_post"])
     relative_gain = round(((avg_post - avg_pre) / avg_pre) * 100, 1) if avg_pre > 0 else 0.0
-    return jsonify(
-        total_participants=row["total_participants"],
-        avg_pre=avg_pre,
-        avg_post=avg_post,
-        avg_retention=float(row["avg_retention"]),
-        avg_challenge=float(row["avg_challenge"]),
-        relative_gain=relative_gain,
-        senior_sessions=row["senior_sessions"],
-    )
+    return {
+        "total_participants": row["total_participants"],
+        "avg_pre": avg_pre,
+        "avg_post": avg_post,
+        "avg_retention": float(row["avg_retention"]),
+        "avg_challenge": float(row["avg_challenge"]),
+        "relative_gain": relative_gain,
+        "senior_sessions": row["senior_sessions"],
+    }
+
+
+@site.get("/api/metrics")
+def get_metrics():
+    db = get_db()
+    metrics = assessment_metrics(db, "assessment_recorded_totals")
+    previous = {row[0] for row in db.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('assessment_totals', 'assessments')"
+    )}
+    legacy = None
+    if "assessment_totals" in previous:
+        legacy = assessment_metrics(db, "assessment_totals")
+    elif "assessments" in previous:
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(assessments)")}
+        fields = {"avg_pre": "pre_score", "avg_post": "post_score",
+                  "avg_retention": "retention_score", "avg_challenge": "challenge_score"}
+        measured = ", ".join(f"ROUND(AVG({field}), 1) AS {name}" for name, field in fields.items() if field in columns)
+        query = f"SELECT COUNT(*) AS total_participants{', ' + measured if measured else ''} FROM assessments"
+        legacy = dict(db.execute(query).fetchone())
+    if legacy and legacy["total_participants"]:
+        metrics["legacy_metrics"] = legacy
+    return jsonify(metrics)
 
 
 @site.app_errorhandler(413)
@@ -391,7 +386,7 @@ def save_assessment():
     with db:
         db.execute(
             """
-            UPDATE assessment_totals SET submissions = submissions + 1, pre_total = pre_total + ?,
+            UPDATE assessment_recorded_totals SET submissions = submissions + 1, pre_total = pre_total + ?,
                 post_total = post_total + ?, retention_total = retention_total + ?,
                 challenge_total = challenge_total + ?, senior_total = senior_total + ?
             WHERE id = 1

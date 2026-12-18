@@ -17,14 +17,14 @@ async function flush() {
   await new Promise((resolve) => setImmediate(resolve));
 }
 
-function harness({ enabled = true, active = true, baseURI = 'https://work.example/site/index.html', holdMedia, fetchResult } = {}) {
+function harness({ enabled = true, active = true, online = true, baseURI = 'https://work.example/site/index.html', holdMedia, fetchResult } = {}) {
   const calls = { microphone: 0, stopped: 0, contexts: 0, closed: 0, modules: [], requests: [], nodes: [] };
   const stream = { getTracks: () => [{ stop: () => { calls.stopped++; } }] };
   const timers = new Set();
   const window = {
     isSecureContext: true, location: { origin: 'https://work.example' }, AbortController,
     document: { baseURI, querySelector: () => enabled ? { content: 'enabled' } : null },
-    navigator: { userActivation: { isActive: active }, mediaDevices: {
+    navigator: { onLine: online, userActivation: { isActive: active }, mediaDevices: {
       getUserMedia() {
         calls.microphone++;
         return holdMedia ? holdMedia.promise : Promise.resolve(stream);
@@ -59,7 +59,8 @@ function harness({ enabled = true, active = true, baseURI = 'https://work.exampl
   vm.runInNewContext(backupSource, { window, URL, ArrayBuffer, Int16Array, DataView, TextDecoder });
   const events = [];
   const session = window.LatenkhadeVoiceBackup.createSession({ onEvent: (event) => events.push({ ...event }) });
-  return { session, available: window.LatenkhadeVoiceBackup.isAvailable, calls, events, stream, timers };
+  return { session, available: window.LatenkhadeVoiceBackup.isAvailable,
+    checkService: window.LatenkhadeVoiceBackup.checkService, calls, events, stream, timers };
 }
 
 test('creates a bounded 16 kHz mono PCM16 WAV with the expected header and signed samples', () => {
@@ -119,7 +120,7 @@ test('releases the microphone before a single same-origin consented upload', asy
   await flush();
   assert.deepEqual(events, [{ type: 'listening' }]);
   assert.equal(calls.requests.length, 0);
-  assert.deepEqual(calls.modules, ['https://work.example/site/voice-pcm-processor.js']);
+  assert.deepEqual(calls.modules, ['https://work.example/site/voice-pcm-processor.js?v=32']);
 
   const receive = calls.nodes[0].port.onmessage;
   receive({ data: new Int16Array(80000) });
@@ -137,6 +138,29 @@ test('releases the microphone before a single same-origin consented upload', asy
   assert.equal(options.body.byteLength, 160044);
   await flush();
   assert.deepEqual(events, [{ type: 'listening' }, { type: 'processing' }, { type: 'result', text: 'افحص الرابط' }, { type: 'end' }]);
+});
+
+test('probes the current same-origin service before advertising recording, without recording', async () => {
+  const ready = harness({fetchResult: () => Promise.resolve(new Response(null, {status: 204}))});
+  assert.equal(await ready.checkService(), true);
+  assert.equal(ready.calls.microphone, 0);
+  assert.equal(ready.calls.requests.length, 1);
+  const [{url, options}] = ready.calls.requests;
+  assert.equal(url, 'https://work.example/site/api/voice/availability');
+  assert.equal(options.method, 'GET');
+  assert.equal(options.cache, 'no-store');
+  assert.equal(options.redirect, 'error');
+  assert.equal(options.body, undefined);
+  assert.equal(ready.timers.size, 0);
+  const missing = harness({fetchResult: () => Promise.resolve(new Response(null, {status: 404}))});
+  assert.equal(await missing.checkService(), false);
+  for (const settings of [{enabled: false}, {online: false}]) {
+    const closed = harness(settings);
+    assert.equal(await closed.checkService(), false);
+    assert.equal(closed.calls.requests.length, 0);
+    assert.equal(closed.session.start(), false);
+    assert.equal(closed.calls.microphone, 0);
+  }
 });
 
 test('cancels pending permission, recording, and upload without a late result', async () => {

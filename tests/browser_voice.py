@@ -183,7 +183,7 @@ def check_error_end_timeout(page):
     voice_event(page, 'audioend')
     voice_event(page, 'end')
     expect(button).to_have_attribute('aria-pressed', 'false')
-    expect(status).to_contain_text('وصل الميكروفون')
+    expect(status).to_contain_text('عمل الميكروفون ولم ترسل خدمة التعرّف نصّاً')
     assert page.evaluate('voiceTriggeredScans') == n
     page.clock.install()
     press_voice(page)
@@ -283,6 +283,9 @@ def check_backup_capture(playwright, options):
         sent = []
         outside = []
         expected_endpoint = site + 'api/voice/transcribe'
+        availability = site + 'api/voice/availability'
+        availability_status = 404
+        checks = []
         origin = urlsplit(site).netloc
 
         def route_request(route):
@@ -299,6 +302,11 @@ def check_backup_capture(playwright, options):
                     assert any(captured.readframes(80000)), 'AudioWorklet submitted silent samples'
                 sent.append(len(packet))
                 route.fulfill(status=200, json={'text': 'افحص الرابط'})
+            elif request.url == availability:
+                assert request.method == 'GET' and request.post_data is None
+                assert 'x-voice-consent' not in request.headers
+                checks.append(availability_status)
+                route.fulfill(status=availability_status)
             elif is_local_resource(request.url, origin):
                 route.continue_()
             else:
@@ -327,12 +335,27 @@ def check_backup_capture(playwright, options):
             page.locator('#simpleScanInput').fill(TEST_LINK)
             entry = page.locator('#voiceBackupBtn')
             consent = page.locator('#voiceBackupConsent')
+            expect(entry).to_be_hidden()
+            expect(consent).to_be_hidden()
+            assert checks == [404]
+            assert page.evaluate('backupCaptures') == 0 and not sent
+            availability_status = 204
+            page.evaluate("window.dispatchEvent(new Event('online'))")
+            expect(entry).to_be_visible()
             entry.click()
             expect(consent).to_be_visible()
             assert page.evaluate('backupCaptures') == 0 and not sent
             page.locator('#voiceBackupClose').click()
             expect(consent).to_be_hidden()
             assert page.evaluate('backupCaptures') == 0 and not sent
+            entry.click()
+            expect(consent).to_be_visible()
+            page.evaluate("window.dispatchEvent(new Event('offline'))")
+            expect(entry).to_be_hidden()
+            expect(consent).to_be_hidden()
+            assert page.evaluate('backupCaptures') == 0 and not sent
+            page.evaluate("window.dispatchEvent(new Event('online'))")
+            expect(entry).to_be_visible()
             entry.click()
             page.locator('#voiceBackupStart').click()
             expect(page.locator('#metaHost')).to_have_text('example.org', timeout=15_000)

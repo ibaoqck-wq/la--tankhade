@@ -7,6 +7,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import tempfile
 import threading
+import time
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
@@ -92,7 +93,7 @@ def check_training(page):
     page.locator("#training-extend").click()
     expect(page.locator("#training-feedback")).to_contain_text("أضفنا عشر دقائق")
     page.locator("#training-untimed").click()
-    expect(page.locator("#training-timer")).to_have_text("بدون مؤقت")
+    expect(page.locator("#training-timer")).to_have_text("دون مؤقت")
     expect(page.locator("#training-untimed")).to_be_disabled()
     expect(page.locator("#training-extend")).to_be_disabled()
     for expected in (0, 0, 0):
@@ -184,7 +185,7 @@ def check_local_url_verdicts(page):
     page.locator("#checkLinkBtn").click()
     link_result = page.locator("#linkResult")
     expect(link_result).to_contain_text("قد يفوّت الفحص")
-    expect(link_result).to_contain_text("التحليل المحلي")
+    expect(link_result).to_contain_text("تحليل بنية الرابط على جهازك")
     expect(link_result).to_contain_text("لم تُفحص السمعة الخارجية")
     expect(link_result).to_contain_text("لم يُتحقق من الوصول إلى الموقع")
     expect(link_result).to_contain_text("لم يُفحص محتوى الصفحة")
@@ -199,7 +200,7 @@ def check_local_url_verdicts(page):
     details = link_result.locator(".risk-disclosure")
     assert details.get_attribute("open") is None
     details.locator("summary").click()
-    expect(details.get_by_text("اسم المضيف example.org")).to_be_visible()
+    expect(details.get_by_text("اسم نطاق الموقع example.org")).to_be_visible()
     expect(link_result.locator(".link-identity")).to_have_text("النطاق القابل للتسجيل example.org")
     page.locator("#clearLinkBtn").click()
     expect(page.locator("#urlInput")).to_have_value("")
@@ -223,14 +224,14 @@ def check_local_url_verdicts(page):
     authority = "الفحص الفني الدوري للمركبات"
     identity = link_result.locator(".link-identity")
     for url, status_text in (
-        (f"https://{official_host}/", "المضيف يطابق مضيفاً رسمياً"),
-        (f"https://training-fixture.{official_host}/", "المضيف فرعي ولم يُوثّق"),
-        (f"https://{official_host}.training-fixture.example/", "يختلف النطاق الفعلي"),
+        (f"https://{official_host}/", "يطابق اسم نطاق الموقع اسم نطاق رسميًا"),
+        (f"https://training-fixture.{official_host}/", "هذا نطاق فرعي غير موثّق"),
+        (f"https://{official_host}.training-fixture.example/", "النطاق الفعلي مختلف"),
     ):
         page.locator("#urlInput").fill(url)
         page.locator("#checkLinkBtn").click()
-        expect(identity).to_contain_text(f"الجهة التي يوحي بها الرابط {authority}")
-        expect(identity).to_contain_text(f"المضيف الرسمي المدرج {official_host}")
+        expect(identity).to_contain_text(f"الجهة التي يوحي بها الرابط: {authority}")
+        expect(identity).to_contain_text(f"اسم النطاق الرسمي المدرج {official_host}")
         expect(identity).to_contain_text(status_text)
         expect(identity.locator("time")).to_have_attribute("datetime", "2026-12-13")
         expect(identity.get_by_role("link")).to_have_count(0)
@@ -334,8 +335,19 @@ def check_page(browser, site, profile, use_flask):
         expect(page.locator("main")).to_be_focused()
         check_first_visit(page)
         expect(page.locator(".brand-title")).to_have_text("لاتنخدع")
-        expect(page.locator(".brand>.brand-badge")).to_have_text("لا")
+        expect(page.locator(".brand>.brand-badge")).to_have_count(0)
+        assert page.locator(".brand-title").evaluate("node => node.childElementCount === 0")
+        expect(page.locator(".brand-title")).to_have_css("color", "rgb(16, 75, 57)")
+        expect(page.locator(".brand-sub")).to_have_css("color", "rgb(118, 80, 30)")
+        assert page.locator(".brand-title").evaluate("""node => {
+          const accent = getComputedStyle(node, '::after');
+          return accent.position === 'absolute' && parseFloat(accent.blockSize) > 0;
+        }""")
         expect(page.locator("html")).to_have_attribute("data-theme", "light")
+        expect(page.locator('#studies a[data-web-route]')).to_have_attribute('href',
+            'https://nca.gov.sa/ar/cyber-awareness/awareness-campaigns/tahqaq/')
+        expect(page.locator('#what-to-do a[data-web-label]')).to_have_attribute('href',
+            'https://apps.apple.com/sa/app/id1085635249')
         expect(page.locator("[data-theme-toggle]")).to_have_count(0)
         page.locator("#seniorToggle").click()
         expect(page.locator("#seniorToggle")).to_have_attribute("aria-pressed", "true")
@@ -387,7 +399,9 @@ def check_page(browser, site, profile, use_flask):
             assert all(payload[key] == 0 for key in ("pre_score", "post_score", "retention_score"))
         else:
             save_button.click()
-        expect(page.locator("#saveStatus")).to_contain_text("بنجاح")
+        expect(page.locator("#saveStatus")).to_contain_text(
+            "حُفظت درجات التقييم القبلي والبعدي والمتابعة " + ("في خادم التقييم" if use_flask else "في هذا المتصفح")
+        )
         page.locator("#impactChart").scroll_into_view_if_needed()
         expect(page.locator("#impactChart")).to_have_attribute("data-ready", "true", timeout=15_000)
         expected_api_requests = {
@@ -405,6 +419,43 @@ def check_page(browser, site, profile, use_flask):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     finally:
         context.close()
+
+
+def check_load_fallbacks(browser, site):
+    with browser.new_context(service_workers='block') as context:
+        page = context.new_page()
+        def slow_style(route):
+            time.sleep(0.25)
+            route.continue_()
+        page.route(lambda url: urlsplit(url).path.endswith('/styles.css'), slow_style)
+        page.goto(site, wait_until='load')
+        expect(page.locator('#site-load-note')).to_be_hidden()
+        expect(page.locator('#scan-title')).to_be_visible()
+
+    with browser.new_context(service_workers='block') as context:
+        page = context.new_page()
+        page.route(lambda url: urlsplit(url).path.endswith('.css'), lambda route: route.abort())
+        page.goto(site, wait_until='load')
+        expect(page.locator('#site-load-note')).to_contain_text('تعذّر تحميل بعض ملفات التنسيق')
+        assert page.locator('body').evaluate("body => parseFloat(getComputedStyle(body).lineHeight) > 20")
+        assert page.locator('main .container').first.evaluate("node => parseFloat(getComputedStyle(node).marginInlineStart) > 0")
+        page.locator('#urlInput').fill('https://example.org/')
+        page.locator('#checkLinkBtn').click()
+        expect(page.locator('#metaHost')).to_have_text('example.org')
+
+    with browser.new_context(service_workers='block') as context:
+        page = context.new_page()
+        page.route(lambda url: urlsplit(url).path.endswith('/app.js'), lambda route: route.abort())
+        page.goto(site, wait_until='load')
+        expect(page.locator('#site-load-note')).to_contain_text('تعذّر تحميل أداة فحص الروابط')
+        expect(page.locator('#policy-title')).to_be_visible()
+
+    with browser.new_context(java_script_enabled=False, service_workers='block') as context:
+        page = context.new_page()
+        page.goto(site, wait_until='load')
+        notice = page.locator('#link-check noscript .status-note')
+        expect(notice).to_be_visible()
+        expect(notice).to_contain_text('تحتاج أدوات الفحص والتدريب إلى تشغيل JavaScript.')
 
 
 def main():
@@ -440,6 +491,9 @@ def main():
                         else:
                             check_page(browser, site, profile, use_flask)
                         print(f"{args.engine} {browser.version} | {'Flask' if use_flask else 'Pages subpath'} | {name}: passed")
+                    if args.engine == 'chromium' and not axe_source:
+                        check_load_fallbacks(browser, site)
+                        print(f"{args.engine} | {'Flask' if use_flask else 'Pages subpath'} | delayed and missing assets: passed")
 
 
 if __name__ == "__main__":
