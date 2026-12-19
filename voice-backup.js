@@ -225,7 +225,7 @@
       active = run;
       try {
         run.transcribeURL = endpoint('api/voice/transcribe');
-        run.workletURL = endpoint('voice-pcm-processor.js?v=32');
+        run.workletURL = endpoint('voice-pcm-processor.js?v=33');
         run.audio = new Context();
         if (!run.audio.audioWorklet?.addModule) throw failure('service-not-allowed');
         // Safari may require audio to resume during the approval gesture.

@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="latenkhade-shell-version" content="32" />
+  <meta name="latenkhade-shell-version" content="33" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>لاتنخدع | حصانة رقمية لمجتمع واعٍ — صيتاثون 2027</title>
 
@@ -39,20 +39,19 @@
     button, input, select, textarea { font: inherit; max-width: 100%; }
     #site-load-note { padding: .5rem .75rem; border-inline-start: .2rem solid #986415; }
   </style>
-  <link rel="stylesheet" href="assets/fonts/fonts.css?v=32" />
-  <link rel="stylesheet" href="styles.css?v=32" />
-  <link rel="stylesheet" href="platform.css?v=32" />
-  <link rel="stylesheet" href="experience.css?v=32" />
-  <link rel="stylesheet" href="accessibility.css?v=32" />
-  <link rel="stylesheet" href="training.css?v=32" />
-  <link rel="stylesheet" href="impact.css?v=32" />
-  <link rel="stylesheet" href="community.css?v=32" />
+  <link rel="stylesheet" href="assets/fonts/fonts.css?v=33" />
+  <link rel="stylesheet" href="styles.css?v=33" />
+  <link rel="stylesheet" href="platform.css?v=33" />
+  <link rel="stylesheet" href="experience.css?v=33" />
+  <link rel="stylesheet" href="accessibility.css?v=33" />
+  <link rel="stylesheet" href="training.css?v=33" />
+  <link rel="stylesheet" href="impact.css?v=33" />
+  <link rel="stylesheet" href="community.css?v=33" />
 </head>
 <body>
   <a class="btn btn-primary skip-to-content" href="#top">انتقل إلى المحتوى</a>
   <div class="top-utility-bar">
     <div class="container utility-inner">
-      <span class="utility-copy">حصانة رقمية لمجتمع واعٍ — توعية ضد الاحتيال والعروض الزائفة والسرقات الإلكترونية</span>
       <a href="https://wa.me/966118136644" target="_blank" rel="noopener noreferrer">
         خدمة «تحقق» عبر واتساب: <strong dir="ltr">+966 11 813 6644</strong>
       </a>
@@ -68,7 +67,7 @@
         </div>
       </a>
 
-      <button id="site-menu-toggle" class="btn btn-outline menu-toggle" type="button" aria-controls="site-navigation" aria-expanded="false">
+      <button id="site-menu-toggle" class="btn btn-outline menu-toggle" hidden type="button" aria-controls="site-navigation" aria-expanded="false">
         <span aria-hidden="true">☰</span> الأقسام
       </button>
       <nav id="site-navigation" aria-label="أقسام الموقع">
@@ -157,7 +156,7 @@
               <li><span>عدد معاملات الرابط</span><strong id="metaParams">—</strong></li>
             </ul>
             <button id="sendToWaBtn" class="btn btn-outline btn-sm" type="button">شارك النطاق الذي فحصته</button>
-            <p id="copyStatus" class="status-note"></p>
+            <p id="copyStatus" class="status-note" role="status"></p>
           </div>
             <p class="scan-share-note">عند اختيار مشاركة النطاق يصل إلى واتساب عنوان الموقع فقط. يبقى المسار والاستعلام ومقطع الرابط على جهازك.</p>
           </details>
@@ -319,7 +318,7 @@
             <div class="accessibility-actions">
               <button id="pwaInstallBtn" class="btn btn-outline" type="button" hidden>ثبّت التطبيق</button>
               <button id="pwaUpdateBtn" class="btn btn-outline" type="button" hidden>حدّث التطبيق</button>
-              <a id="refreshSiteLink" class="btn btn-outline" href="./?site-refresh=32">عرض أحدث نسخة من الموقع</a>
+              <a id="refreshSiteLink" class="btn btn-outline" href="./?site-refresh=33">عرض أحدث نسخة من الموقع</a>
             </div>
             <p id="pwaInstallStatus" role="status">يمكنك تثبيت الموقع من قائمة المتصفح.</p>
             <details id="mobile-install-guide" class="scan-disclosure">
@@ -456,7 +455,7 @@
             </div>
             <audio controls preload="none" id="training-audio" src="assets/training/call.mp3" aria-label="وصف المكالمة التدريبية بصوت اصطناعي" hidden></audio>
             <p id="training-stage"></p>
-            <div id="training-choices" class="training-choices" aria-label="خيارات الإجابة"></div>
+            <div id="training-choices" class="training-choices" role="group" aria-label="خيارات الإجابة"></div>
             <p id="training-feedback" class="status-note" role="status"></p>
             <div class="training-learning">
               <div class="training-learning-actions">
@@ -533,7 +532,7 @@
         <div class="section-header">
           <h2 class="section-title">قياس أثر التدريب</h2>
           <p class="section-desc">
-            تعرض اللوحة المحاولات والدرجات المسجّلة للتدريب. تُحفظ الدرجات في متصفحك، أو على خادم التقييم عند تفعيله. تعني الأصفار غياب محاولات متاحة. تظهر النتائج الميدانية في <a href="#impact-study">دراسة الأثر</a>.
+            تعرض اللوحة المحاولات والدرجات المسجّلة للتدريب. تُحفظ الدرجات في متصفحك، أو على خادم التقييم عند تفعيله. تظهر الأصفار عند عدم وجود محاولات مسجّلة. تظهر النتائج الميدانية في <a href="#impact-study">دراسة الأثر</a>.
           </p>
         </div>
 
@@ -586,7 +585,7 @@
               <button type="submit" class="btn btn-primary assessment-submit">💾 حفظ النتيجة المجهولة</button>
             </div>
           </form>
-          <p id="saveStatus" class="status-note"></p>
+          <p id="saveStatus" class="status-note" role="status"></p>
         </div>
 
         <div class="card">
@@ -851,7 +850,7 @@
         <div class="two-col">
           <details class="card" id="privacy-policy">
             <summary>سياسة الخصوصية</summary>
-            <p>تحلّل الواجهة الروابط والرسائل داخل المتصفح. يمكنك مسح مدخلات الفحص من الواجهة أو استبدالها. يقتصر تخزين التطبيق دون اتصال على ملفات الواجهة العامة.</p>
+            <p>تحلّل الواجهة الروابط والرسائل داخل المتصفح. يمكنك مسح مدخلات الفحص أو استبدالها. تُمسح المدخلات عند مغادرة الصفحة. يقتصر تخزين التطبيق دون اتصال على ملفات الواجهة العامة.</p>
             <p>تُحفظ تفضيلات العرض والنتائج المحلية في متصفحك ويمكنك مسحها من إعدادات بيانات الموقع. يُبيّن نموذج الأثر مكان حفظ نتائجه. عند تفعيل الاستضافة المشتركة لقياس الأثر، تُرسل إجابات محددة برمز مشاركة وتُعرض التقارير في صورة مجمّعة.</p>
             <p>قد يستعين المتصفح بخدمة عبر الإنترنت للتعرّف على الكلام بعد طلب إذن الميكروفون. إذا توفر التسجيل البديل، يُرسل المقطع إلى خادم الموقع بعد موافقتك. يمكنك استخدام الأزرار أو كتابة الأمر.</p>
             <p>مشاركة النطاق اختيارية وتنقلك إلى واتساب. تسري هناك سياسة مزوّد الخدمة. لا ترسل كلمات مرور أو رموز تحقق أو بيانات بطاقة أو وثائق شخصية.</p>
@@ -926,19 +925,19 @@
   </footer>
 
   <script src="assets/vendor/tldts-7.6.5.umd.min.js" integrity="sha384-fvPfP4H6sgKk2w1A+EBUiscKO5uJtZ6AFcRJB7r9Gx0qeO/c40zbVmE8xLj1ZXMd" defer></script>
-  <script src="domain-boundaries.js?v=32" defer></script>
-  <script src="authority-registry.js?v=32" defer></script>
-  <script src="authority-identity.js?v=32" defer></script>
-  <script src="link-scanner.js?v=32" defer></script>
-  <script src="link-intelligence.js?v=32" defer></script>
-  <script src="app.js?v=32" defer></script>
-  <script src="experience.js?v=32" defer></script>
-  <script src="voice-commands.js?v=32" defer></script>
-  <script src="voice-backup.js?v=32" defer></script>
-  <script src="accessibility.js?v=32" defer></script>
-  <script src="pwa.js?v=32" defer></script>
-  <script src="training.js?v=32" defer></script>
-  <script src="impact.js?v=32" defer></script>
-  <script src="community.js?v=32" defer></script>
+  <script src="domain-boundaries.js?v=33" defer></script>
+  <script src="authority-registry.js?v=33" defer></script>
+  <script src="authority-identity.js?v=33" defer></script>
+  <script src="link-scanner.js?v=33" defer></script>
+  <script src="link-intelligence.js?v=33" defer></script>
+  <script src="app.js?v=33" defer></script>
+  <script src="experience.js?v=33" defer></script>
+  <script src="voice-commands.js?v=33" defer></script>
+  <script src="voice-backup.js?v=33" defer></script>
+  <script src="accessibility.js?v=33" defer></script>
+  <script src="pwa.js?v=33" defer></script>
+  <script src="training.js?v=33" defer></script>
+  <script src="impact.js?v=33" defer></script>
+  <script src="community.js?v=33" defer></script>
 </body>
 </html>

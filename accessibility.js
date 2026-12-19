@@ -71,6 +71,7 @@
   let currentUtterance;
   let speechStartTimer;
   let simpleNeedsScan = false;
+  let pasteGeneration = 0;
 
   function showSeniorExperience(focusHeading) {
     const active = window.location.hash === '#accessibility-tools';
@@ -160,9 +161,11 @@
       pasteManually();
       return;
     }
+    const generation = ++pasteGeneration;
     pasteButton.disabled = true;
     try {
       const text = await navigator.clipboard.readText();
+      if (generation !== pasteGeneration) return;
       if (!text.trim()) {
         pasteStatus.textContent = 'الحافظة فارغة. انسخ رابطاً ثم أعد المحاولة.';
         return;
@@ -175,9 +178,9 @@
       pasteStatus.textContent = '';
       scan(text);
     } catch (_) {
-      pasteManually();
+      if (generation === pasteGeneration) pasteManually();
     } finally {
-      pasteButton.disabled = false;
+      if (generation === pasteGeneration) pasteButton.disabled = false;
     }
   });
 
@@ -426,11 +429,18 @@ ${session.trace.join('\n')}`;
       case 'interim':
         logEvent(session, 'result-interim');
         break;
-      case 'result':
+      case 'result': {
+        const words = event.alternatives || [event.text];
+        if (!words.some((word) => typeof word === 'string' && word.trim())) {
+          logEvent(session, 'result-empty');
+          endSession(session, 'وصل نص فارغ. جرّب مرة أخرى أو استخدم الأمر المكتوب.');
+          break;
+        }
         logEvent(session, type);
         endSession(session, 'وصل النص.');
-        handleWords(event.alternatives || [event.text], true);
+        handleWords(words, true);
         break;
+      }
       case 'error': {
         const code = errors.has(event.code) ? event.code : 'unavailable';
         logEvent(session, `error:${code}`);
@@ -444,7 +454,10 @@ ${session.trace.join('\n')}`;
         logEvent(session, type);
         if (!session.graceTimer) {
           // WebKit can finish the microphone stream before delivering its final callback.
-          session.graceTimer = setTimeout(() => endSession(session, silentMessage(session)), 350);
+          clearTimeout(session.timer);
+          if (session.hadAudio) voiceStatus.textContent = 'انتهى الاستماع. بانتظار النص النهائي…';
+          session.graceTimer = setTimeout(() => endSession(session, silentMessage(session)),
+            session.engine === 'browser' ? 1500 : 350);
         }
         break;
     }
@@ -597,6 +610,8 @@ ${session.trace.join('\n')}`;
 
   window.addEventListener('pagehide', () => {
     cancelListening('توقف الاستماع.');
+    ++pasteGeneration;
+    pasteButton.disabled = false;
     ++backupProbe;
     updateBackupAvailability(false);
     dictatedCommand.value = '';

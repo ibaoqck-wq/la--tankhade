@@ -5,7 +5,7 @@ const workerScript = new URL('sw.js', scope);
 const trainingAssets = new URL('assets/training/', scope);
 const cachePrefix = `la-tankhade-shell:${scope.href}:`;
 // Increment the version when releasing any of the cached shell files.
-const shellVersion = 32;
+const shellVersion = 33;
 const cacheName = `${cachePrefix}${shellVersion}`;
 const shellFiles = [
   'index.html',
@@ -65,14 +65,27 @@ const pendingShares = new Map();
 const maxPendingShares = 8;
 const maxShareBytes = 128 * 1024;
 const maxLinkCharacters = 8192;
+const shellInstallTimeout = 30_000;
+const shellRepairTimeout = 8_000;
 let pendingRepair;
 
-async function precacheShell() {
+async function withShellDeadline(timeoutMs, operation) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await operation(controller.signal);
+  } finally {
+    clearTimeout(timeout);
+    controller.abort();
+  }
+}
+
+async function precacheShell(signal) {
   const responses = await Promise.all(shellFiles.map(async (url) => {
     const key = new URL(url);
     const html = key.href === shellPage.href;
     if (html || versionedShellFiles.has(url)) key.searchParams.set('v', shellVersion);
-    const request = new Request(key, {cache: 'reload', credentials: 'omit', redirect: 'error'});
+    const request = new Request(key, {cache: 'reload', credentials: 'omit', redirect: 'error', signal});
     const response = await fetch(request);
     const type = response.headers.get('content-type')?.split(';', 1)[0].toLowerCase();
     if (!response.ok || (html && type !== 'text/html') ||
@@ -80,8 +93,13 @@ async function precacheShell() {
         (key.pathname.endsWith('.js') && !/^(?:text|application)\/(?:x-)?(?:java|ecma)script$/.test(type))) {
       throw new Error('Shell asset unavailable');
     }
-    if (html && Number(shellVersionMarker.exec(await response.clone().text())?.[1]) !== shellVersion) {
-      throw new Error('Shell page version does not match this worker');
+    if (html) {
+      if (Number(shellVersionMarker.exec(await response.clone().text())?.[1]) !== shellVersion) {
+        throw new Error('Shell page version does not match this worker');
+      }
+    } else {
+      // Finish every download before writing this cache generation.
+      await response.clone().blob();
     }
     return [url, response];
   }));
@@ -89,7 +107,7 @@ async function precacheShell() {
   await Promise.all(responses.map(([url, response]) => cache.put(url, response)));
 }
 
-self.addEventListener('install', (event) => event.waitUntil(precacheShell()));
+self.addEventListener('install', (event) => event.waitUntil(withShellDeadline(shellInstallTimeout, precacheShell)));
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
@@ -105,18 +123,19 @@ self.addEventListener('activate', (event) => {
 
 function repairShell() {
   if (!pendingRepair) {
-    pendingRepair = (async () => {
+    pendingRepair = withShellDeadline(shellRepairTimeout, async (signal) => {
       const deployedWorker = await fetch(new Request(workerScript, {
         cache: 'no-store',
         credentials: 'omit',
-        redirect: 'error'
+        redirect: 'error',
+        signal
       }));
       if (!deployedWorker.ok) return false;
       const version = /^const shellVersion = (\d+);$/m.exec(await deployedWorker.text())?.[1];
       if (Number(version) !== shellVersion) return false;
-      await precacheShell();
+      await precacheShell(signal);
       return true;
-    })().catch(() => false).finally(() => { pendingRepair = undefined; });
+    }).catch(() => false).finally(() => { pendingRepair = undefined; });
   }
   return pendingRepair;
 }

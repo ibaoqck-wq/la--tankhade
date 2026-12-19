@@ -78,6 +78,10 @@ header .nav-wrap {
   gap: 0.35rem;
 }
 
+#site-navigation[hidden] {
+  display: none;
+}
+
 .welcome-copy,
 .scan-workspace {
   min-width: 0;
@@ -444,12 +448,8 @@ header .nav-wrap {
     gap: 0.5rem;
   }
 
-  header .nav-wrap .menu-toggle {
+  header .nav-wrap .menu-toggle:not([hidden]) {
     display: inline-flex;
-  }
-
-  #site-navigation:not(.navigation-open) {
-    display: none;
   }
 
   header .nav-wrap nav {
@@ -502,8 +502,8 @@ header .nav-wrap {
 }
 
 @media (max-width: 36rem) {
-  .top-utility-bar .utility-copy {
-    display: none;
+  .utility-inner {
+    justify-content: flex-start;
   }
 
   header .nav-wrap .brand-sub {
