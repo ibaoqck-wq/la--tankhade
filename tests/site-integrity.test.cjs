@@ -22,6 +22,16 @@ test('ARIA labelled and described references point to elements', () => {
   }
 });
 
+test('copy and save feedback are announced and training answers form a named group', () => {
+  for (const id of ['copyStatus', 'saveStatus']) {
+    const status = html.match(new RegExp(`<p\\b[^>]*\\bid="${id}"[^>]*>`))?.[0];
+    assert.match(status ?? '', /\brole="status"/);
+  }
+  const answers = html.match(/<div\b[^>]*\bid="training-choices"[^>]*>/)?.[0];
+  assert.match(answers ?? '', /\brole="group"/);
+  assert.match(answers ?? '', /\baria-label="خيارات الإجابة"/);
+});
+
 test('all first-party scripts and styles referenced by the site exist', () => {
   for (const [, url] of html.matchAll(/<(?:script|link)\b[^>]*(?:src|href)="([^"]+)"/g)) {
     if (/^(?:https?:|data:|#|\/\/)/i.test(url)) continue;

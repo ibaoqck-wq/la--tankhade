@@ -120,7 +120,7 @@ test('releases the microphone before a single same-origin consented upload', asy
   await flush();
   assert.deepEqual(events, [{ type: 'listening' }]);
   assert.equal(calls.requests.length, 0);
-  assert.deepEqual(calls.modules, ['https://work.example/site/voice-pcm-processor.js?v=32']);
+  assert.deepEqual(calls.modules, ['https://work.example/site/voice-pcm-processor.js?v=33']);
 
   const receive = calls.nodes[0].port.onmessage;
   receive({ data: new Int16Array(80000) });

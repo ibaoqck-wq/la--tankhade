@@ -4,6 +4,7 @@
   const STORAGE_KEY = 'la_tankhade_impact_study_v1';
   const MAX_PARTICIPANTS = 256;
   const MIN_GROUP = 5;
+  const SERVER_TIMEOUT_MS = 8_000;
   const DAY_MS = 86400000;
   const RIYADH_OFFSET = 3 * 60 * 60 * 1000;
   const PHASES = { pre: 'قبلي', post: 'بعدي', followup: 'متابعة' };
@@ -28,6 +29,7 @@
     storage: 'تعذّر استخدام تخزين هذا المتصفح للدراسة.',
     capacity: 'بلغ تخزين الدراسة في هذا المتصفح حده.',
     connection: 'تعذّر الاتصال بخادم الدراسة. تحقّق من اتصالك بالإنترنت ثم أعد المحاولة.',
+    unconfirmed: 'تعذّر تأكيد حفظ الإجابة. قد يكون الخادم قد حفظها. تحقّق من اتصالك ثم أعد المحاولة برمز المشاركة نفسه.',
     crypto: 'يتطلب إنشاء الرمز والتحقق منه متصفحاً حديثاً واتصالاً آمناً.'
   };
 
@@ -332,15 +334,28 @@
       get('stage-note').textContent = hints[phaseField.value];
     });
 
-    async function post(endpoint, payload) {
+    async function requestStudy(endpoint, options) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), SERVER_TIMEOUT_MS);
       try {
         const response = await fetch(`api/impact/${endpoint}`, {
-          method: 'POST', cache: 'no-store', redirect: 'error',
-          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+          ...options, cache: 'no-store', redirect: 'error', signal: controller.signal
         });
-        return checkedReceipt(response.status, await response.json(), payload.phase ?? null);
+        const data = await response.json();
+        return { status: response.status, ok: response.ok, data };
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
+    async function post(endpoint, payload) {
+      try {
+        const { status, data } = await requestStudy(endpoint, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+        });
+        return checkedReceipt(status, data, payload.phase ?? null);
       } catch (_) {
-        throw new Error('connection');
+        throw new Error('unconfirmed');
       }
     }
 
@@ -457,9 +472,9 @@
       try {
         let data;
         if (shared) {
-          const response = await fetch('api/impact/metrics', { cache: 'no-store', redirect: 'error' });
+          const response = await requestStudy('metrics');
           if (!response.ok) throw new Error('connection');
-          data = await response.json();
+          data = response.data;
         } else {
           data = collectMetrics(readStorage(), today());
         }

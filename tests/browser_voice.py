@@ -77,10 +77,11 @@ def check_event_order(page):
         assert page.evaluate('voiceTriggeredScans') == 0
         voice_event(page, 'soundend')
         voice_event(page, 'audioend')
-        # A final callback immediately after end is valid for WebKit.
-        page.evaluate('''() => {
+        # A final callback may follow the capture end even after a short delay.
+        page.evaluate('''async () => {
           const recognizer = mockRecognition.at(-1);
           recognizer.emit('end');
+          await new Promise(resolve => setTimeout(resolve, 750));
           recognizer.hear(['ابحث الرابط']);
         }''')
         expect(button).to_have_attribute('aria-pressed', 'false')
@@ -268,6 +269,75 @@ def check_unsupported(browser, site, block_external):
         assert page.evaluate('mockRecognition.length') == 0
 
 
+def check_main_playback_and_navigation_privacy(page):
+    page.locator('.senior-exit').click()
+    link = page.locator('#urlInput')
+    result = page.locator('#linkResult')
+    status = result.locator('.scan-status')
+    with no_scan_requests(page):
+        link.fill(TEST_LINK)
+        page.locator('#checkLinkBtn').click()
+        page.evaluate("mockVoices = [{lang: 'ar-SA', localService: true}]")
+        listen = result.get_by_role('button', name='اسمع النتيجة')
+        stop = result.get_by_role('button', name='أوقف القراءة')
+        listen.click()
+        expect(status).to_contain_text('بانتظار بدء القراءة')
+        page.evaluate('mockSpoken.at(-1).onstart()')
+        expect(status).to_contain_text('تُقرأ النتيجة')
+        page.evaluate('mockSpoken.at(-1).onend()')
+        expect(status).to_contain_text('انتهت قراءة النتيجة')
+        expect(stop).to_be_hidden()
+        listen.click()
+        page.clock.fast_forward(4100)
+        expect(status).to_contain_text('لم تبدأ القراءة')
+        page.evaluate('mockSpoken.at(-1).onstart()')
+        expect(status).not_to_contain_text('تُقرأ النتيجة')
+        page.locator('#messageInput').fill(PRIVATE_PHRASE)
+        page.locator('#simpleScanInput').evaluate('(field, link) => { field.value = link; }', TEST_LINK)
+        page.evaluate('''() => {
+          Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {
+            readText: () => new Promise(resolve => { window.finishClipboard = resolve; })
+          }});
+        }''')
+        page.locator('#primaryPasteBtn').click()
+        page.evaluate('''(link) => {
+          window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true}));
+          finishClipboard(link);
+        }''', TEST_LINK)
+        for field in (link, page.locator('#simpleScanInput'), page.locator('#messageInput')):
+            expect(field).to_have_value('')
+        expect(page.locator('#metaHost')).to_have_text('—')
+        expect(result).not_to_contain_text('example.org')
+        expect(page.locator('#primaryPasteBtn')).to_be_enabled()
+
+
+def check_stalled_analyzer(browser, site, block_external):
+    with browser.new_context(service_workers='block') as context:
+        context.route('**/*', block_external)
+        context.add_init_script("Object.defineProperty(window, 'Worker', {value: undefined})")
+        page = context.new_page()
+        page.goto(site, wait_until='networkidle')
+        page.clock.install()
+        def is_analyzer(url):
+            return urlsplit(url).path.endswith('/fraud-analyzer.js')
+        held = []
+        page.route(is_analyzer, lambda route: held.append(route))
+        page.locator('#messageInput').fill('تنبيه عاجل. أرسل رمز التحقق لتحديث حسابك.')
+        analyze = page.locator('#analyzeMsgBtn')
+        result = page.locator('#msgResult')
+        with page.expect_request(lambda request: is_analyzer(request.url)):
+            analyze.click()
+        expect(analyze).to_be_disabled()
+        page.clock.fast_forward(5100)
+        expect(result).to_contain_text('تعذّر تحميل فاحص الرسائل')
+        expect(analyze).to_be_enabled()
+        if held:
+            held[0].abort()
+        page.unroute(is_analyzer)
+        analyze.click()
+        expect(result.locator('mark').first).to_be_visible()
+
+
 def check_backup_capture(playwright, options):
     """Exercise real Chromium audio plumbing. The synthetic audio and reply stay on loopback."""
     with tempfile.TemporaryDirectory() as temporary, serve_site(voice_enabled=True) as (site, _):
@@ -450,8 +520,10 @@ def main():
                 check_unsafe_results_and_missing_values(page)
                 check_error_end_timeout(page)
                 check_cancellation_and_diagnostics(page)
+                check_main_playback_and_navigation_privacy(page)
             check_unsupported(browser, site, block_external)
             if args.engine == 'chromium':
+                check_stalled_analyzer(browser, site, block_external)
                 check_native_bridge(browser, site, block_external)
         assert not external, external
         if args.engine == 'chromium' and not args.skip_audio_capture:

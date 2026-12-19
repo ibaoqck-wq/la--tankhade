@@ -14,6 +14,7 @@ let metricsGeneration = 0;
 let messageGeneration = 0;
 let localAnalyzerScript;
 let cancelMessageWorker;
+let cancelResultReading;
 let roundIdx = 0;
 let score = 0;
 let activeScenarios = [];
@@ -135,15 +136,18 @@ function renderRisk(box, score, band) {
   const badge = makeRiskBadge(state, band);
   const level = riskClasses[band];
 
-  const summary = `درجة الاشتباه الإرشادية ${score} من 100`;
+  const summary = `درجة الاشتباه الإرشادية ${score} من 100. يبقى احتمال الاحتيال غير معلوم.`;
   const meter = document.createElement('progress');
   meter.className = `meter-bar ${level}`;
   meter.max = 100;
   meter.value = score;
   meter.setAttribute('aria-label', summary);
-  box.replaceChildren(badge, textElement('p', state.advice, 'risk-advice'),
+  const advice = band === 'high'
+    ? 'توقّف وتحقّق من الطلب عبر قناة تعرفها. لا تشارك كلمة المرور أو رمز التحقق.'
+    : state.advice;
+  box.replaceChildren(badge, textElement('p', advice, 'risk-advice'),
     textElement('div', summary, 'risk-summary'), meter);
-  return `${state.label}. ${state.advice}`;
+  return `${state.label}. ${advice}`;
 }
 
 function resultActions(box, summary, resetId, inputId) {
@@ -158,19 +162,54 @@ function resultActions(box, summary, resetId, inputId) {
   help.href = '#what-to-do';
   for (const control of [listen, stop, reset]) control.type = 'button';
   stop.hidden = true;
+  let reading;
+
+  function finishReading(message) {
+    clearTimeout(reading?.timer);
+    reading = undefined;
+    if (cancelResultReading === cancelReading) cancelResultReading = undefined;
+    stop.hidden = true;
+    status.textContent = message;
+  }
+
+  function cancelReading() {
+    finishReading('توقفت القراءة.');
+    voice?.cancel();
+  }
+
   listen.addEventListener('click', () => {
-    const playing = speakArabicText(summary, true);
-    stop.hidden = !playing;
-    status.textContent = playing ? 'تُقرأ النتيجة بصوت محلي.' : 'لا يتوفر صوت عربي على جهازك. يمكنك قراءة النتيجة.';
+    cancelResultReading?.();
+    const attempt = {};
+    reading = attempt;
+    cancelResultReading = cancelReading;
+    status.textContent = 'بانتظار بدء القراءة…';
+    stop.hidden = false;
+    attempt.timer = setTimeout(() => {
+      if (reading !== attempt) return;
+      finishReading('لم تبدأ القراءة. يمكنك قراءة النتيجة المكتوبة.');
+      voice?.cancel();
+    }, 4000);
+    const queued = speakArabicText(summary, true, {
+      onstart: () => {
+        if (reading !== attempt) return;
+        clearTimeout(attempt.timer);
+        status.textContent = 'تُقرأ النتيجة بصوت محلي.';
+      },
+      onend: () => {
+        if (reading === attempt) finishReading('انتهت قراءة النتيجة.');
+      },
+      onerror: () => {
+        if (reading === attempt) finishReading('تعذّرت قراءة النتيجة. يمكنك قراءة النص.');
+      }
+    });
+    if (!queued) finishReading('تعذّرت القراءة. تحتاج هذه الميزة إلى صوت عربي محلي.');
   });
   stop.addEventListener('click', () => {
-    voice?.cancel();
-    stop.hidden = true;
-    status.textContent = 'توقفت القراءة.';
+    cancelReading();
     listen.focus();
   });
   reset.addEventListener('click', () => {
-    voice?.cancel();
+    cancelResultReading?.();
     document.getElementById(resetId)?.click();
     document.getElementById(inputId)?.focus();
   });
@@ -325,6 +364,7 @@ function renderLinkVerdict(box, result, assessment) {
 }
 
 function handleUrlAnalysis(share = false) {
+  cancelResultReading?.();
   const input = document.getElementById('urlInput');
   const box = document.getElementById('linkResult');
   const result = LinkScanner.inspectUrl(input.value);
@@ -390,7 +430,7 @@ function renderHighlightedText(text, matches) {
 
 function analyzeInWorker(text) {
   return new Promise((resolve, reject) => {
-    const worker = new Worker('analysis-worker.js?v=32');
+    const worker = new Worker('analysis-worker.js?v=33');
     const finish = (callback, value) => {
       clearTimeout(timer);
       if (cancelMessageWorker === cancel) cancelMessageWorker = undefined;
@@ -414,13 +454,23 @@ function loadLocalAnalyzer() {
   if (!localAnalyzerScript) {
     localAnalyzerScript = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = 'fraud-analyzer.js?v=32';
-      script.addEventListener('load', resolve, {once: true});
-      script.addEventListener('error', () => {
-        script.remove();
-        localAnalyzerScript = undefined;
-        reject(new Error('Local analyzer unavailable'));
-      }, {once: true});
+      script.src = 'fraud-analyzer.js?v=33';
+      let settled = false;
+      function finish(error) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (error) {
+          script.remove();
+          localAnalyzerScript = undefined;
+          reject(error);
+        } else {
+          resolve();
+        }
+      }
+      const timer = setTimeout(() => finish(new Error('Local analyzer timed out')), 5_000);
+      script.addEventListener('load', () => finish(), {once: true});
+      script.addEventListener('error', () => finish(new Error('Local analyzer unavailable')), {once: true});
       document.head.append(script);
     });
   }
@@ -428,6 +478,7 @@ function loadLocalAnalyzer() {
 }
 
 async function analyzeMessageDynamically() {
+  cancelResultReading?.();
   const text = document.getElementById('messageInput').value;
   const box = document.getElementById('msgResult');
   const button = document.getElementById('analyzeMsgBtn');
@@ -473,7 +524,7 @@ async function analyzeMessageDynamically() {
   resultActions(box, spokenResult, 'clearMsgBtn', 'messageInput');
 }
 
-function speakArabicText(text, localOnly = false) {
+function speakArabicText(text, localOnly = false, events = {}) {
   const clean = text.trim();
   if (!clean || clean.length > MAX_MESSAGE_LENGTH || !('speechSynthesis' in window)) return false;
 
@@ -482,13 +533,18 @@ function speakArabicText(text, localOnly = false) {
     : undefined;
   if (localOnly && !voice) return false;
 
-  window.speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(clean);
-  if (voice) utter.voice = voice;
-  utter.lang = voice ? voice.lang : 'ar-SA';
-  utter.rate = 0.95;
-  window.speechSynthesis.speak(utter);
-  return true;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(clean);
+    if (voice) utter.voice = voice;
+    utter.lang = voice ? voice.lang : 'ar-SA';
+    utter.rate = 0.95;
+    Object.assign(utter, events);
+    window.speechSynthesis.speak(utter);
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 function loadScenarioSet(mode) {
@@ -837,7 +893,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const paste = document.getElementById('primaryPasteBtn');
   const pasteStatus = document.getElementById('primaryPasteStatus');
 
+  let pasteGeneration = 0;
   function clearLinkDetails() {
+    cancelResultReading?.();
     window.speechSynthesis?.cancel();
     linkResult.removeAttribute('data-checked');
     for (const id of ['metaProto', 'metaHost', 'metaParams']) {
@@ -865,10 +923,12 @@ document.addEventListener('DOMContentLoaded', () => {
     urlInput.focus();
   });
   paste.addEventListener('click', async () => {
+    const generation = ++pasteGeneration;
     paste.disabled = true;
     pasteStatus.textContent = 'جارٍ جلب الرابط من الحافظة…';
     try {
       const value = await navigator.clipboard.readText();
+      if (generation !== pasteGeneration) return;
       if (!value.trim()) {
         pasteStatus.textContent = 'الحافظة فارغة. انسخ الرابط أولاً.';
         return;
@@ -881,10 +941,12 @@ document.addEventListener('DOMContentLoaded', () => {
       urlInput.dispatchEvent(new Event('input', {bubbles: true}));
       handleUrlAnalysis();
     } catch (_) {
-      pasteStatus.textContent = 'الصق الرابط يدوياً في الحقل، ثم اضغط «افحص الرابط».';
-      urlInput.focus();
+      if (generation === pasteGeneration) {
+        pasteStatus.textContent = 'الصق الرابط يدوياً في الحقل، ثم اضغط «افحص الرابط».';
+        urlInput.focus();
+      }
     } finally {
-      paste.disabled = false;
+      if (generation === pasteGeneration) paste.disabled = false;
     }
   });
 
@@ -898,6 +960,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const speechStatus = document.getElementById('messageSpeakStatus');
   if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
   document.getElementById('speakMsgBtn').addEventListener('click', () => {
+    cancelResultReading?.();
     const spoken = speakArabicText(messageInput.value, true);
     speechStatus.textContent = messageInput.value.trim()
       ? 'تحتاج قراءة الرسالة إلى صوت عربي مثبّت على جهازك.'
@@ -907,6 +970,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const messageResult = document.getElementById('msgResult');
   messageInput.addEventListener('input', () => {
     const wasBusy = analyzeMessageButton.disabled;
+    cancelResultReading?.();
+    window.speechSynthesis?.cancel();
     messageGeneration += 1;
     cancelMessageWorker?.();
     analyzeMessageButton.disabled = false;
@@ -914,7 +979,8 @@ document.addEventListener('DOMContentLoaded', () => {
     messageResult.removeAttribute('data-checked');
     resultMessage(messageResult, 'بانتظار التحليل', 'اضغط «حلّل الرسالة» لفحص النص الجديد.');
   });
-  document.getElementById('clearMsgBtn').addEventListener('click', () => {
+  function clearMessage() {
+    cancelResultReading?.();
     messageInput.value = '';
     messageGeneration += 1;
     cancelMessageWorker?.();
@@ -923,6 +989,23 @@ document.addEventListener('DOMContentLoaded', () => {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     messageResult.removeAttribute('data-checked');
     resultMessage(messageResult, 'جاهز', 'اكتب رسالة لعرض مؤشرات الاشتباه وخطوات التحقق.');
+  }
+
+  document.getElementById('clearMsgBtn').addEventListener('click', clearMessage);
+  function clearScanInputs() {
+    pasteGeneration += 1;
+    paste.disabled = false;
+    urlInput.value = '';
+    urlInput.dispatchEvent(new Event('input', {bubbles: true}));
+    clearLinkDetails();
+    const simpleInput = document.getElementById('simpleScanInput');
+    simpleInput.value = '';
+    simpleInput.dispatchEvent(new Event('input', {bubbles: true}));
+    clearMessage();
+  }
+  window.addEventListener('pagehide', clearScanInputs);
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) clearScanInputs();
   });
 
   document.getElementById('speakScenarioBtn')?.addEventListener('click', () => {

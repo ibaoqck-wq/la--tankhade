@@ -5,7 +5,7 @@ import re
 from contextlib import contextmanager
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Thread
+from threading import Event, Thread
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
@@ -92,6 +92,15 @@ class SiteHandler(SimpleHTTPRequestHandler):
             self.send_preview(source, 'application/javascript')
         elif path == self.server.failed_shell_asset:
             self.send_error(503)
+        elif path == self.server.stalled_shell_asset:
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/css')
+            self.send_header('Content-Length', '20')
+            self.end_headers()
+            self.wfile.write(b'/*')
+            self.wfile.flush()
+            self.server.started_stalled_response.set()
+            self.server.release_stalled_response.wait(30)
         else:
             super().do_GET()
 
@@ -119,11 +128,15 @@ def serve_site(*, voice_enabled=False):
         server.release = 1
         server.voice_enabled = voice_enabled
         server.failed_shell_asset = ''
+        server.stalled_shell_asset = ''
+        server.started_stalled_response = Event()
+        server.release_stalled_response = Event()
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
             yield f'http://127.0.0.1:{server.server_port}{PREFIX}', server
         finally:
+            server.release_stalled_response.set()
             server.shutdown()
             thread.join()
 
@@ -336,6 +349,17 @@ def check_update(page, context, url, server):
     expect(page.locator('h1')).to_have_text('لا يوجد اتصال')
     context.set_offline(False)
     expect(page.locator('a')).to_have_text('إعادة المحاولة')
+    server.stalled_shell_asset = PREFIX + 'styles.css'
+    try:
+        # A response that sends headers but never completes is not a usable recovery.
+        with page.expect_navigation(wait_until='load', timeout=12_000) as navigation:
+            page.locator('a').click(timeout=12_000)
+        assert navigation.value.status == 503
+        assert server.started_stalled_response.is_set()
+        expect(page.locator('h1')).to_have_text('لا يوجد اتصال')
+    finally:
+        server.stalled_shell_asset = ''
+        server.release_stalled_response.set()
     with page.expect_navigation(wait_until='load'):
         page.locator('a').click()
     expect(marker).to_have_attribute('content', '2')

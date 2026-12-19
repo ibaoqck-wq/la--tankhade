@@ -17,7 +17,7 @@ const shellAssets = Array.from(assetPaths.matchAll(/'([^']+)'/g), ([, relative])
 const sharedLink = 'https://destination.example/private-path?test=local-value#test-fragment';
 
 function worker({initialFiles = true, missingAssets = [], deployedVersion, wrongPageVersion,
-  failedAsset, invalidMimeAsset, windows = [], cacheNames = []} = {}) {
+  failedAsset, invalidMimeAsset, interceptFetch, windows = [], cacheNames = []} = {}) {
   const listeners = new Map();
   const files = new Set(initialFiles ? shellAssets.filter((url) => !missingAssets.includes(url)) : []);
   const cachedURLs = [];
@@ -52,6 +52,8 @@ function worker({initialFiles = true, missingAssets = [], deployedVersion, wrong
     fetch: async (request) => {
       networkURLs.push(request.url);
       networkRequests.push(request);
+      const intercepted = interceptFetch?.(request);
+      if (intercepted) return intercepted;
       if (deployedVersion !== undefined && request.url === `${scope}sw.js`) {
         return new Response(`const shellVersion = ${deployedVersion};`);
       }
@@ -71,7 +73,9 @@ function worker({initialFiles = true, missingAssets = [], deployedVersion, wrong
     Headers,
     Request,
     Response,
-    setTimeout: (handler) => timers.push(handler)
+    AbortController,
+    setTimeout: (handler) => timers.push(handler) - 1,
+    clearTimeout: (index) => { timers[index] = undefined; }
   });
   return {
     cachedURLs,
@@ -199,6 +203,29 @@ test('missing cache recovers only when the deployed revision matches the active 
     assert.match(await response.text(), /لا يوجد اتصال/);
     assert.deepEqual(unavailable.cachedURLs, []);
   }
+});
+
+test('a stalled repair releases waiting navigations and can be retried', async () => {
+  let startProbe;
+  const reachedProbe = new Promise((resolve) => { startProbe = resolve; });
+  let stall = true;
+  const app = worker({initialFiles: false, deployedVersion: shellVersion, interceptFetch(request) {
+    if (!stall || request.url !== `${scope}sw.js`) return undefined;
+    startProbe();
+    return new Promise((_resolve, reject) => {
+      request.signal.addEventListener('abort', () => reject(request.signal.reason), {once: true});
+    });
+  }});
+
+  const requests = [app.request(navigate), app.request(navigate)];
+  await reachedProbe;
+  app.timers[0]();
+  assert.deepEqual((await Promise.all(requests)).map((response) => response.status), [503, 503]);
+  assert.deepEqual(app.networkURLs, [`${scope}sw.js`]);
+  assert.deepEqual(app.cachedURLs, []);
+
+  stall = false;
+  assert.equal(await (await app.request(navigate)).text(), shellContents);
 });
 
 test('update waits for consent and refuses takeover while another app page is open', async () => {

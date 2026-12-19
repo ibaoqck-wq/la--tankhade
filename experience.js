@@ -37,7 +37,6 @@
 
   function updateMenu(expanded) {
     menu.setAttribute('aria-expanded', String(expanded));
-    navigation.classList.toggle('navigation-open', expanded);
     navigation.hidden = compact.matches && !expanded;
   }
 

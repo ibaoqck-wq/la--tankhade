@@ -450,12 +450,60 @@ def check_load_fallbacks(browser, site):
         expect(page.locator('#site-load-note')).to_contain_text('تعذّر تحميل أداة فحص الروابط')
         expect(page.locator('#policy-title')).to_be_visible()
 
-    with browser.new_context(java_script_enabled=False, service_workers='block') as context:
+    with browser.new_context(java_script_enabled=False, service_workers='block',
+                             viewport={'width': 390, 'height': 844}) as context:
         page = context.new_page()
         page.goto(site, wait_until='load')
         notice = page.locator('#link-check noscript .status-note')
         expect(notice).to_be_visible()
         expect(notice).to_contain_text('تحتاج أدوات الفحص والتدريب إلى تشغيل JavaScript.')
+        expect(page.locator('#site-menu-toggle')).to_be_hidden()
+        links = page.locator('#site-navigation a')
+        expect(links).to_have_count(6)
+        for link in links.all():
+            expect(link).to_be_visible()
+        page.locator('#site-navigation a[href="#analyzer"]').click()
+        expect(page).to_have_url(site + '#analyzer')
+        expect(page.locator('#message-title')).to_be_in_viewport()
+
+
+def check_impact_timeouts(browser, site):
+    # GitHub Pages uses local storage. Exercise the optional remote-study UI with loopback-only routes.
+    html = (ROOT / 'index.html').read_text(encoding='utf-8').replace(
+        '</head>', '<meta name="impact-api" content="enabled" /></head>'
+    )
+    with browser.new_context(service_workers='block') as context:
+        page = context.new_page()
+        pending = []
+        page.route(site, lambda route: route.fulfill(content_type='text/html; charset=utf-8', body=html))
+        page.route(site + 'api/impact/**', lambda route: pending.append(route))
+        page.clock.install()
+        with page.expect_request(site + 'api/impact/metrics'):
+            page.goto(site, wait_until='domcontentloaded')
+        dashboard = page.locator('#impact-dashboard-status')
+        expect(dashboard).to_have_text('بانتظار تحميل النتائج.')
+
+        page.locator('#impact-new-code').click()
+        code = page.locator('#impact-code').input_value()
+        assert len(code) >= 24
+        page.locator('#impact-consent').check()
+        for index in (1, 2, 3):
+            page.locator(f'#impact-behavior-{index}').select_option(index=1)
+        submit = page.locator('#impact-assessment-submit')
+        with page.expect_request(site + 'api/impact/stage') as outgoing:
+            submit.click()
+        assert code not in outgoing.value.post_data
+        expect(submit).to_be_disabled()
+
+        page.clock.fast_forward(9_000)
+        expect(dashboard).to_contain_text('تعذّر الاتصال بخادم الدراسة')
+        expect(page.locator('#impact-export')).to_be_disabled()
+        expect(page.locator('#impact-assessment-status')).to_contain_text('قد يكون الخادم قد حفظها')
+        expect(submit).to_be_enabled()
+        expect(page.locator('#impact-code')).to_have_value(code)
+        assert [route.request.method for route in pending] == ['GET', 'POST']
+        for route in pending:
+            route.abort()
 
 
 def main():
@@ -494,6 +542,9 @@ def main():
                     if args.engine == 'chromium' and not axe_source:
                         check_load_fallbacks(browser, site)
                         print(f"{args.engine} | {'Flask' if use_flask else 'Pages subpath'} | delayed and missing assets: passed")
+                        if not use_flask:
+                            check_impact_timeouts(browser, site)
+                            print(f'{args.engine} | impact server timeouts: passed')
 
 
 if __name__ == "__main__":
