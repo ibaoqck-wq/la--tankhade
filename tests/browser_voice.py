@@ -269,8 +269,9 @@ def check_unsupported(browser, site, block_external):
         assert page.evaluate('mockRecognition.length') == 0
 
 
-def check_main_playback_and_navigation_privacy(page):
-    page.locator('.senior-exit').click()
+def check_main_playback_and_navigation_privacy(page, site):
+    page.goto(site, wait_until='networkidle')
+    page.clock.install()
     link = page.locator('#urlInput')
     result = page.locator('#linkResult')
     status = result.locator('.scan-status')
@@ -520,7 +521,7 @@ def main():
                 check_unsafe_results_and_missing_values(page)
                 check_error_end_timeout(page)
                 check_cancellation_and_diagnostics(page)
-                check_main_playback_and_navigation_privacy(page)
+                check_main_playback_and_navigation_privacy(context.new_page(), site)
             check_unsupported(browser, site, block_external)
             if args.engine == 'chromium':
                 check_stalled_analyzer(browser, site, block_external)

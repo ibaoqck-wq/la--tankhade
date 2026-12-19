@@ -502,8 +502,8 @@ header .nav-wrap {
 }
 
 @media (max-width: 36rem) {
-  .top-utility-bar .utility-copy {
-    display: none;
+  .utility-inner {
+    justify-content: flex-start;
   }
 
   header .nav-wrap .brand-sub {
