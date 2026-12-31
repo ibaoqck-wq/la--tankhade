@@ -50,6 +50,7 @@ function counts() {
     binaryExamples: 0,
     valid: 0,
     unknown: 0,
+    cannotVerify: 0,
     low: 0,
     medium: 0,
     high: 0,
@@ -78,7 +79,7 @@ function addOutcome(total, item) {
   total.examples += 1;
   if (item.valid) {
     total.valid += 1;
-    total[item.level] += 1;
+    total[item.level === 'cannot-verify' ? 'cannotVerify' : item.level] += 1;
   } else {
     total.abstentions += 1;
     total.abstentionsWithAlert += Number(item.alert);

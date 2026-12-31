@@ -5,6 +5,7 @@ on:
     branches:
       - security-hardening
       - unified-platform-dec-2026
+      - master-safety-completion
       - main
   pull_request:
 
@@ -82,6 +83,13 @@ jobs:
         env:
           TEST_ENGINE: ${{ matrix.engine }}
         run: python tests/browser_voice.py --engine "$TEST_ENGINE"
+      - name: Test family and reporting tools
+        env:
+          TEST_ENGINE: ${{ matrix.engine }}
+        run: python tests/browser_community.py --engine "$TEST_ENGINE"
+      - name: Test on-device Arabic and English image recognition
+        if: matrix.engine == 'chromium'
+        run: python tests/browser_ocr.py
       - name: Test clipboard, speech fallback and offline PWA
         if: matrix.engine == 'chromium'
         run: python tests/browser_pwa.py

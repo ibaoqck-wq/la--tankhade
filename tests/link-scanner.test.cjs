@@ -202,9 +202,10 @@ test('keeps direct infrastructure and documentation IPs contextual', () => {
   }
 });
 
-test('keeps an opaque shortener unknown and avoids substring matches', () => {
-  check('https://bit.ly/fixture', 'unknown', 'shortened');
-  check('https://www.tinyurl.com/fixture', 'unknown', 'shortened');
+test('distinguishes an unresolved shortener from a neutral result and avoids substring matches', () => {
+  check('https://bit.ly/fixture', 'cannot-verify', 'shortened');
+  check('https://www.tinyurl.com/fixture', 'cannot-verify', 'shortened');
+  check('https://fixture.example@bit.ly/fixture', 'high', 'userinfo', 'shortened');
   assert.equal(check('https://bit.ly.portal.example/', 'unknown').evidence.length, 0);
 });
 
@@ -219,7 +220,7 @@ test('interprets redirect keys, aliases, encodings, URLs and path structure with
   const alternate = encodeURIComponent(encodeURIComponent('https://landing.example/step'));
   check(base + 'verify?redirect=' + alternate, 'medium', 'redirect', 'redirect-encoded');
   check(base + 'out/' + encodeURIComponent('https://landing.example/confirm/account'), 'medium', 'redirect-action');
-  check(base + '?next=https://bit.ly/fixture', 'unknown', 'redirect-nested');
+  check(base + '?next=https://bit.ly/fixture', 'cannot-verify', 'redirect-nested', 'redirect-shortened');
   check(base + '?next=https://reference.example@alternate.example/', 'high', 'redirect-unsafe-form');
   check(base + '?next=' + encodeURIComponent('file:///fixture'), 'high', 'redirect-unsafe-form');
 });

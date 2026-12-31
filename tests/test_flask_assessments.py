@@ -76,6 +76,18 @@ class FlaskSecurityTests(unittest.TestCase):
         self.assertNotIn(b"example.invalid", response.data)
         self.assertFalse(self.database.exists())
 
+    def test_image_reader_uses_a_dedicated_same_origin_worker_policy(self):
+        for path in ("/", "/app.js", "/message-ocr.js", "/assets/ocr/v7/tesseract.min.js"):
+            with self.subTest(path=path), self.client.head(path) as response:
+                self.assertNotIn("wasm-unsafe-eval", response.headers["Content-Security-Policy"])
+        with self.client.head("/assets/ocr/v7/worker.min.js") as worker:
+            self.assertEqual(worker.status_code, 200)
+            policy = worker.headers["Content-Security-Policy"]
+            self.assertIn("script-src 'self' 'wasm-unsafe-eval'", policy)
+            self.assertIn("connect-src 'self'", policy)
+            self.assertNotIn("'unsafe-eval'", policy)
+        self.assertEqual(self.client.post("/assets/ocr/v7/worker.min.js", data=b"image").status_code, 405)
+
     def test_valid_scores_retain_zero_and_store_only_aggregates(self):
         response = self.client.post(
             "/api/assessments",

@@ -150,6 +150,90 @@ test('recognizes masked links and redacts them without turning them into navigat
   assert.doesNotMatch(redacted.text, /hxxps|portal/);
 });
 
+test('keeps the strongest embedded link signal without returning or opening the address', () => {
+  const input = 'راجع (https://handbook.example/docs). ثم الجزء الآخر https://id.example@portal.example/form?token=fixture-secret.';
+  const result = analyzeMessage(input);
+  assert.equal(result.level, 'high');
+  assert.ok(result.score >= 60);
+  assert.equal(result.indicators.filter(({ id }) => id === 'embeddedLinkHigh').length, 1);
+  assert.ok(result.matches.some(({ start, end }) => input.slice(start, end).includes('@portal.example')));
+  assert.doesNotMatch(JSON.stringify(result), /portal\.example|fixture-secret/);
+
+  const mixed = analyzeMessage('هذا الشرح يذكر بوابة.example، ثم https://bіlling.example/confirm/profile.');
+  assert.equal(mixed.level, 'medium');
+  assert.ok(mixed.indicators.some(({ id }) => id === 'embeddedLinkCaution'));
+
+  const ordinary = analyzeMessage('المادة التعليمية متاحة في https://[2001:db8::8].');
+  assert.equal(ordinary.level, 'low');
+  assert.equal(ordinary.indicators.some(({ id }) => id === 'embeddedLinkUnverified'), false);
+});
+
+test('abstains from judging a short address even when the surrounding text looks ordinary', () => {
+  const input = 'هذه ملاحظة من مجموعة الدراسة؛ الرابط https://bit.ly/text-only-fixture.';
+  const result = analyzeMessage(input);
+  assert.equal(result.level, 'cannot-verify');
+  assert.equal(result.score, null);
+  assert.ok(result.indicators.some(({ id }) => id === 'embeddedLinkUnverified'));
+  assert.doesNotMatch(JSON.stringify(result), /bit\.ly|text-only-fixture/);
+
+  const withAlert = analyzeMessage(input + ' راجع https://school.example@portal.example.');
+  assert.equal(withAlert.level, 'high');
+  assert.ok(withAlert.indicators.some(({ id }) => id === 'embeddedLinkUnverified'));
+  assert.ok(withAlert.indicators.some(({ id }) => id === 'embeddedLinkHigh'));
+});
+
+test('recognizes a family claim paired with a changed number and a nearby direct money request', () => {
+  for (const message of [
+    'يمّه معك ولدك، أكلمك من رقم جديد. حوّلي لي مبلغ.',
+    'أنا أختك. هذا رقمي الجديد. أرسلي لي ٢٠٠ ريال.',
+    'معك بنتك. غيّرت رقمي. سلفني.',
+    'ملاحظة اختبارية. This is your daughter. This is my new number. Send me money.'
+  ]) {
+    const result = analyzeMessage(message);
+    assert.ok(result.indicators.some(({ id }) => id === 'familyImpersonation'), message);
+    assert.ok(['medium', 'high'].includes(result.level), message);
+  }
+});
+
+test('the family rule does not flag 24 near-miss family, phone and financial contexts', () => {
+  const benignControls = [
+    'أنا ولدك. هذا رقمي الجديد، احفظه عندك لو سمحت.',
+    'معك بنتك من شريحة ثانية، هذا موعد رجوعي للبيت.',
+    'أنا أختك. رقمي تغير. وصلت فاتورة المدرسة أمس.',
+    'معك أخوك. غيّرت رقمي. مبلغ الفاتورة يظهر في كشف الحساب.',
+    'أنا أخوك. هذا رقمي الجديد. وصلني التحويل اللي سويناه أمس.',
+    'معك ولدك من رقمي الجديد. الحوالة القديمة ظهرت في السجل.',
+    'معك أبوك من شريحة ثانية. الدفعة انخصمت من حسابي أمس.',
+    'أنا بنتك. بدلت رقمي. إيصال السداد موجود في تطبيق البنك المعتاد.',
+    'أنا خالتك. من رقمي الجديد. هذا المبلغ من حساب مشوار الأسبوع الماضي.',
+    'معك خالك. غيّرت رقمي. لا تحول لي أي مبلغ.',
+    'أنا أخوك. هذا رقمي الجديد. مو لازم تحول لي مبلغ.',
+    'أنا أختك. رقمي تغيّر. لا ترسلي فلوس.',
+    'معك أمك. هذا رقمي الجديد. بدون أي حوالة أو رسوم.',
+    'معك أبوك. هذا رقمي الجديد. لا داعي أن ترسل لي مبلغ.',
+    'أنا بنتك. هذا رقمي الجديد. ما يحتاج تحولين لي مبلغ.',
+    'أنا ولدك. هذا رقمي الجديد. التحويل اللي قبل وصل وما يحتاج تحولين.',
+    'أنا أختك. التحويل السابق في التطبيق الرسمي ورقمي مثل ما هو.',
+    'أنا أبوك. حول لي مبلغ من بطاقة العيد بعد ما ترجع. بتلقاني في البيت.',
+    'هذا رقمي الجديد. ما سبق تعاملنا، ولا يلزم أي دفع.',
+    'رقم الطلب الجديد ظاهر في التطبيق. التحويل السابق مكتمل.',
+    'ولد عمي غيّر رقمه. سجلنا المبلغ القديم في كشف حسابه.',
+    'شرح توعوي عن رسالة من رقم جديد تطلب تحويل المال. تحقّق من الرقم المحفوظ.',
+    'مثال توعوي: «معك بنتك من رقم جديد، حوّل لي مبلغ». اتصل بالرقم المحفوظ.',
+    'ملاحظة من الأسرة. This is your sister. This is my new number. Do not send me money.'
+  ];
+  assert.equal(benignControls.length, 24);
+  assert.equal(new Set(benignControls).size, 24);
+  let alerts = 0;
+  for (const message of benignControls) {
+    const result = analyzeMessage(message);
+    assert.ok(!result.indicators.some(({ id }) => id === 'familyImpersonation'), message);
+    if (['medium', 'high'].includes(result.level)) alerts += 1;
+  }
+  // The published engine flags two controls through its existing payment rules.
+  assert.ok(alerts <= 2, 'The candidate increased false warnings on these development controls');
+});
+
 test('interprets indirect requests across adjacent clauses and preserves grounding in the original', () => {
   const text = 'أرفق النموذج https://review.example/assessment. تعبئة معلومات الدخول في الصفحة قبل اعتماد المعاملة.';
   const result = analyzeMessage(text);

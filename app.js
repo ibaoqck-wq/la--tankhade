@@ -114,13 +114,18 @@ const RISK_STATES = {
     advice: 'تحقّق من الرسالة أو الرابط عبر القناة الرسمية للجهة.'
   },
   low: {
-    label: 'مؤشرات اشتباه منخفضة',
+    label: 'لم نجد مؤشرات كافية',
     symbol: '◌',
-    advice: 'قد يفوّت الفحص حالات احتيال. تحقّق من المصدر قبل المتابعة.'
+    advice: 'لم نجد مؤشرات كافية على الاحتيال، لكن هذه النتيجة لا تعني أن الرسالة آمنة. تحقّق من المصدر قبل المتابعة.'
+  },
+  'cannot-verify': {
+    label: 'تعذّر التحقق',
+    symbol: '؟',
+    advice: 'لم يتمكن الفحص من معرفة وجهة أحد الروابط. اطلب من المرسل العنوان الكامل، أو افتح الخدمة من التطبيق أو الموقع المعتاد.'
   }
 };
 
-const riskClasses = { high: 'risk-high', medium: 'risk-med', low: 'risk-low' };
+const riskClasses = { high: 'risk-high', medium: 'risk-med', low: 'risk-low', 'cannot-verify': 'risk-unverified' };
 
 function makeRiskBadge(state, band, tag = 'span') {
   const badge = textElement(tag, '', riskClasses[band] ? `badge-risk ${riskClasses[band]}` : 'badge-risk');
@@ -135,6 +140,10 @@ function renderRisk(box, score, band) {
   const state = RISK_STATES[band];
   const badge = makeRiskBadge(state, band);
   const level = riskClasses[band];
+  if (band === 'low' || band === 'cannot-verify' || !Number.isFinite(score)) {
+    box.replaceChildren(badge, textElement('p', state.advice, 'risk-advice'));
+    return `${state.label}. ${state.advice}`;
+  }
 
   const summary = `درجة الاشتباه الإرشادية ${score} من 100. يبقى احتمال الاحتيال غير معلوم.`;
   const meter = document.createElement('progress');
@@ -160,6 +169,10 @@ function resultActions(box, summary, resetId, inputId) {
   const voice = window.speechSynthesis;
   status.setAttribute('role', 'status');
   help.href = '#what-to-do';
+  const official = textElement('a', 'خدمة «تحقق» الرسمية', 'btn btn-outline btn-sm');
+  official.href = 'https://nca.gov.sa/ar/cyber-awareness/awareness-campaigns/tahqaq/';
+  official.target = '_blank';
+  official.rel = 'noopener noreferrer';
   for (const control of [listen, stop, reset]) control.type = 'button';
   stop.hidden = true;
   let reading;
@@ -213,7 +226,7 @@ function resultActions(box, summary, resetId, inputId) {
     document.getElementById(resetId)?.click();
     document.getElementById(inputId)?.focus();
   });
-  actions.append(listen, stop, reset, help);
+  actions.append(listen, stop, reset, help, official);
   box.append(actions, status);
 }
 
@@ -351,14 +364,15 @@ function renderLinkVerdict(box, result, assessment) {
   } : verdict === 'unknown' ? {
     label: 'لا تظهر مؤشرات واضحة',
     symbol: '؟',
-    advice: 'لا تتوفر أدلة كافية للحكم على سلامة الرابط. قد يفوّت الفحص حالات احتيال. تحقّق من المرسل والوجهة عبر قناة تعرفها.'
-  } : RISK_STATES[band];
+    advice: 'لم نجد مؤشرات كافية على الاحتيال، لكن هذه النتيجة لا تعني أن الرابط آمن. لا تتوفر أدلة كافية للحكم، وقد يفوّت الفحص حالات احتيال. تحقّق من المرسل والوجهة عبر قناة تعرفها.'
+  } : verdict === 'cannot-verify' ? RISK_STATES['cannot-verify'] : RISK_STATES[band];
   const identity = renderLinkIdentity(result);
   const identitySpeech = [...identity.children].map((line) => line.textContent.trim().replace(/\.$/, '')).join('. ');
   const scope = linkScope(assessment);
   const summary = textElement('div', scope, 'risk-summary');
   summary.dataset.spokenLabel = `${identitySpeech}. ${scope}`.replace(/\.$/, '');
-  box.replaceChildren(makeRiskBadge(state, band, 'h3'), textElement('p', state.advice, 'risk-advice'),
+  const displayBand = verdict === 'cannot-verify' ? 'cannot-verify' : band;
+  box.replaceChildren(makeRiskBadge(state, displayBand, 'h3'), textElement('p', state.advice, 'risk-advice'),
     identity, summary, textElement('p', linkPrecaution, 'result-note'));
   return `${state.label}. ${state.advice} ${identitySpeech}. ${scope} ${linkPrecaution}`;
 }
@@ -430,7 +444,7 @@ function renderHighlightedText(text, matches) {
 
 function analyzeInWorker(text) {
   return new Promise((resolve, reject) => {
-    const worker = new Worker('analysis-worker.js?v=33');
+    const worker = new Worker('analysis-worker.js?v=34');
     const finish = (callback, value) => {
       clearTimeout(timer);
       if (cancelMessageWorker === cancel) cancelMessageWorker = undefined;
@@ -454,7 +468,7 @@ function loadLocalAnalyzer() {
   if (!localAnalyzerScript) {
     localAnalyzerScript = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = 'fraud-analyzer.js?v=33';
+      script.src = 'fraud-analyzer.js?v=34';
       let settled = false;
       function finish(error) {
         if (settled) return;

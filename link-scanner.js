@@ -68,6 +68,7 @@ const LinkScanner = (() => {
     'redirect-action': 'تُظهر الوجهة البديلة المحتملة مؤشرات مرتبطة بإجراء حساس، مثل التحقق أو الدفع.',
     'redirect-downgrade': 'يشير معامل الانتقال إلى وجهة تستخدم HTTP غير المشفّر.',
     'redirect-nested': 'تشير معاملة الانتقال إلى رابط مختصر أو إلى عنوان يحوي معاملة انتقال أخرى. الوجهة النهائية غير مؤكدة.',
+    'redirect-shortened': 'تشير معاملة انتقال محتملة إلى رابط مختصر. لا يمكن التحقق من وجهته النهائية من النص.',
     'redirect-unsafe-form': 'تتضمن وجهة انتقال محتملة محارف مموّهة أو معلومات مستخدم أو بروتوكولاً غير مخصص لروابط الويب.',
     'download-file': 'ينتهي المسار بامتداد قد يفتح برنامجاً أو مثبتاً أو صورة قرص. لم يُنزّل أي ملف.',
     'disguised-file': 'يظهر امتداد مستند أو صورة قبل امتداد ملف قابل للتشغيل أو التثبيت.',
@@ -243,10 +244,12 @@ const LinkScanner = (() => {
           const authority = target.replace(/^(?:https?:)?\/\//i, '').split(/[/?#]/, 1)[0];
           const path = decodeLayers(parsed.pathname);
           const context = pathContext(path, lexicalWords(hostname));
+          const shortened = shortener(hostname);
           return {
             depth, sameSite, workflow: context.workflow,
             downgrade: parsed.protocol === 'http:' && source.protocol === 'https:',
-            nested: shortener(hostname) || [...parsed.searchParams.keys()].some((key) => REDIRECT_KEYS.has(parameterKey(key))),
+            shortened,
+            nested: shortened || [...parsed.searchParams.keys()].some((key) => REDIRECT_KEYS.has(parameterKey(key))),
             unsafeForm: authority.includes('@') || INVISIBLE_FORMATTING.test(path)
           };
         } catch {
@@ -290,7 +293,7 @@ const LinkScanner = (() => {
           (has('redirect-encoded') || has('redirect-downgrade') || has('redirect-nested') || context.workflow)) ||
         has('opaque-host-action')) return 'medium';
 
-    return 'unknown';
+    return has('shortened') || has('redirect-shortened') ? 'cannot-verify' : 'unknown';
   }
 
   function inspectUrl(rawInput) {
@@ -411,6 +414,7 @@ const LinkScanner = (() => {
     if (redirects.some(({ workflow }) => workflow)) add('redirect-action');
     if (redirects.some(({ downgrade }) => downgrade)) add('redirect-downgrade');
     if (redirects.some(({ nested }) => nested)) add('redirect-nested');
+    if (redirects.some(({ shortened }) => shortened)) add('redirect-shortened');
     if (redirects.some(({ unsafeForm }) => unsafeForm)) add('redirect-unsafe-form');
     if ([...parameterNames].some((key) => SENSITIVE_KEYS.has(key))) {
       notes.push('تشير أسماء بعض المعاملات إلى بيانات دخول أو جلسة. احمِ تلك البيانات واكتفِ بعنوان الموقع عند المشاركة.');

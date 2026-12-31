@@ -192,11 +192,14 @@ def check_local_url_verdicts(page):
     expect(link_result).to_contain_text("لم تُفعّل قائمة مؤشرات التهديد")
     expect(link_result.locator(".badge-risk")).to_have_class("badge-risk")
     expect(link_result.get_by_role("heading", name="لا تظهر مؤشرات واضحة")).to_be_visible()
+    expect(link_result).to_contain_text("لم نجد مؤشرات كافية على الاحتيال، لكن هذه النتيجة لا تعني أن الرابط آمن.")
     expect(link_result).to_contain_text("لا تتوفر أدلة كافية للحكم")
     expect(link_result.locator("progress")).to_have_count(0)
     expect(link_result).not_to_contain_text("درجة الاشتباه")
     expect(link_result.get_by_role("button", name="اسمع النتيجة")).to_be_visible()
     expect(link_result.get_by_role("link", name="خطوات التحقق")).to_have_attribute("href", "#what-to-do")
+    expect(link_result.get_by_role("link", name="خدمة «تحقق» الرسمية")).to_have_attribute(
+        "href", "https://nca.gov.sa/ar/cyber-awareness/awareness-campaigns/tahqaq/")
     details = link_result.locator(".risk-disclosure")
     assert details.get_attribute("open") is None
     details.locator("summary").click()
@@ -211,6 +214,7 @@ def check_local_url_verdicts(page):
         ("https://192.0.2.8/", "badge-risk", "لا تظهر مؤشرات واضحة"),
         ("http://example.org/payment/confirm", "badge-risk risk-med", "يحتاج إلى تحقق"),
         ("https://fixture@portal.example/", "badge-risk risk-high", "اشتباه مرتفع"),
+        ("https://bit.ly/demo-only", "badge-risk risk-unverified", "تعذّر التحقق"),
         ("hxxps://example.org/", "badge-risk", "تعذّر التقييم"),
     ):
         page.locator("#urlInput").fill(url)
@@ -381,6 +385,15 @@ def check_page(browser, site, profile, use_flask):
         page.locator("#analyzeMsgBtn").click()
         expect(page.locator("#msgResult .badge-risk")).to_have_class("badge-risk risk-low")
         expect(page.locator("#msgResult")).to_contain_text("تحقّق من المصدر")
+        expect(page.locator("#msgResult progress")).to_have_count(0)
+        expect(page.locator("#msgResult .badge-risk")).to_have_css("color", "rgb(48, 60, 84)")
+        page.locator("#clearMsgBtn").click()
+
+        page.locator("#messageInput").fill("ورد في المثال هذا العنوان: https://bit.ly/demo-only")
+        page.locator("#analyzeMsgBtn").click()
+        expect(page.locator("#msgResult .badge-risk")).to_contain_text("تعذّر التحقق")
+        expect(page.locator("#msgResult progress")).to_have_count(0)
+        expect(page.locator("#msgResult .highlighted-preview a")).to_have_count(0)
         page.locator("#clearMsgBtn").click()
 
         page.locator("#btnScam").click()

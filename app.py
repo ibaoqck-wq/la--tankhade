@@ -31,6 +31,12 @@ PUBLIC_ASSETS = frozenset({
     "experience.js",
     "fraud-analyzer.js",
     "analysis-worker.js",
+    "message-ocr.js",
+    "assets/ocr/v7/tesseract.min.js",
+    "assets/ocr/v7/worker.min.js",
+    "assets/ocr/v7/tesseract-core-lstm.wasm.js",
+    "assets/ocr/v7/ara.traineddata.gz",
+    "assets/ocr/v7/eng.traineddata.gz",
     "accessibility.css",
     "accessibility.js",
     "voice-commands.js",
@@ -232,6 +238,8 @@ def set_security_headers(response):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
+    if (request.endpoint == "site.public_asset" and request.view_args.get("asset") == "assets/ocr/v7/worker.min.js"):
+        response.headers["Content-Security-Policy"] = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"
     response.headers["Permissions-Policy"] = "camera=(), geolocation=(), microphone=(self), payment=(), usb=()"
     response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
     if request.is_secure:
