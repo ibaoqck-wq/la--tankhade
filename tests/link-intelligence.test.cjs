@@ -4,6 +4,18 @@ const fs = require('node:fs');
 const test = require('node:test');
 const vm = require('node:vm');
 const { inspectUrl } = require('../link-scanner.js');
+
+test('combines unresolved destinations without making them safe or overriding stronger evidence', () => {
+  const unresolved = inspectUrl('https://bit.ly/text-only-fixture');
+  const assessment = combineEvidence(unresolved);
+  assert.equal(assessment.verdict, 'cannot-verify');
+  assert.equal(assessment.layers.structural.status, 'cannot-verify');
+  assert.equal(assessment.alert, false);
+  assert.equal(combineEvidence(inspectUrl('https://id.example@bit.ly/text-only-fixture')).verdict, 'suspicious');
+  assert.equal(combineEvidence(unresolved, {
+    model: { kind: 'model', source: 'fixture-model', scope: 'test', status: 'alert' }, allowTest: true
+  }).verdict, 'suspicious');
+});
 const intelligence = require('../link-intelligence.js');
 const data = require('../data/link-threat-fixtures.json');
 const list = require('../data/link-threat-snapshot.json');

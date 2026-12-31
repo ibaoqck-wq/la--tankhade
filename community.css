@@ -89,3 +89,102 @@
   height: 20px;
   margin: 0;
 }
+
+.community-guides {
+  display: grid;
+  gap: 0.85rem;
+  margin-block-start: 1.25rem;
+}
+
+.community-guides .card {
+  min-width: 0;
+}
+
+.community-guides ol,
+.community-guides ul {
+  margin-block: 0.7rem;
+  padding-inline-start: 1.4em;
+}
+
+.community-guides li + li {
+  margin-block-start: 0.45rem;
+}
+
+.community-guides h4 {
+  margin-block: 1rem 0.4rem;
+}
+
+.community-disclosure > summary {
+  min-height: 44px;
+  padding-block: 0.45rem;
+  color: var(--primary-dark);
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.community-form {
+  display: grid;
+  gap: 0.6rem;
+  margin-block: 0.85rem;
+}
+
+.community-form > label {
+  font-weight: 800;
+}
+
+.community-form > :is(input, select, textarea) {
+  width: 100%;
+  max-width: 40rem;
+  min-height: 44px;
+  font: inherit;
+}
+
+.community-form > button {
+  justify-self: start;
+}
+
+.community-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-block: 0.55rem;
+}
+
+.community-actions .btn {
+  min-height: 44px;
+  white-space: normal;
+}
+
+.community-guides .status-note {
+  overflow-wrap: anywhere;
+}
+
+.community-actions > .status-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.community-guides [hidden] {
+  display: none;
+}
+
+.community-guides .status-note:empty {
+  margin: 0;
+  padding: 0;
+}
+
+@media print {
+  html.community-workshop-print body > :not(main),
+  html.community-workshop-print main > :not(#community),
+  html.community-workshop-print #community > .container > :not(.community-guides),
+  html.community-workshop-print #community .community-guides > :not(#ambassador-workshop),
+  html.community-workshop-print #ambassador-workshop .community-actions {
+    display: none !important;
+  }
+
+  html.community-workshop-print #ambassador-workshop {
+    border: 0;
+    box-shadow: none;
+  }
+}

@@ -58,6 +58,7 @@ const LinkScanner = (() => {
     'reference-lookalike': 'يشبه اسم المضيف اسماً لجهة مرجعية، مع اختلاف في الأحرف أو طريقة كتابتها.',
     'near-reference': 'يشبه تهجّي اسم المضيف نطاقاً مسجلاً للجهة، مع اختلاف حرف أو ترتيب حرفين.',
     'off-domain-brand': 'يظهر اسم جهة مدرجة في السجل ضمن المضيف، بينما يشير مسار الرابط إلى إجراء حساس. تحقّق من المضيف عبر قناة الجهة.',
+    'fragment-brand-request': 'يظهر اسم جهة مدرجة على نطاق مختلف، ويشير مسار داخل الصفحة إلى إجراء حساس. تحقّق عبر تطبيق الجهة أو عنوانها المعتاد.',
     'paired-actions': 'يتضمن المسار خطوات متعددة مرتبطة بإجراءات حساسة. تحقق من أن الطلب صادر من القناة التي تستخدمها عادةً.',
     'mixed-script': 'تستخدم إحدى تسميات المضيف أحرفاً متشابهة من أنظمة كتابة مختلفة.',
     'embedded-suffix': 'يظهر امتداد سعودي داخل اسم المضيف في موضع لا يحدد النطاق الفعلي.',
@@ -68,6 +69,7 @@ const LinkScanner = (() => {
     'redirect-action': 'تُظهر الوجهة البديلة المحتملة مؤشرات مرتبطة بإجراء حساس، مثل التحقق أو الدفع.',
     'redirect-downgrade': 'يشير معامل الانتقال إلى وجهة تستخدم HTTP غير المشفّر.',
     'redirect-nested': 'تشير معاملة الانتقال إلى رابط مختصر أو إلى عنوان يحوي معاملة انتقال أخرى. الوجهة النهائية غير مؤكدة.',
+    'redirect-shortened': 'تشير معاملة انتقال محتملة إلى رابط مختصر. لا يمكن التحقق من وجهته النهائية من النص.',
     'redirect-unsafe-form': 'تتضمن وجهة انتقال محتملة محارف مموّهة أو معلومات مستخدم أو بروتوكولاً غير مخصص لروابط الويب.',
     'download-file': 'ينتهي المسار بامتداد قد يفتح برنامجاً أو مثبتاً أو صورة قرص. لم يُنزّل أي ملف.',
     'disguised-file': 'يظهر امتداد مستند أو صورة قبل امتداد ملف قابل للتشغيل أو التثبيت.',
@@ -243,10 +245,12 @@ const LinkScanner = (() => {
           const authority = target.replace(/^(?:https?:)?\/\//i, '').split(/[/?#]/, 1)[0];
           const path = decodeLayers(parsed.pathname);
           const context = pathContext(path, lexicalWords(hostname));
+          const shortened = shortener(hostname);
           return {
             depth, sameSite, workflow: context.workflow,
             downgrade: parsed.protocol === 'http:' && source.protocol === 'https:',
-            nested: shortener(hostname) || [...parsed.searchParams.keys()].some((key) => REDIRECT_KEYS.has(parameterKey(key))),
+            shortened,
+            nested: shortened || [...parsed.searchParams.keys()].some((key) => REDIRECT_KEYS.has(parameterKey(key))),
             unsafeForm: authority.includes('@') || INVISIBLE_FORMATTING.test(path)
           };
         } catch {
@@ -278,7 +282,7 @@ const LinkScanner = (() => {
         has('embedded-reference') || has('reference-lookalike') ||
         has('disguised-file') || has('redirect-unsafe-form')) return 'high';
 
-    if (has('off-domain-brand') || has('near-reference') || has('paired-actions') ||
+    if (has('off-domain-brand') || has('fragment-brand-request') || has('near-reference') || has('paired-actions') ||
         (has('embedded-suffix') && context.contextual) ||
         (has('mixed-script') && (context.contextual || context.visualMix)) ||
         (has('hidden-text') && (!context.reference || context.workflow)) ||
@@ -290,7 +294,7 @@ const LinkScanner = (() => {
           (has('redirect-encoded') || has('redirect-downgrade') || has('redirect-nested') || context.workflow)) ||
         has('opaque-host-action')) return 'medium';
 
-    return 'unknown';
+    return has('shortened') || has('redirect-shortened') ? 'cannot-verify' : 'unknown';
   }
 
   function inspectUrl(rawInput) {
@@ -363,8 +367,16 @@ const LinkScanner = (() => {
     if (!explicitProtocol) notes.push('لم يحدد الرابط بروتوكولاً. استُخدم HTTPS لقراءة بنيته محلياً.');
 
     if (identity?.evidence) add(identity.evidence);
-    if (identity?.status === 'none' && hasForeignBrandRequest(wordsByLabel, boundary?.registrableDomain, path)) {
-      add('off-domain-brand');
+    if (identity?.status === 'none') {
+      if (hasForeignBrandRequest(wordsByLabel, boundary?.registrableDomain, path)) {
+        add('off-domain-brand');
+      } else if (/^#!?\/(?!\/)/.test(parsed.hash)) {
+        // Hash-router routes can name a sensitive action. Ordinary anchors and URLs embedded in the fragment are not routes.
+        const route = decodeLayers(parsed.hash.replace(/^#!?/, '')).split(/[?#]/u, 1)[0];
+        if (!route.startsWith('//') && hasForeignBrandRequest(wordsByLabel, boundary?.registrableDomain, route)) {
+          add('fragment-brand-request');
+        }
+      }
     }
     if (readableLabels.some(looksMixed)) {
       add('mixed-script');
@@ -411,6 +423,7 @@ const LinkScanner = (() => {
     if (redirects.some(({ workflow }) => workflow)) add('redirect-action');
     if (redirects.some(({ downgrade }) => downgrade)) add('redirect-downgrade');
     if (redirects.some(({ nested }) => nested)) add('redirect-nested');
+    if (redirects.some(({ shortened }) => shortened)) add('redirect-shortened');
     if (redirects.some(({ unsafeForm }) => unsafeForm)) add('redirect-unsafe-form');
     if ([...parameterNames].some((key) => SENSITIVE_KEYS.has(key))) {
       notes.push('تشير أسماء بعض المعاملات إلى بيانات دخول أو جلسة. احمِ تلك البيانات واكتفِ بعنوان الموقع عند المشاركة.');

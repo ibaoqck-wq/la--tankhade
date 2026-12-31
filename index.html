@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="latenkhade-shell-version" content="33" />
+  <meta name="latenkhade-shell-version" content="35" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>لاتنخدع | حصانة رقمية لمجتمع واعٍ — صيتاثون 2027</title>
 
@@ -39,14 +39,14 @@
     button, input, select, textarea { font: inherit; max-width: 100%; }
     #site-load-note { padding: .5rem .75rem; border-inline-start: .2rem solid #986415; }
   </style>
-  <link rel="stylesheet" href="assets/fonts/fonts.css?v=33" />
-  <link rel="stylesheet" href="styles.css?v=33" />
-  <link rel="stylesheet" href="platform.css?v=33" />
-  <link rel="stylesheet" href="experience.css?v=33" />
-  <link rel="stylesheet" href="accessibility.css?v=33" />
-  <link rel="stylesheet" href="training.css?v=33" />
-  <link rel="stylesheet" href="impact.css?v=33" />
-  <link rel="stylesheet" href="community.css?v=33" />
+  <link rel="stylesheet" href="assets/fonts/fonts.css?v=35" />
+  <link rel="stylesheet" href="styles.css?v=35" />
+  <link rel="stylesheet" href="platform.css?v=35" />
+  <link rel="stylesheet" href="experience.css?v=35" />
+  <link rel="stylesheet" href="accessibility.css?v=35" />
+  <link rel="stylesheet" href="training.css?v=35" />
+  <link rel="stylesheet" href="impact.css?v=35" />
+  <link rel="stylesheet" href="community.css?v=35" />
 </head>
 <body>
   <a class="btn btn-primary skip-to-content" href="#top">انتقل إلى المحتوى</a>
@@ -318,7 +318,7 @@
             <div class="accessibility-actions">
               <button id="pwaInstallBtn" class="btn btn-outline" type="button" hidden>ثبّت التطبيق</button>
               <button id="pwaUpdateBtn" class="btn btn-outline" type="button" hidden>حدّث التطبيق</button>
-              <a id="refreshSiteLink" class="btn btn-outline" href="./?site-refresh=33">عرض أحدث نسخة من الموقع</a>
+              <a id="refreshSiteLink" class="btn btn-outline" href="./?site-refresh=35">عرض أحدث نسخة من الموقع</a>
             </div>
             <p id="pwaInstallStatus" role="status">يمكنك تثبيت الموقع من قائمة المتصفح.</p>
             <details id="mobile-install-guide" class="scan-disclosure">
@@ -367,6 +367,22 @@
             </button>
           </div>
 
+          <details class="risk-disclosure" id="message-ocr">
+            <summary>استخراج النص من صورة رسالة</summary>
+            <noscript><p>اكتب نص الرسالة أو الصقه في المحلل عند تعطّل JavaScript.</p></noscript>
+            <div id="ocr-controls" hidden>
+              <p id="ocr-help">اختر لقطة PNG أو JPEG حتى 6 ميغابايت. تُقرأ العربية والإنجليزية داخل جهازك. يُنزّل المتصفح أدوات القراءة من الموقع عند أول استخدام، وتبقى الصورة والنص على جهازك.</p>
+              <label for="ocr-file">صورة الرسالة</label>
+              <input id="ocr-file" type="file" accept="image/png,image/jpeg" aria-describedby="ocr-help" autocomplete="off" />
+              <div class="controls-row">
+                <button id="ocr-start" class="btn btn-outline" type="button">استخرج النص</button>
+                <button id="ocr-cancel" class="btn btn-outline" type="button" hidden>أوقف الاستخراج</button>
+                <button id="ocr-apply" class="btn btn-outline" type="button" disabled>انقل النص إلى المحلل</button>
+              </div>
+              <p id="ocr-status" class="status-note" role="status"></p>
+              <textarea id="ocr-review" aria-label="راجع النص المستخرج وصحّحه" rows="4" maxlength="8000" autocomplete="off" spellcheck="false" hidden></textarea>
+            </div>
+          </details>
           <p id="messageSpeakStatus" class="status-note" aria-live="polite" hidden></p>
           <div id="msgResult" class="result-box" aria-live="polite">
             <strong>النتيجة</strong> تظهر هنا مع أسباب الاشتباه وخطوات التحقق.
@@ -812,6 +828,107 @@
             <a class="btn btn-outline" href="#training">ابدأ التدريب</a>
           </article>
         </div>
+        <div class="community-guides">
+          <details class="card community-disclosure" id="family-shield">
+            <summary>درع الأسرة</summary>
+            <p>تواصل مع شخص تختاره قبل الدفع أو عند طلب رمز التحقق. اختر جهة الاتصال بنفسك من قائمة المشاركة في جهازك.</p>
+            <p>شارك سبب القلق فقط. أبقِ الرسالة الأصلية والرابط والأسماء والأرقام وبيانات الحساب خارج المشاركة.</p>
+            <div class="community-form" id="family-share-tool" hidden>
+              <label for="family-share-reason">ما الذي جعلك تتوقّف؟</label>
+              <select id="family-share-reason">
+                <option value="pressure">طلب عاجل</option>
+                <option value="payment">طلب دفع أو تحويل</option>
+                <option value="relative">ادّعاء معرفة أو قرابة</option>
+                <option value="code">طلب رمز تحقق</option>
+                <option value="link">رابط يصعب التحقق منه</option>
+              </select>
+              <p id="family-share-preview" class="status-note"></p>
+              <div class="community-actions">
+                <button type="button" class="btn btn-outline" id="family-share-open">افتح قائمة المشاركة</button>
+                <button type="button" class="btn btn-outline" id="family-share-copy">انسخ ملخص المشورة</button>
+              </div>
+              <p id="family-share-status" class="status-note" role="status"></p>
+              <textarea id="family-share-fallback" rows="3" aria-label="ملخص المشورة للنسخ اليدوي" readonly hidden></textarea>
+            </div>
+            <a href="#family-verify">بطاقة التحقق العائلي ورمز QR</a>
+          </details>
+
+          <details class="card community-disclosure" id="call-practice">
+            <summary>محاكي المكالمات التدريبية</summary>
+            <p>مواقف خيالية للتدرّب على اتخاذ قرار أثناء المكالمة. خيار القراءة يستخدم صوتاً عربياً محلياً على جهازك حين يتوفر.</p>
+            <div id="community-call-tool" class="community-form" hidden>
+              <label for="community-call-case">اختر الموقف</label>
+              <select id="community-call-case">
+                <option value="bank">موظف بنك مزعوم</option>
+                <option value="authority">جهة حكومية مزعومة</option>
+                <option value="relative">ادّعاء القرابة</option>
+                <option value="code">طلب رمز التحقق</option>
+                <option value="account">مشكلة مزعومة في الحساب</option>
+                <option value="job">فرصة عمل وهمية</option>
+              </select>
+              <p id="community-call-prompt"></p>
+              <div class="community-actions" data-community-audio hidden>
+                <button type="button" class="btn btn-outline" data-community-speak="community-call-prompt">اسمع وصف الموقف</button>
+                <button type="button" class="btn btn-outline" data-community-stop disabled>أوقف قراءة الموقف</button>
+                <p class="status-note" role="status" data-community-audio-status></p>
+              </div>
+              <div class="community-actions" id="community-call-options" role="group" aria-label="اختر رداً على المكالمة"></div>
+              <p id="community-call-feedback" class="status-note" role="status"></p>
+            </div>
+            <a href="#training">اللعبة الصوتية في ميدان التدريب</a>
+          </details>
+
+          <details class="card community-disclosure" id="shop-checklist">
+            <summary>مدقّق المتاجر الإلكترونية</summary>
+            <p>افحص بنية رابط المتجر، ثم قارن بيانات المتجر بسجل التوثيق. راجع معلومات التواصل وسياسة الاسترجاع والأسعار قبل الدفع.</p>
+            <noscript><p>للاستعلام يدويًا عن التوثيق، افتح بوابة المركز السعودي للأعمال من عنوانها المعروف <bdi dir="ltr">eauthenticate.saudibusiness.gov.sa/inquiry</bdi>.</p></noscript>
+            <p hidden data-web-only><a data-web-route="https://eauthenticate.saudibusiness.gov.sa/inquiry" target="_blank" rel="noopener noreferrer">الاستعلام عن توثيق المتجر لدى المركز السعودي للأعمال</a>. افتح البوابة بنفسك وقارن النطاق الظاهر في التوثيق بنطاق المتجر.</p>
+            <form class="community-form" id="community-shop-form" hidden>
+              <label for="community-shop-url">رابط المتجر</label>
+              <input id="community-shop-url" type="text" dir="ltr" inputmode="url" maxlength="8192" autocomplete="off" autocapitalize="off" spellcheck="false" required />
+              <fieldset id="community-shop-checks" class="community-steps">
+                <legend>حدّد ما لاحظته عند المقارنة</legend>
+                <label><input type="checkbox" value="identity" /> بيانات المتجر أو النطاق تختلف عن بيانات التوثيق.</label>
+                <label><input type="checkbox" value="contact" /> لا أجد وسيلة تواصل يمكنني التحقق منها.</label>
+                <label><input type="checkbox" value="returns" /> رسوم الاسترجاع أو شروطه غير واضحة.</label>
+                <label><input type="checkbox" value="price" /> السعر بعيد عن الأسعار المعتادة.</label>
+              </fieldset>
+              <button type="submit" class="btn btn-outline">اعرض مؤشرات المتجر</button>
+            </form>
+            <p id="community-shop-result" class="status-note" role="status" hidden></p>
+            <ul id="community-shop-reasons" hidden></ul>
+            <p>هذا الفحص إرشادي. وجود توثيق أو غياب مؤشرات الاشتباه لا يضمن سلامة المتجر.</p>
+          </details>
+
+          <details class="card community-disclosure" id="fraud-radar">
+            <summary>رادار الاحتيال</summary>
+            <p class="status-note">مواد توعوية راجعها الموقع في <time datetime="2026-12-29">٢٩ ديسمبر ٢٠٢٦</time>.</p>
+            <ul>
+              <li><strong>الرسائل النصية.</strong> افتح سجل الطلب من تطبيق الشحن قبل دفع رسوم مفاجئة. <a href="https://www.cst.gov.sa/knowledge-center/user-awareness/SMS-fraud" target="_blank" rel="noopener noreferrer">توعية هيئة الاتصالات</a></li>
+              <li><strong>روابط التحقق والدفع.</strong> تحقق من عنوان الجهة قبل كتابة بياناتك أو اعتماد طلب. <a href="https://nca.gov.sa/ar/cyber-awareness/awareness-campaigns/tahqaq/" target="_blank" rel="noopener noreferrer">دليل خدمة «تحقّق»</a></li>
+              <li><strong>المتاجر الإلكترونية.</strong> قارن نطاق المتجر في سجل التوثيق وراجع شروط الدفع والاسترجاع. <a href="#shop-checklist">قائمة تحقق المتجر</a></li>
+            </ul>
+            <p>شارك عنوان هذه الصفحة التوعوية مع من يحتاج إليها.</p>
+          </details>
+
+          <details class="card community-disclosure" id="ambassador-workshop">
+            <summary>بطاقة السفير للورشة</summary>
+            <p>نشاط قصير للأسرة أو المدرسة أو الجامعة أو مركز الحي.</p>
+            <ol>
+              <li>اعرض مثالاً تدريبياً من «لاتنخدع». اسأل المشاركين عما سيفعلونه إذا وصلهم طلب تحويل عاجل.</li>
+              <li>تدرّبوا معاً على قراءة اسم النطاق، وإيقاف المكالمة، وبدء الاتصال من رقم محفوظ.</li>
+              <li>اعرضوا بطاقة التحقق العائلي. اطلبوا من كل مشارك شرح خطوة آمنة، وسجّلوا عدد من أتمها دون أسماء أو أرقام.</li>
+            </ol>
+            <a class="community-qr" href="#family-verify">
+              <img src="assets/community/qr-family.png" width="108" height="108" loading="lazy" alt="" />
+              <span>بطاقة التحقق العائلي ورمز QR</span>
+            </a>
+            <div class="community-actions">
+              <a class="btn btn-outline" href="#impact-study">قياس الأثر الاختياري</a>
+              <button type="button" class="btn btn-outline" id="community-print-workshop" hidden>اطبع بطاقة الورشة</button>
+            </div>
+          </details>
+        </div>
       </div>
     </section>
 
@@ -819,7 +936,7 @@
       <div class="container">
         <div class="section-header">
           <h2 class="section-title" id="response-title" tabindex="-1">وقعت في الفخ، ماذا أفعل؟</h2>
-          <p class="section-desc">أوقف التواصل مع المرسل وابدأ الإجراء المناسب من قناة تعرفها.</p>
+          <p class="section-desc">أوقف التواصل مع المرسل وابدأ الإجراء المناسب من قناة تعرفها. <a href="#under-pressure">أنا تحت الضغط</a></p>
         </div>
         <div class="response-options">
           <details class="card" open>
@@ -838,6 +955,68 @@
             <summary>أحتاج إلى التحقق من رابط قبل فتحه</summary>
             <p>ابدأ من <a href="https://nca.gov.sa/ar/cyber-awareness/awareness-campaigns/tahqaq/" target="_blank" rel="noopener noreferrer">صفحة خدمة «تحقق» لدى الهيئة الوطنية للأمن السيبراني</a>. تعرض الصفحة قنوات الخدمة على بوابة حصين وواتساب.</p>
           </details>
+        </div>
+        <div class="community-guides">
+          <section class="card" id="under-pressure" aria-labelledby="under-pressure-heading">
+            <h3 id="under-pressure-heading">أنا تحت الضغط</h3>
+            <ol id="pressure-steps">
+              <li>أجّل التحويل أو الدفع إلى أن تتأكّد من الطلب.</li>
+              <li>احتفظ بكلمة المرور ورمز التحقق لنفسك.</li>
+              <li>أنهِ المكالمة أو اترك المحادثة الآن.</li>
+              <li>ابدأ اتصالاً جديداً من تطبيق الجهة أو رقم تعرفه مسبقاً.</li>
+              <li>إذا احتجت إلى مشورة، تواصل مع شخص تثق به.</li>
+            </ol>
+            <div class="community-actions">
+              <a class="btn btn-outline" href="#family-shield">اطلب مشورة الأسرة</a>
+              <a class="btn btn-outline" href="#first-hour">تصرّف بعد الحادثة</a>
+            </div>
+          </section>
+
+          <section class="card" id="first-hour" aria-labelledby="first-hour-heading">
+            <h3 id="first-hour-heading">خطة الساعة الأولى</h3>
+            <p>افتح الحالة التي تنطبق عليك. إذا دفعت أو شاركت بيانات بطاقتك، ابدأ بالاتصال بالبنك فوراً.</p>
+            <div class="response-options">
+              <details>
+                <summary>فتحت الرابط فقط</summary>
+                <p>أغلق الصفحة دون إدخال أي بيانات أو السماح بإشعارات أو تنزيلات. إذا نُزّل ملف، اتركه مغلقاً. راجع نشاط حسابك من التطبيق المعتاد عند ظهور تنبيه غير متوقع.</p>
+              </details>
+              <details>
+                <summary>أدخلت كلمة المرور</summary>
+                <p>غيّرها من جهاز تثق به عبر التطبيق الرسمي. أنهِ الجلسات غير المعروفة، وغيّرها في الحسابات الأخرى إذا استخدمت الكلمة نفسها، ثم فعّل التحقق بخطوتين.</p>
+              </details>
+              <details>
+                <summary>شاركت رمز التحقق</summary>
+                <p>راجع العمليات والأجهزة من التطبيق المعتاد فوراً. اطلب إيقاف العملية من دعم الجهة. إذا كان الرمز لعملية مالية، اتصل بالبنك فوراً.</p>
+              </details>
+              <details>
+                <summary>حوّلت مبلغاً</summary>
+                <p>اتصل بالبنك من رقمه الموجود في تطبيقه أو بطاقتك. اذكر وقت العملية ومرجعها واطلب تسجيل اعتراض عاجل. احتفظ برقم البلاغ وتابع عبر البنك.</p>
+              </details>
+              <details>
+                <summary>أدخلت بيانات البطاقة</summary>
+                <p>جمّد البطاقة من التطبيق إن كان الخيار متاحاً، واتصل بالبنك لطلب إيقافها أو استبدالها ومراجعة العمليات. احتفظ بإشعارات العمليات لجهة البلاغ.</p>
+              </details>
+              <details>
+                <summary>فقدت الوصول إلى الحساب</summary>
+                <p>ابدأ استرداد الحساب من التطبيق أو الموقع الرسمي عبر جهاز تثق به. بلّغ دعم الجهة وراجع رقم الاسترداد والبريد والأجهزة المرتبطة بعد استعادة الوصول.</p>
+              </details>
+              <details>
+                <summary>أشتبه في تثبيت برنامج ضار</summary>
+                <p>افصل الجهاز المشتبه به عن الإنترنت واستخدم جهازاً آخر موثوقاً للاتصال بالبنك أو الجهة. اطلب فحص الجهاز من جهة صيانة تثق بها، وأبلغ مسؤول التقنية إذا كان الجهاز تابعاً للعمل.</p>
+              </details>
+            </div>
+            <h4>بلّغني صوتياً</h4>
+            <p id="community-report-advice">اتصل بالبنك أولاً إذا كانت الحادثة مالية. لتحويل رسالة نصية احتيالية، اتبع تعليمات هيئة الاتصالات للرقم ثلاثة ثلاثة صفر ثلاثة ثلاثة صفر. للتحقق من رابط، راجع صفحة خدمة تحقّق التابعة للهيئة الوطنية للأمن السيبراني.</p>
+            <div class="community-actions">
+              <a class="btn btn-outline" href="https://www.cst.gov.sa/services/330330-Service" target="_blank" rel="noopener noreferrer">الإبلاغ عن رسالة نصية</a>
+              <a class="btn btn-outline" href="https://nca.gov.sa/ar/cyber-awareness/awareness-campaigns/tahqaq/" target="_blank" rel="noopener noreferrer">خدمة «تحقّق» الرسمية</a>
+            </div>
+            <div class="community-actions" data-community-audio hidden>
+              <button type="button" class="btn btn-outline" data-community-speak="community-report-advice">اقرأ تعليمات الإبلاغ</button>
+              <button type="button" class="btn btn-outline" data-community-stop disabled>أوقف قراءة التعليمات</button>
+              <p class="status-note" role="status" data-community-audio-status></p>
+            </div>
+          </section>
         </div>
       </div>
     </section>
@@ -925,19 +1104,21 @@
   </footer>
 
   <script src="assets/vendor/tldts-7.6.5.umd.min.js" integrity="sha384-fvPfP4H6sgKk2w1A+EBUiscKO5uJtZ6AFcRJB7r9Gx0qeO/c40zbVmE8xLj1ZXMd" defer></script>
-  <script src="domain-boundaries.js?v=33" defer></script>
-  <script src="authority-registry.js?v=33" defer></script>
-  <script src="authority-identity.js?v=33" defer></script>
-  <script src="link-scanner.js?v=33" defer></script>
-  <script src="link-intelligence.js?v=33" defer></script>
-  <script src="app.js?v=33" defer></script>
-  <script src="experience.js?v=33" defer></script>
-  <script src="voice-commands.js?v=33" defer></script>
-  <script src="voice-backup.js?v=33" defer></script>
-  <script src="accessibility.js?v=33" defer></script>
-  <script src="pwa.js?v=33" defer></script>
-  <script src="training.js?v=33" defer></script>
-  <script src="impact.js?v=33" defer></script>
-  <script src="community.js?v=33" defer></script>
+  <script src="domain-boundaries.js?v=35" defer></script>
+  <script src="authority-registry.js?v=35" defer></script>
+  <script src="authority-identity.js?v=35" defer></script>
+  <script src="link-scanner.js?v=35" defer></script>
+  <script src="link-intelligence.js?v=35" defer></script>
+  <script src="threat-snapshot-loader.js?v=35" defer></script>
+  <script src="app.js?v=35" defer></script>
+  <script src="experience.js?v=35" defer></script>
+  <script src="voice-commands.js?v=35" defer></script>
+  <script src="voice-backup.js?v=35" defer></script>
+  <script src="accessibility.js?v=35" defer></script>
+  <script src="pwa.js?v=35" defer></script>
+  <script src="training.js?v=35" defer></script>
+  <script src="impact.js?v=35" defer></script>
+  <script src="community.js?v=35" defer></script>
+  <script src="message-ocr.js?v=35" defer></script>
 </body>
 </html>

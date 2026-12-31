@@ -202,9 +202,10 @@ test('keeps direct infrastructure and documentation IPs contextual', () => {
   }
 });
 
-test('keeps an opaque shortener unknown and avoids substring matches', () => {
-  check('https://bit.ly/fixture', 'unknown', 'shortened');
-  check('https://www.tinyurl.com/fixture', 'unknown', 'shortened');
+test('distinguishes an unresolved shortener from a neutral result and avoids substring matches', () => {
+  check('https://bit.ly/fixture', 'cannot-verify', 'shortened');
+  check('https://www.tinyurl.com/fixture', 'cannot-verify', 'shortened');
+  check('https://fixture.example@bit.ly/fixture', 'high', 'userinfo', 'shortened');
   assert.equal(check('https://bit.ly.portal.example/', 'unknown').evidence.length, 0);
 });
 
@@ -219,7 +220,7 @@ test('interprets redirect keys, aliases, encodings, URLs and path structure with
   const alternate = encodeURIComponent(encodeURIComponent('https://landing.example/step'));
   check(base + 'verify?redirect=' + alternate, 'medium', 'redirect', 'redirect-encoded');
   check(base + 'out/' + encodeURIComponent('https://landing.example/confirm/account'), 'medium', 'redirect-action');
-  check(base + '?next=https://bit.ly/fixture', 'unknown', 'redirect-nested');
+  check(base + '?next=https://bit.ly/fixture', 'cannot-verify', 'redirect-nested', 'redirect-shortened');
   check(base + '?next=https://reference.example@alternate.example/', 'high', 'redirect-unsafe-form');
   check(base + '?next=' + encodeURIComponent('file:///fixture'), 'high', 'redirect-unsafe-form');
 });
@@ -272,4 +273,28 @@ test('runs classic browser scripts without a network, navigation or persistent s
   assert.equal(result.riskLevel, 'medium');
   assert.equal(result.registrableDomain, 'tenant.github.io');
   assert.deepEqual(outside, []);
+});
+
+test('recognizes a sensitive hash route only with off-domain registered authority cues', () => {
+  for (const url of [
+    'https://absher.example/#/login',
+    'https://alrajhibank.example/#!/account/confirm',
+    'https://nafath.example/#/%D8%B3%D8%AF%D8%A7%D8%AF',
+  ]) {
+    const result = inspectUrl(url);
+    assert.equal(result.riskLevel, 'medium', url);
+    assert.ok(result.evidence.includes('fragment-brand-request'), url);
+  }
+  for (const url of [
+    'https://absher.example/#login',
+    'https://absher.example/#/docs/login',
+    'https://absher.example/#/help/account/confirm',
+    'https://absher.example/#//other.example/login',
+    'https://absher.example/#/%2Fother.example/login',
+    'https://other.example/#/login',
+    'https://other.example/#/path?factor=absher',
+    'https://absher.sa/#/login',
+  ]) {
+    assert.ok(!inspectUrl(url).evidence.includes('fragment-brand-request'), url);
+  }
 });

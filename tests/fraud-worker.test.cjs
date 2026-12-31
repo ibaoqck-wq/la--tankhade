@@ -13,6 +13,10 @@ test('message worker imports only local rules and returns findings without stori
     throw new Error('unexpected network work');
   }
   const root = path.resolve(__dirname, '..');
+  const expectedImports = [
+    'assets/vendor/tldts-7.6.5.umd.min.js', 'domain-boundaries.js?v=35', 'authority-registry.js?v=35',
+    'authority-identity.js?v=35', 'link-scanner.js?v=35', 'fraud-analyzer.js?v=35'
+  ];
   const isolated = vm.createContext({
     URL,
     fetch: unexpectedNetwork,
@@ -22,9 +26,11 @@ test('message worker imports only local rules and returns findings without stori
       addEventListener: (event, handle) => { listeners[event] = handle; },
       postMessage: (reply) => replies.push(reply)
     },
-    importScripts(name) {
-      assert.equal(name, 'fraud-analyzer.js?v=33');
-      vm.runInContext(fs.readFileSync(path.join(root, name.split('?')[0]), 'utf8'), isolated);
+    importScripts(...names) {
+      assert.deepEqual(names, expectedImports);
+      for (const name of names) {
+        vm.runInContext(fs.readFileSync(path.join(root, name.split('?')[0]), 'utf8'), isolated);
+      }
     }
   });
 
@@ -33,5 +39,9 @@ test('message worker imports only local rules and returns findings without stori
   assert.equal(replies.length, 1);
   assert.equal(replies[0].valid, true);
   assert.doesNotMatch(JSON.stringify(replies), /قيمة-تجريبية/);
+  listeners.message({data: 'ملاحظة https://id.example@portal.example/?code=private-value.'});
+  assert.equal(replies[1].level, 'high');
+  assert.ok(replies[1].indicators.some(({id}) => id === 'embeddedLinkHigh'));
+  assert.doesNotMatch(JSON.stringify(replies[1]), /portal\.example|private-value/);
   assert.deepEqual(requests, []);
 });

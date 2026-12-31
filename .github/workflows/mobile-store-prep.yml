@@ -5,14 +5,9 @@ on:
     branches:
       - unified-platform-dec-2026
       - mobile-store-foundation
+  workflow_dispatch:
   pull_request:
-    paths:
-      - 'mobile/**'
-      - '.github/workflows/mobile-store-prep.yml'
-      - 'index.html'
-      - 'assets/**'
-      - '*.js'
-      - '*.css'
+    paths: ['mobile/**']
 
 permissions:
   contents: read

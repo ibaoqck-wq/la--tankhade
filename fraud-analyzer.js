@@ -3,8 +3,11 @@ const FraudAnalyzer = (() => {
   const MAX_HIGHLIGHTS = 80;
   const MEDIUM_SCORE = 25;
   const HIGH_SCORE = 60;
-  const URL_PATTERN = /(?:https?:\/\/|www\.)[^\s<>«»؛،؟]+/giu;
-  const BARE_WEB_ADDRESS = /(?<![\p{L}\p{N}_.@/\-])(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.){1,7}(?:[a-z]{2,24})(?=$|[\s/?#.,!؛،؟)\]])(?:[/\?#][^\s<>«»؛،؟]*)?/giu;
+  const inspectLink = typeof require === 'function' && typeof module === 'object' && module.exports
+    ? require('./link-scanner.js').inspectUrl
+    : typeof LinkScanner === 'object' ? LinkScanner.inspectUrl : null;
+  const URL_PATTERN = /(?:https?:\/\/|www\.|(?<![\p{L}\p{N}:])\/\/)[^\s<>«»؛،؟]+/giu;
+  const BARE_WEB_ADDRESS = /(?<![\p{L}\p{N}_.@/\-])(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?[.。｡]){1,7}(?:[\p{L}]{2,24}|xn--[a-z\d-]{1,59})(?=$|[\s/?#.,!؛،؟)\]])(?:[/\?#][^\s<>«»؛،؟]*)?/giu;
   const MASKED_LINK = /(?:hxxps?\s*[:：]\s*[/／]\s*[/／][^\s<>«»]+|https?\s*[:：]\s*[/／]\s+[/／][^\s<>«»]+|(?<![\p{L}\p{N}])(?:[\p{L}\p{N}-]{1,63}\s*(?:\[\s*(?:[.。]|dot|نقطه)\s*\]|\(\s*(?:[.。]|dot|نقطه)\s*\)|\{\s*[.。]\s*\})\s*){1,5}[\p{L}]{2,24}(?![\p{L}\p{N}])[^\s<>«»؛،؟]*)/giu;
   const SENTENCE_PATTERN = /[^.!?؟؛\n]+/gu;
   const TURN_PATTERN = /(?:[،,]\s*|\s+)(?:لكن|ولكن|بس|بينما|مع ذلك|في المقابل|غير ان|بالمقابل)(?=\s)/gu;
@@ -12,6 +15,7 @@ const FraudAnalyzer = (() => {
   const LOCAL_PREFIXES = /^(?:[وف]?(?:بال|كال|لل|ال)|[وف][بكل]|[وفبكل]|[أاتني])/u;
   const LOCAL_SUFFIXES = /(?:اتكم|اتهم|اتها|تكم|تهم|تها|نا|كم|كن|هم|هن|ها|ات|ون|ين|ان|وا|ه|ك|ي|ت)$/u;
   const NEGATED_PREFIX = /(?:^|[\s،,])[وف]?(?:ما|لم|لن|لا|دون|بدون)\s+$/u;
+  const FAMILY_TRANSFER_NEGATION = /(?:^|[\s،,])(?:ما يحتاج|ما تحتاج|ما عليك|مو لازم|ما ابغاك|لا داعي ان|لا يلزم|do not|don't|never|no need to)\s+$/u;
   const AWARENESS_QUOTE = /(?<!\p{L})(?:مثال توعوي|مثال تدريبي|نموذج للتوعيه|عباره احتياليه للتنبيه)\s*:\s*(?:«[^»\n]{1,320}»|“[^”\n]{1,320}”|"[^"\n]{1,320}")/gu;
 
   function fold(value) {
@@ -74,6 +78,13 @@ const FraudAnalyzer = (() => {
 
   // Speech acts describe what the message asks the reader to do. Topic words alone are weak evidence.
   const ACTS = {
+    familyClaim: /(?<!\p{L})(?:(?:انا|معك|معكم|اكلمك|اكلمكم|يكلمك)\s+(?:ولدك|ولدكم|ابنك|ابنكم|ابنتك|بنتك|بنتكم|خوك|اخوك|اخوكم|اختك|اختكم|ابوك|ابوكم|امك|امكم|عمك|عمتك|خالك|خالتك|جدك|جدتك)|(?:this is|i am|i'm)\s+your\s+(?:son|daughter|brother|sister|mother|father|uncle|aunt))(?!\p{L})/gu,
+    newFamilyNumber: phrasePattern([
+      'رقمي الجديد', 'هذا رقمي الجديد', 'رقمي تغير', 'غيّرت رقمي', 'بدلت رقمي', 'من رقمي الجديد',
+      'من رقم جديد', 'من رقم ثاني', 'من رقم آخر', 'من الشريحة الجديدة', 'من شريحة ثانية',
+      'من شريحة جديدة', 'رقمي الأول توقف', 'this is my new number', 'my new number', 'using a new number'
+    ]),
+    familyTransfer: /(?<!\p{L})(?:[وف]?(?:حول|تحول|ارسل|ادفع|سدد|دز|طرش|ودي|اعط|عط)(?:وا|ون|ين|ي)?\s+(?:(?:لي|لنا|لهم|له|لها|للحساب|علي الحساب)\s+)?(?:\p{Nd}+\s+)?(?:مبلغ[\p{L}]*|فلوس[\p{L}]*|ريال[\p{L}]*|حوال[\p{L}]*|دفع[\p{L}]*)|[وف]?(?:حول|تحول|ارسل|دز|طرش)(?:وا|ون|ين|ي)?\s+(?:لي|لنا)\s+\p{Nd}+|سلفني|(?:send|transfer|wire)\s+(?:(?:me|us)\s+)?(?:some\s+)?(?:money|funds|payment|cash))(?!\p{L})/gu,
     conversationalSubmit: phrasePattern(['دز لي', 'دزي لي', 'طرش لي', 'طرشي لي', 'اديني', 'وريني', 'ورنا', 'علمنا بالارقام', 'علمني بالارقام']),
     conversationalCode: phrasePattern(['الارقام اللي طلعت لك', 'الارقام اللي وصلتك', 'الارقام اللي جتك', 'الرقم اللي طلع لك', 'الرمز اللي طلع لك', 'الارقام ورا البطاقه']),
     submit: /(?<!\p{L})[وف]?(?:ارسل(?:ها|ه|لي|لنا)?|ارسلي|ارفع(?:ها|ه)?|صور(?:ها|لي)?|صوري|شارك(?:ها|ه)?|شاركي|شاركنا|اكتب(?:ها|ه)?|اكتبي|دخل(?:ها|ه)?|ادخل(?:ها|ه)?|دخلي|حط(?:ها|ه)?|انسخ(?:ها|ه)?|اقرا(?:ها|ه)?|قراءه|اعط(?:ني|نا|هم|يه)|عط(?:ني|نا|هم)|قدم(?:ها|ه)?|عبي|عبيء|عب[هة]|زود(?:نا|ني)?|قل لي|قول(?:ي)?|افصح|ارفق(?:ها|ه)?|نسجل|تمر من|نحتاج|محتاج(?:ين)?|ناقص|لازم|تحتاج|يتطلب|مطلوب|طلب(?:وا|ت)?|يطلب(?:ون)?|تطلب|مطالب[\p{L}]*|يشترط|send|share|upload|enter|forward)(?!\p{L})/gu,
@@ -333,6 +344,7 @@ const FraudAnalyzer = (() => {
     misplacedControl: ['وصول إلى الجهاز أو بياناته', 'ارتبط طلب وصول بجهة أخرى أو بشرط غير متوقع. راجع مزوّد الخدمة من قناة مستقلة.', 42],
     avoidVerification: ['عائق أمام التحقق المستقل', 'يرتبط طلب بمهلة أو تغيير في المسار مع ما يحول دون التحقق.', 32],
     familiarVoice: ['اعتماد على صوت مألوف مع طلب مالي', 'تحقّق من الشخص بالاتصال على رقم محفوظ قبل الاستجابة.', 34],
+    familyImpersonation: ['طلب مالي من رقم جديد يدّعي صاحبه القرابة', 'اجتمع ادعاء القرابة وتغيير الرقم مع طلب مالي. اتصل بقريبك على رقمه المحفوظ قبل إرسال أي مبلغ.', 36],
     sensitiveRoute: ['طلب بيانات حساسة عبر قناة تحتاج إلى تحقق', 'اجتمعت إشارة إلى بيانات الهوية أو البطاقة أو الدخول مع طلب تسليمها أو إدخالها في قناة أخرى.', 43],
     qrDestination: ['رمز يؤدي إلى طلب حساس', 'ارتبط الرمز أو الملصق بإجراء حساس أو بوجهة مختلفة. تحقّق من العنوان عبر الجهة التي تعرفها.', 35],
     deviceProtection: ['طلب تعطيل حماية أثناء إجراء تقني', 'وردت إشارة إلى تجاوز تنبيه أو إيقاف حماية. تحقّق من التعليمات عبر مركز المساعدة الذي تعرفه.', 46],
@@ -341,7 +353,10 @@ const FraudAnalyzer = (() => {
     paymentSequence: ['دفعة أو تحويل مشروط', 'ارتبطت دفعة أو حوالة باستحقاق آخر أو بجهة استلام مختلفة. تحقّق من الشروط والمستفيد قبل الدفع.', 34],
     approvalRequest: ['اعتماد غير متوقّع لجهاز أو معاملة', 'ورد طلب موافقة مع جهاز أو إشعار أو معاملة غير مألوفة. افتح تطبيقك بنفسك للتحقق مما بدأته.', 36],
     technicalControl: ['طلب مشاركة تقنية أو تخفيف حماية', 'ارتبطت مشاركة الشاشة أو تخفيف الحماية بطلب من جهة أخرى. افحص صلاحيتها عبر مركز المساعدة المعتاد.', 37],
-    link: ['رابط داخل النص', 'اقرأ اسم المضيف أو استخدم فاحص الروابط قبل فتحه.', 5]
+    link: ['رابط داخل النص', 'اقرأ اسم المضيف أو استخدم فاحص الروابط قبل فتحه.', 5],
+    embeddedLinkHigh: ['مؤشرات خطر مرتفعة في رابط مرفق', 'رصد فاحص البنية مؤشرات قوية في رابط داخل الرسالة. تحقّق من الطلب عبر قناة تعرفها.', 0],
+    embeddedLinkCaution: ['مؤشرات تستدعي الحذر في رابط مرفق', 'تستدعي بنية رابط داخل الرسالة التحقق، مثل إخفاء العنوان أو طلب إجراء حساس.', 0],
+    embeddedLinkUnverified: ['تعذّر التحقق من وجهة رابط مرفق', 'تعذّر تحديد وجهة رابط من النص، فقد يكون مختصراً أو غير قابل للتحليل. اطلب عنواناً كاملاً عبر قناة موثوقة.', 0]
   };
 
   function normalizeWithOffsets(raw) {
@@ -382,6 +397,39 @@ const FraudAnalyzer = (() => {
       }
     }
     return links.sort((a, b) => b.index - a.index);
+  }
+
+  function trimMessageAddress(value) {
+    let candidate = value.replace(/[.,!؛،؟'"»”’]+$/u, '');
+    for (const [open, close] of [['(', ')'], ['[', ']'], ['{', '}']]) {
+      while (candidate.endsWith(close) && candidate.split(close).length > candidate.split(open).length) {
+        candidate = candidate.slice(0, -1);
+      }
+    }
+    return candidate;
+  }
+
+  function scanEmbeddedDestinations(raw, links, record) {
+    const inspected = new Map();
+    let riskFloor = 0;
+    let cannotVerify = false;
+    for (const link of links) {
+      const address = trimMessageAddress(raw.slice(link.span.start, link.span.end));
+      if (!inspected.has(address)) {
+        const result = inspectLink?.(address);
+        const signal = result?.riskLevel === 'high' ? 'embeddedLinkHigh'
+          : result?.riskLevel === 'medium' || result?.suspiciousFormat ? 'embeddedLinkCaution'
+            : !result?.valid || result.riskLevel === 'cannot-verify' ? 'embeddedLinkUnverified' : null;
+        inspected.set(address, signal);
+      }
+      const signal = inspected.get(address);
+      if (!signal) continue;
+      record(signal, [link.span]);
+      if (signal === 'embeddedLinkHigh') riskFloor = HIGH_SCORE;
+      if (signal === 'embeddedLinkCaution') riskFloor = Math.max(riskFloor, MEDIUM_SCORE);
+      if (signal === 'embeddedLinkUnverified') cannotVerify = true;
+    }
+    return { riskFloor, cannotVerify };
   }
 
   function scanSpeechActs(prose, normalized, links, record) {
@@ -438,6 +486,15 @@ const FraudAnalyzer = (() => {
       if (context.alternate || (context.any('payout') && context.any('commitment')) ||
           (context.any('participant') && context.any('webAddress'))) {
         context.attach('paymentSequence', 'payout', 'commitment', 'alternateChannel', 'verifyAway');
+      }
+    }
+
+    for (const request of acts.familyTransfer) {
+      const before = prose.slice(Math.max(0, request.start - 32), request.start);
+      if (requestIsDenied(request) || FAMILY_TRANSFER_NEGATION.test(before)) continue;
+      const context = contextAt(request);
+      if (context.any('familyClaim') && context.any('newFamilyNumber')) {
+        context.attach('familyImpersonation', 'familyClaim', 'newFamilyNumber');
       }
     }
 
@@ -671,6 +728,7 @@ const FraudAnalyzer = (() => {
     }
 
     scanSpeechActs(prose, normalized, embeddedLinks, record);
+    const { riskFloor, cannotVerify } = scanEmbeddedDestinations(raw, embeddedLinks, record);
 
     const indicators = [];
     let score = 0;
@@ -679,7 +737,7 @@ const FraudAnalyzer = (() => {
       score += weight;
       indicators.push({ id, label, explanation });
     }
-    score = Math.min(100, score);
+    score = Math.max(riskFloor, Math.min(100, score));
     const spans = Array.from(signals.values()).flat().sort((a, b) => a.start - b.start || b.end - a.end);
     const matches = [];
     for (const span of spans) {
@@ -687,9 +745,10 @@ const FraudAnalyzer = (() => {
       if (span.start >= (matches.at(-1)?.end || 0)) matches.push(span);
     }
 
+    const level = score >= HIGH_SCORE ? 'high' : score >= MEDIUM_SCORE ? 'medium'
+      : cannotVerify ? 'cannot-verify' : 'low';
     return {
-      valid: true, error: '', score,
-      level: score >= HIGH_SCORE ? 'high' : score >= MEDIUM_SCORE ? 'medium' : 'low',
+      valid: true, error: '', score: level === 'cannot-verify' ? null : score, level,
       indicators, matches, truncated: false
     };
   }

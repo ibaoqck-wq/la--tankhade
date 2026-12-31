@@ -5,7 +5,7 @@ const workerScript = new URL('sw.js', scope);
 const trainingAssets = new URL('assets/training/', scope);
 const cachePrefix = `la-tankhade-shell:${scope.href}:`;
 // Increment the version when releasing any of the cached shell files.
-const shellVersion = 33;
+const shellVersion = 35;
 const cacheName = `${cachePrefix}${shellVersion}`;
 const shellFiles = [
   'index.html',
@@ -20,8 +20,10 @@ const shellFiles = [
   'authority-identity.js',
   'link-scanner.js',
   'link-intelligence.js',
+  'threat-snapshot-loader.js',
   'fraud-analyzer.js',
   'analysis-worker.js',
+  'message-ocr.js',
   'training.css',
   'training.js',
   'community.css',
@@ -58,6 +60,11 @@ const shellFiles = [
   'assets/training/call-expert-followup.mp3'
 ].map((path) => new URL(path, scope).href);
 const cacheableFiles = new Set(shellFiles);
+const ocrPrefix = `la-tankhade-ocr:${scope.href}:`;
+const ocrCache = `${ocrPrefix}7`;
+const ocrAssetPaths = new Set([
+  'tesseract.min.js', 'worker.min.js', 'tesseract-core-lstm.wasm.js', 'ara.traineddata.gz', 'eng.traineddata.gz'
+].map((name) => new URL(`assets/ocr/v7/${name}`, scope).href));
 const versionedShellFiles = new Set(shellFiles.filter((url) => /\.(?:css|js)$/.test(url)));
 const requiredPageAssets = shellFiles.filter((url) => /\.(?:css|js|woff2)$/.test(url));
 const shellVersionMarker = /<meta\s+name="latenkhade-shell-version"\s+content="(\d+)"\s*\/?>/i;
@@ -114,7 +121,8 @@ self.addEventListener('activate', (event) => {
     const names = await caches.keys();
     const oldCaches = names.filter((name) => {
       const revision = name.slice(cachePrefix.length);
-      return name.startsWith(cachePrefix) && /^\d+$/.test(revision) && Number(revision) < shellVersion;
+      return (name.startsWith(cachePrefix) && /^\d+$/.test(revision) && Number(revision) < shellVersion)
+        || (name.startsWith(ocrPrefix) && name !== ocrCache);
     });
     await Promise.all(oldCaches.map((name) => caches.delete(name)));
     await self.clients.claim();
@@ -284,6 +292,20 @@ async function handleShare(event) {
   return page;
 }
 
+async function serveOcrAsset(request) {
+  const cache = await caches.open(ocrCache).catch(() => null);
+  const cached = cache && await cache.match(request).catch(() => null);
+  if (cached) return cached;
+  const response = await fetch(request, {credentials: 'omit', redirect: 'error'});
+  const type = response.headers.get('content-type')?.split(';', 1)[0].toLowerCase();
+  const expected = request.url.endsWith('.js') ? /^(?:text|application)\/(?:x-)?(?:java|ecma)script$/
+    : /^application\/(?:x-gzip|gzip|octet-stream)$/;
+  if (cache && response.ok && expected.test(type || '')) {
+    await cache.put(request, response.clone()).catch(() => {});
+  }
+  return response;
+}
+
 self.addEventListener('fetch', (event) => {
   const {request} = event;
   const url = new URL(request.url);
@@ -310,6 +332,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (request.method !== 'GET') return;
+  if (request.mode !== 'navigate' && ocrAssetPaths.has(url.href)) {
+    event.respondWith(serveOcrAsset(request));
+    return;
+  }
   if (request.mode === 'navigate' && url.href === scope.href) {
     event.respondWith(serveShell(request, shellPage.href));
   } else if (cacheableFiles.has(url.href)) {

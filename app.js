@@ -11,6 +11,7 @@ let impactChart = null;
 let latestMetrics = null;
 let chartLoading = false;
 let metricsGeneration = 0;
+let linkGeneration = 0;
 let messageGeneration = 0;
 let localAnalyzerScript;
 let cancelMessageWorker;
@@ -114,13 +115,18 @@ const RISK_STATES = {
     advice: 'تحقّق من الرسالة أو الرابط عبر القناة الرسمية للجهة.'
   },
   low: {
-    label: 'مؤشرات اشتباه منخفضة',
+    label: 'لم نجد مؤشرات كافية',
     symbol: '◌',
-    advice: 'قد يفوّت الفحص حالات احتيال. تحقّق من المصدر قبل المتابعة.'
+    advice: 'لم نجد مؤشرات كافية على الاحتيال، لكن هذه النتيجة لا تعني أن الرسالة آمنة. تحقّق من المصدر قبل المتابعة.'
+  },
+  'cannot-verify': {
+    label: 'تعذّر التحقق',
+    symbol: '؟',
+    advice: 'لم يتمكن الفحص من معرفة وجهة أحد الروابط. اطلب من المرسل العنوان الكامل، أو افتح الخدمة من التطبيق أو الموقع المعتاد.'
   }
 };
 
-const riskClasses = { high: 'risk-high', medium: 'risk-med', low: 'risk-low' };
+const riskClasses = { high: 'risk-high', medium: 'risk-med', low: 'risk-low', 'cannot-verify': 'risk-unverified' };
 
 function makeRiskBadge(state, band, tag = 'span') {
   const badge = textElement(tag, '', riskClasses[band] ? `badge-risk ${riskClasses[band]}` : 'badge-risk');
@@ -135,6 +141,10 @@ function renderRisk(box, score, band) {
   const state = RISK_STATES[band];
   const badge = makeRiskBadge(state, band);
   const level = riskClasses[band];
+  if (band === 'low' || band === 'cannot-verify' || !Number.isFinite(score)) {
+    box.replaceChildren(badge, textElement('p', state.advice, 'risk-advice'));
+    return `${state.label}. ${state.advice}`;
+  }
 
   const summary = `درجة الاشتباه الإرشادية ${score} من 100. يبقى احتمال الاحتيال غير معلوم.`;
   const meter = document.createElement('progress');
@@ -160,6 +170,10 @@ function resultActions(box, summary, resetId, inputId) {
   const voice = window.speechSynthesis;
   status.setAttribute('role', 'status');
   help.href = '#what-to-do';
+  const official = textElement('a', 'خدمة «تحقق» الرسمية', 'btn btn-outline btn-sm');
+  official.href = 'https://nca.gov.sa/ar/cyber-awareness/awareness-campaigns/tahqaq/';
+  official.target = '_blank';
+  official.rel = 'noopener noreferrer';
   for (const control of [listen, stop, reset]) control.type = 'button';
   stop.hidden = true;
   let reading;
@@ -213,7 +227,7 @@ function resultActions(box, summary, resetId, inputId) {
     document.getElementById(resetId)?.click();
     document.getElementById(inputId)?.focus();
   });
-  actions.append(listen, stop, reset, help);
+  actions.append(listen, stop, reset, help, official);
   box.append(actions, status);
 }
 
@@ -269,13 +283,16 @@ function buildWhatsAppUrl(origin) {
 }
 
 function linkScope(assessment) {
+  const list = assessment.layers.snapshot;
   const snapshot = {
     'not-checked': 'لم تُفعّل قائمة مؤشرات التهديد.',
     unavailable: 'تعذّر فحص قائمة مؤشرات التهديد.',
     stale: 'انتهت صلاحية قائمة مؤشرات التهديد.',
     miss: 'لم يظهر تطابق في قائمة المؤشرات المتاحة.',
     match: 'ظهر تطابق دقيق في قائمة مؤشرات التهديد.'
-  }[assessment.layers.snapshot.status];
+  }[list.status];
+  const source = list.generatedAt && list.source
+    ? `مصدر القائمة ${list.source}. تاريخ إعدادها ${list.generatedAt.slice(0, 10)}.` : '';
   const external = {
     'not-checked': 'لم تُفحص السمعة الخارجية.',
     unavailable: 'تعذّر فحص السمعة الخارجية.',
@@ -298,7 +315,7 @@ function linkScope(assessment) {
     unavailable: 'لا تتوفر نتيجة عن محتوى الصفحة.',
     stale: 'انتهت صلاحية نتيجة فحص المحتوى.'
   }[assessment.layers.content?.status] || 'لم يُفحص محتوى الصفحة.';
-  return ['تحليل بنية الرابط على جهازك.', snapshot, external, destination, content].filter(Boolean).join(' ');
+  return ['تحليل بنية الرابط على جهازك.', snapshot, source, external, destination, content].filter(Boolean).join(' ');
 }
 const linkPrecaution = 'لا تُدخل كلمة المرور أو رمز التحقق عبر رابط جاءك في رسالة. افتح الموقع أو التطبيق من قناتك المعتادة.';
 
@@ -351,14 +368,15 @@ function renderLinkVerdict(box, result, assessment) {
   } : verdict === 'unknown' ? {
     label: 'لا تظهر مؤشرات واضحة',
     symbol: '؟',
-    advice: 'لا تتوفر أدلة كافية للحكم على سلامة الرابط. قد يفوّت الفحص حالات احتيال. تحقّق من المرسل والوجهة عبر قناة تعرفها.'
-  } : RISK_STATES[band];
+    advice: 'لم نجد مؤشرات كافية على الاحتيال، لكن هذه النتيجة لا تعني أن الرابط آمن. لا تتوفر أدلة كافية للحكم، وقد يفوّت الفحص حالات احتيال. تحقّق من المرسل والوجهة عبر قناة تعرفها.'
+  } : verdict === 'cannot-verify' ? RISK_STATES['cannot-verify'] : RISK_STATES[band];
   const identity = renderLinkIdentity(result);
   const identitySpeech = [...identity.children].map((line) => line.textContent.trim().replace(/\.$/, '')).join('. ');
   const scope = linkScope(assessment);
   const summary = textElement('div', scope, 'risk-summary');
   summary.dataset.spokenLabel = `${identitySpeech}. ${scope}`.replace(/\.$/, '');
-  box.replaceChildren(makeRiskBadge(state, band, 'h3'), textElement('p', state.advice, 'risk-advice'),
+  const displayBand = verdict === 'cannot-verify' ? 'cannot-verify' : band;
+  box.replaceChildren(makeRiskBadge(state, displayBand, 'h3'), textElement('p', state.advice, 'risk-advice'),
     identity, summary, textElement('p', linkPrecaution, 'result-note'));
   return `${state.label}. ${state.advice} ${identitySpeech}. ${scope} ${linkPrecaution}`;
 }
@@ -367,14 +385,39 @@ function handleUrlAnalysis(share = false) {
   cancelResultReading?.();
   const input = document.getElementById('urlInput');
   const box = document.getElementById('linkResult');
-  const result = LinkScanner.inspectUrl(input.value);
-  const assessment = LinkIntelligence.combineEvidence(result);
+  const url = input.value;
+  const generation = ++linkGeneration;
+  const result = LinkScanner.inspectUrl(url);
   box.setAttribute('data-checked', '');
 
   document.getElementById('metaProto').textContent = result.valid ? result.protocol : '—';
   document.getElementById('metaHost').textContent = result.valid ? result.hostname : '—';
   document.getElementById('metaParams').textContent = result.valid ? String(result.paramCount) : '—';
+  renderUrlResult(box, result, LinkIntelligence.combineEvidence(result), share);
 
+  const localSnapshot = typeof LinkThreatSnapshot === 'undefined' ? null : LinkThreatSnapshot;
+  if (!result.valid || share || !localSnapshot?.enabled) return;
+  const summary = box.querySelector('.risk-summary');
+  const pending = textElement('p', 'يجري التحقق من قائمة المؤشرات المحلية…', 'result-note');
+  summary?.after(pending);
+  const settle = (snapshot) => {
+    if (generation !== linkGeneration || input.value !== url) return;
+    const detailsOpen = Boolean(box.querySelector('details[open]'));
+    const focused = box.contains(document.activeElement);
+    cancelResultReading?.();
+    renderUrlResult(box, result, LinkIntelligence.combineEvidence(result, {url, snapshot}), false);
+    const details = box.querySelector('details');
+    if (details && detailsOpen) details.open = true;
+    if (focused) {
+      const heading = box.querySelector('h3');
+      heading.tabIndex = -1;
+      heading.focus({preventScroll: true});
+    }
+  };
+  void localSnapshot.lookup(url).then(settle, () => settle({kind: 'snapshot', status: 'unavailable'}));
+}
+
+function renderUrlResult(box, result, assessment, share) {
   if (assessment.verdict === 'unassessable') {
     const label = textElement('h3', 'تعذّر التقييم', 'badge-risk');
     label.dataset.spokenLabel = label.textContent;
@@ -430,7 +473,7 @@ function renderHighlightedText(text, matches) {
 
 function analyzeInWorker(text) {
   return new Promise((resolve, reject) => {
-    const worker = new Worker('analysis-worker.js?v=33');
+    const worker = new Worker('analysis-worker.js?v=35');
     const finish = (callback, value) => {
       clearTimeout(timer);
       if (cancelMessageWorker === cancel) cancelMessageWorker = undefined;
@@ -454,7 +497,7 @@ function loadLocalAnalyzer() {
   if (!localAnalyzerScript) {
     localAnalyzerScript = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = 'fraud-analyzer.js?v=33';
+      script.src = 'fraud-analyzer.js?v=35';
       let settled = false;
       function finish(error) {
         if (settled) return;
@@ -895,6 +938,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let pasteGeneration = 0;
   function clearLinkDetails() {
+    linkGeneration += 1;
     cancelResultReading?.();
     window.speechSynthesis?.cancel();
     linkResult.removeAttribute('data-checked');

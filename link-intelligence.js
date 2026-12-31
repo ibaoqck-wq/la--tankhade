@@ -268,6 +268,7 @@ const LinkIntelligence = (() => {
     const key = snapshot || external || destination || content ? canonicalLinkKey(url) : null;
     const layers = Object.freeze({
       structural: evidence('structural', !valid ? 'unassessable' :
+        structural.riskLevel === 'cannot-verify' ? 'cannot-verify' :
         ['medium', 'high'].includes(structural.riskLevel) ? 'alert' : 'no-alert'),
       snapshot: acceptedEvidence('snapshot', snapshot, key, allowTest),
       model: acceptedEvidence('model', model, null, allowTest),
@@ -280,7 +281,7 @@ const LinkIntelligence = (() => {
     else if (layers.snapshot.status === 'match' || layers.external.status === 'match') verdict = 'known-threat';
     else if ([layers.structural, layers.model, layers.external, layers.content].some((layer) => layer.status === 'alert')) {
       verdict = 'suspicious';
-    }
+    } else if (layers.structural.status === 'cannot-verify') verdict = 'cannot-verify';
     return Object.freeze({
       verdict, layers,
       alert: verdict === 'known-threat' || verdict === 'suspicious' || Boolean(structural?.suspiciousFormat)
