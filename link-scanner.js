@@ -58,6 +58,7 @@ const LinkScanner = (() => {
     'reference-lookalike': 'يشبه اسم المضيف اسماً لجهة مرجعية، مع اختلاف في الأحرف أو طريقة كتابتها.',
     'near-reference': 'يشبه تهجّي اسم المضيف نطاقاً مسجلاً للجهة، مع اختلاف حرف أو ترتيب حرفين.',
     'off-domain-brand': 'يظهر اسم جهة مدرجة في السجل ضمن المضيف، بينما يشير مسار الرابط إلى إجراء حساس. تحقّق من المضيف عبر قناة الجهة.',
+    'fragment-brand-request': 'يظهر اسم جهة مدرجة على نطاق مختلف، ويشير مسار داخل الصفحة إلى إجراء حساس. تحقّق عبر تطبيق الجهة أو عنوانها المعتاد.',
     'paired-actions': 'يتضمن المسار خطوات متعددة مرتبطة بإجراءات حساسة. تحقق من أن الطلب صادر من القناة التي تستخدمها عادةً.',
     'mixed-script': 'تستخدم إحدى تسميات المضيف أحرفاً متشابهة من أنظمة كتابة مختلفة.',
     'embedded-suffix': 'يظهر امتداد سعودي داخل اسم المضيف في موضع لا يحدد النطاق الفعلي.',
@@ -281,7 +282,7 @@ const LinkScanner = (() => {
         has('embedded-reference') || has('reference-lookalike') ||
         has('disguised-file') || has('redirect-unsafe-form')) return 'high';
 
-    if (has('off-domain-brand') || has('near-reference') || has('paired-actions') ||
+    if (has('off-domain-brand') || has('fragment-brand-request') || has('near-reference') || has('paired-actions') ||
         (has('embedded-suffix') && context.contextual) ||
         (has('mixed-script') && (context.contextual || context.visualMix)) ||
         (has('hidden-text') && (!context.reference || context.workflow)) ||
@@ -366,8 +367,16 @@ const LinkScanner = (() => {
     if (!explicitProtocol) notes.push('لم يحدد الرابط بروتوكولاً. استُخدم HTTPS لقراءة بنيته محلياً.');
 
     if (identity?.evidence) add(identity.evidence);
-    if (identity?.status === 'none' && hasForeignBrandRequest(wordsByLabel, boundary?.registrableDomain, path)) {
-      add('off-domain-brand');
+    if (identity?.status === 'none') {
+      if (hasForeignBrandRequest(wordsByLabel, boundary?.registrableDomain, path)) {
+        add('off-domain-brand');
+      } else if (/^#!?\/(?!\/)/.test(parsed.hash)) {
+        // Hash-router routes can name a sensitive action. Ordinary anchors and URLs embedded in the fragment are not routes.
+        const route = decodeLayers(parsed.hash.replace(/^#!?/, '')).split(/[?#]/u, 1)[0];
+        if (!route.startsWith('//') && hasForeignBrandRequest(wordsByLabel, boundary?.registrableDomain, route)) {
+          add('fragment-brand-request');
+        }
+      }
     }
     if (readableLabels.some(looksMixed)) {
       add('mixed-script');

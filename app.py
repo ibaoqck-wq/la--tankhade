@@ -26,6 +26,7 @@ PUBLIC_ASSETS = frozenset({
     "domain-boundaries.js",
     "link-scanner.js",
     "link-intelligence.js",
+    "threat-snapshot-loader.js",
     "platform.css",
     "experience.css",
     "experience.js",
@@ -84,6 +85,10 @@ CONTENT_SECURITY_POLICY = (
     "img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; "
     "object-src 'none'; manifest-src 'self'; worker-src 'self'; media-src 'self'; frame-ancestors 'none'"
 )
+OPTIONAL_SNAPSHOT_ASSETS = {
+    "assets/threat-snapshot/snapshot.json": ("application/json", 2 * 1024 * 1024),
+    "assets/threat-snapshot/snapshot.sig": ("application/octet-stream", 64),
+}
 ASSESSMENT_FIELDS = frozenset({
     "pre_score", "post_score", "retention_score", "challenge_score", "senior_mode",
 })
@@ -283,6 +288,13 @@ def share_target():
 
 @site.get("/<path:asset>")
 def public_asset(asset):
+    if asset in OPTIONAL_SNAPSHOT_ASSETS:
+        mimetype, limit = OPTIONAL_SNAPSHOT_ASSETS[asset]
+        path = verify_public_file(asset)
+        size = path.stat().st_size
+        if not 0 < size <= limit or (mimetype == "application/octet-stream" and size != limit):
+            abort(404)
+        return send_from_directory(BASE_DIR, asset, mimetype=mimetype, max_age=0)
     if asset not in PUBLIC_ASSETS:
         abort(404)
     verify_public_file(asset)

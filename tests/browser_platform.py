@@ -213,6 +213,7 @@ def check_local_url_verdicts(page):
     for url, badge_class, title in (
         ("https://192.0.2.8/", "badge-risk", "لا تظهر مؤشرات واضحة"),
         ("http://example.org/payment/confirm", "badge-risk risk-med", "يحتاج إلى تحقق"),
+        ("https://absher.example/#/login", "badge-risk risk-med", "يحتاج إلى تحقق"),
         ("https://fixture@portal.example/", "badge-risk risk-high", "اشتباه مرتفع"),
         ("https://bit.ly/demo-only", "badge-risk risk-unverified", "تعذّر التحقق"),
         ("hxxps://example.org/", "badge-risk", "تعذّر التقييم"),

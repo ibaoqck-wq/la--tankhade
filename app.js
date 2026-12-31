@@ -11,6 +11,7 @@ let impactChart = null;
 let latestMetrics = null;
 let chartLoading = false;
 let metricsGeneration = 0;
+let linkGeneration = 0;
 let messageGeneration = 0;
 let localAnalyzerScript;
 let cancelMessageWorker;
@@ -282,13 +283,16 @@ function buildWhatsAppUrl(origin) {
 }
 
 function linkScope(assessment) {
+  const list = assessment.layers.snapshot;
   const snapshot = {
     'not-checked': 'لم تُفعّل قائمة مؤشرات التهديد.',
     unavailable: 'تعذّر فحص قائمة مؤشرات التهديد.',
     stale: 'انتهت صلاحية قائمة مؤشرات التهديد.',
     miss: 'لم يظهر تطابق في قائمة المؤشرات المتاحة.',
     match: 'ظهر تطابق دقيق في قائمة مؤشرات التهديد.'
-  }[assessment.layers.snapshot.status];
+  }[list.status];
+  const source = list.generatedAt && list.source
+    ? `مصدر القائمة ${list.source}. تاريخ إعدادها ${list.generatedAt.slice(0, 10)}.` : '';
   const external = {
     'not-checked': 'لم تُفحص السمعة الخارجية.',
     unavailable: 'تعذّر فحص السمعة الخارجية.',
@@ -311,7 +315,7 @@ function linkScope(assessment) {
     unavailable: 'لا تتوفر نتيجة عن محتوى الصفحة.',
     stale: 'انتهت صلاحية نتيجة فحص المحتوى.'
   }[assessment.layers.content?.status] || 'لم يُفحص محتوى الصفحة.';
-  return ['تحليل بنية الرابط على جهازك.', snapshot, external, destination, content].filter(Boolean).join(' ');
+  return ['تحليل بنية الرابط على جهازك.', snapshot, source, external, destination, content].filter(Boolean).join(' ');
 }
 const linkPrecaution = 'لا تُدخل كلمة المرور أو رمز التحقق عبر رابط جاءك في رسالة. افتح الموقع أو التطبيق من قناتك المعتادة.';
 
@@ -381,14 +385,39 @@ function handleUrlAnalysis(share = false) {
   cancelResultReading?.();
   const input = document.getElementById('urlInput');
   const box = document.getElementById('linkResult');
-  const result = LinkScanner.inspectUrl(input.value);
-  const assessment = LinkIntelligence.combineEvidence(result);
+  const url = input.value;
+  const generation = ++linkGeneration;
+  const result = LinkScanner.inspectUrl(url);
   box.setAttribute('data-checked', '');
 
   document.getElementById('metaProto').textContent = result.valid ? result.protocol : '—';
   document.getElementById('metaHost').textContent = result.valid ? result.hostname : '—';
   document.getElementById('metaParams').textContent = result.valid ? String(result.paramCount) : '—';
+  renderUrlResult(box, result, LinkIntelligence.combineEvidence(result), share);
 
+  const localSnapshot = typeof LinkThreatSnapshot === 'undefined' ? null : LinkThreatSnapshot;
+  if (!result.valid || share || !localSnapshot?.enabled) return;
+  const summary = box.querySelector('.risk-summary');
+  const pending = textElement('p', 'يجري التحقق من قائمة المؤشرات المحلية…', 'result-note');
+  summary?.after(pending);
+  const settle = (snapshot) => {
+    if (generation !== linkGeneration || input.value !== url) return;
+    const detailsOpen = Boolean(box.querySelector('details[open]'));
+    const focused = box.contains(document.activeElement);
+    cancelResultReading?.();
+    renderUrlResult(box, result, LinkIntelligence.combineEvidence(result, {url, snapshot}), false);
+    const details = box.querySelector('details');
+    if (details && detailsOpen) details.open = true;
+    if (focused) {
+      const heading = box.querySelector('h3');
+      heading.tabIndex = -1;
+      heading.focus({preventScroll: true});
+    }
+  };
+  void localSnapshot.lookup(url).then(settle, () => settle({kind: 'snapshot', status: 'unavailable'}));
+}
+
+function renderUrlResult(box, result, assessment, share) {
   if (assessment.verdict === 'unassessable') {
     const label = textElement('h3', 'تعذّر التقييم', 'badge-risk');
     label.dataset.spokenLabel = label.textContent;
@@ -444,7 +473,7 @@ function renderHighlightedText(text, matches) {
 
 function analyzeInWorker(text) {
   return new Promise((resolve, reject) => {
-    const worker = new Worker('analysis-worker.js?v=34');
+    const worker = new Worker('analysis-worker.js?v=35');
     const finish = (callback, value) => {
       clearTimeout(timer);
       if (cancelMessageWorker === cancel) cancelMessageWorker = undefined;
@@ -468,7 +497,7 @@ function loadLocalAnalyzer() {
   if (!localAnalyzerScript) {
     localAnalyzerScript = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = 'fraud-analyzer.js?v=34';
+      script.src = 'fraud-analyzer.js?v=35';
       let settled = false;
       function finish(error) {
         if (settled) return;
@@ -909,6 +938,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let pasteGeneration = 0;
   function clearLinkDetails() {
+    linkGeneration += 1;
     cancelResultReading?.();
     window.speechSynthesis?.cancel();
     linkResult.removeAttribute('data-checked');

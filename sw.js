@@ -5,7 +5,7 @@ const workerScript = new URL('sw.js', scope);
 const trainingAssets = new URL('assets/training/', scope);
 const cachePrefix = `la-tankhade-shell:${scope.href}:`;
 // Increment the version when releasing any of the cached shell files.
-const shellVersion = 34;
+const shellVersion = 35;
 const cacheName = `${cachePrefix}${shellVersion}`;
 const shellFiles = [
   'index.html',
@@ -20,6 +20,7 @@ const shellFiles = [
   'authority-identity.js',
   'link-scanner.js',
   'link-intelligence.js',
+  'threat-snapshot-loader.js',
   'fraud-analyzer.js',
   'analysis-worker.js',
   'message-ocr.js',

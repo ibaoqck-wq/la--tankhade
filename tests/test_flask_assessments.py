@@ -88,6 +88,25 @@ class FlaskSecurityTests(unittest.TestCase):
             self.assertNotIn("'unsafe-eval'", policy)
         self.assertEqual(self.client.post("/assets/ocr/v7/worker.min.js", data=b"image").status_code, 405)
 
+    def test_only_optional_snapshot_files_are_servable_and_bounded(self):
+        with tempfile.TemporaryDirectory() as directory, patch("app.BASE_DIR", Path(directory)):
+            snapshot = Path(directory) / "assets" / "threat-snapshot"
+            snapshot.mkdir(parents=True)
+            manifest = snapshot / "snapshot.json"
+            signature = snapshot / "snapshot.sig"
+            self.assertEqual(self.client.get("/assets/threat-snapshot/snapshot.json").status_code, 404)
+            manifest.write_text('{}', encoding='utf-8')
+            signature.write_bytes(b'0' * 64)
+            (snapshot / "unapproved.txt").write_text('fixture', encoding='utf-8')
+            for filename in ("snapshot.json", "snapshot.sig"):
+                with self.client.head(f"/assets/threat-snapshot/{filename}") as response:
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn("max-age=0", response.headers["Cache-Control"])
+            for name in ("unapproved.txt", "archive.json"):
+                self.assertEqual(self.client.get(f"/assets/threat-snapshot/{name}").status_code, 404)
+            signature.write_bytes(b'0' * 65)
+            self.assertEqual(self.client.head("/assets/threat-snapshot/snapshot.sig").status_code, 404)
+
     def test_valid_scores_retain_zero_and_store_only_aggregates(self):
         response = self.client.post(
             "/api/assessments",

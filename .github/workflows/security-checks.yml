@@ -90,6 +90,9 @@ jobs:
       - name: Test on-device Arabic and English image recognition
         if: matrix.engine == 'chromium'
         run: python tests/browser_ocr.py
+      - name: Test optional signed lists with an ephemeral key
+        if: matrix.engine == 'chromium'
+        run: python tests/browser_signed_snapshot.py
       - name: Test clipboard, speech fallback and offline PWA
         if: matrix.engine == 'chromium'
         run: python tests/browser_pwa.py
